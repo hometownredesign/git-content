@@ -157,15 +157,19 @@ For every file, compute the byte count and SHA-256 needed by QA or the
 manifest, base64-encode its bytes, and call GitHub `create_blob` with
 `encoding: base64`. Compute the expected Git blob SHA from the same raw bytes
 before each call. Accept a returned SHA for the tree only when it matches the
-expected SHA; immediately record path, expected SHA, returned SHA, and result
-in the run checkpoint. A preview that looks truncated or an argument that is
-not echoed is not itself a mismatch. If the SHAs differ, regenerate the payload
-from the saved raw file and retry once. If the retry still differs, preserve
-both responses, mark only that file blocked, and continue every remaining
-required upload and safe task. Do not add a mismatched blob to a tree or read
-blobs back. Continue calling `create_blob` for every remaining required file,
-even if a different file's corrected retry fails. An explicit error or missing
-SHA also gets one corrected retry. Create and publish the complete required
+expected SHA; immediately record path, expected SHA, returned SHA, transfer
+method and result in the run checkpoint. A preview that looks truncated or an
+argument that is not echoed is not itself a mismatch. If the SHAs differ,
+recompute expected metadata from the frozen raw file and use the one retry
+through an independent authorized raw-byte transfer method when available;
+do not blindly repeat the same base64 handoff. If no independent route exists,
+regenerate the payload from the saved raw file and retry through the supported
+connector. If the retry still differs, preserve both responses, mark only that
+file blocked, and continue every remaining required upload and safe task. Do
+not add a mismatched blob to a tree or read blobs back. Continue calling
+`create_blob` for every remaining required file, even if a different file's
+corrected retry fails. An explicit error or missing SHA also gets one corrected
+retry. Create and publish the complete required
 tree only when every required file has a matching SHA; withhold the nonce
 unless both complete private ref updates succeed. Never change manifest values
 to make an unexpected uploaded blob pass; the manifest must describe the

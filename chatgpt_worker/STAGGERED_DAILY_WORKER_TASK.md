@@ -84,10 +84,15 @@ verification. Workers never poll the full queue or choose a customer.
    record the exact evidence and use a supported transfer bridge or
    authenticated Git Data API client over raw bytes. Compute each expected Git
    blob SHA from the exact saved raw bytes before calling GitHub. Add the
-   returned blob SHA to the tree only when it matches; record expected and
-   returned values immediately. A mismatch means the uploaded bytes differ:
-   regenerate base64 from the saved raw file and retry once. If the call
-   errors, returns no SHA, or still mismatches, preserve the exact responses,
+   returned blob SHA to the tree only when it matches; record expected,
+   returned values, and transfer method immediately. A returned-SHA mismatch
+   means the API received bytes that do not match the local expected blob (or
+   the local expected hash needs correction). Recompute from the frozen file,
+   then use an independent authorized raw-byte transfer method for the one
+   retry when available; do not blindly repeat the same base64 handoff. If no
+   independent route exists, regenerate base64 from the saved file and retry
+   through the supported connector. If the call errors, returns no SHA, or still
+   mismatches, preserve the exact responses,
    mark only that file blocked, continue all other safe work, and do not
    publish an incomplete candidate tree. A preview that looks truncated is
    not itself a mismatch. The provisional upload preserves the generated
