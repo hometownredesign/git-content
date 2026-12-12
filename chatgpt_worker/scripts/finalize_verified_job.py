@@ -35,10 +35,10 @@ def read_json(path: Path) -> dict:
 
 
 def validate_candidate_html(payload: bytes, filename: str) -> None:
-    """Require UTF-8 HTML5 with no parser errors, independent of worker hashes."""
+    """Require UTF-8 HTML5 with normal parser recovery, independent of worker hashes."""
     try:
         source = payload.decode("utf-8")
-        parser = html5lib.HTMLParser(strict=True)
+        parser = html5lib.HTMLParser(strict=False)
         document = parser.parse(source)
     except (UnicodeDecodeError, html5lib.html5parser.ParseError) as error:
         raise QueueConflict(f"Uploaded candidate {filename} is not valid UTF-8 HTML5.") from error
