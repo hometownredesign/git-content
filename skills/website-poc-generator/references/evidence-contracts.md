@@ -124,7 +124,7 @@ Use `NOT ATTEMPTED` only when no blob call was issued. It requires a concrete re
 
 If a call returns a usable blob SHA that differs from the locally expected Git blob SHA, record both values and proceed using the returned SHA; do not retry for that difference. For an explicit API error or missing/unusable blob SHA, correct the request and retry once. Record the exact result for each attempt. If the retry still fails, mark only that file `BLOCKED` and continue remaining safe work. Create the tree only with usable SHA values actually returned for every required file; never invent a tree entry. A preview that looks truncated is not a mismatch; use the tool's returned SHA. Withhold the nonce until both private ref updates succeed.
 
-The expected Git blob SHA (GitHub uses SHA-1 for these repositories) is distinct from manifest SHA-256. Keep manifest metadata accurate for local evidence files; do not modify it to match an unexpected remote blob. The server verifier uses the manifest for lock-scoped evidence paths and retention metadata, not candidate certification. It certifies by parsing each delivered candidate as valid UTF-8 HTML5. It does not require uploaded evidence payload digests or candidate QA digests to match locally computed values.
+The expected Git blob SHA (GitHub uses SHA-1 for these repositories) is distinct from manifest SHA-256. Keep manifest metadata accurate for local evidence files; do not modify it to match an unexpected remote blob. The server verifier uses the manifest for lock-scoped evidence paths and retention metadata, not candidate certification. It checks each delivered candidate for UTF-8, an HTML5 doctype, and an HTML document root with normal HTML5 parser recovery; browser-recoverable markup errors do not fail certification. It does not require uploaded evidence payload digests or candidate QA digests to match locally computed values.
 
 Screenshot retention is best-effort:
 
@@ -139,9 +139,10 @@ required evidence commit or nonce; the verifier does not require screenshot
 files and ignores unlisted screenshot copies. Publish candidates first,
 finish QA and the manifest, publish required evidence, then send the public
 nonce after both private ref-update calls succeed. The verifier checks that
-the lock-scoped manifest and listed evidence paths exist, then parses each
-delivered candidate as valid UTF-8 HTML5. It does not require a complete QA
-report or digest matches for evidence payloads or candidate files. If
+the lock-scoped manifest and listed evidence paths exist, then checks each
+delivered candidate for UTF-8, an HTML5 doctype, and an HTML document root
+using normal HTML5 parser recovery. It does not require a complete QA report
+or digest matches for evidence payloads or candidate files. If
 verification fails, it leaves the job incomplete for automatic
 lock-expiry recovery; the worker does not perform duplicate readback or
 inspect the Action run.

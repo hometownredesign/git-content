@@ -140,7 +140,7 @@ publication requirements to satisfy this progress gate.
 
 Treat the workflow as independently checkpointed phases, not one all-or-nothing attempt. For each operational failure, follow that step's bounded retry rule. If the corrected retry also fails, mark only that step `BLOCKED`, preserve the exact tool response and artifacts already completed, and continue every remaining safe, independent task. A blocked status must be backed by an observed failure: record the operation and tool, whether a call was made, the exact response or exception, attempt count, expected/returned identifiers when applicable, last successful checkpoint, and next safe action. If the call could not be formed or invoked, mark it `NOT ATTEMPTED` only with the exact observed interface response or capability evidence; a missing shared path is not enough when `content` is available. Do not describe an unissued call as a GitHub rejection. Generic statements such as “transfer failed,” “tool unavailable,” or “could not publish” are not sufficient. Do not return a generic “blocked” report while QA, evidence preparation, candidate delivery, or other authorized work remains possible.
 
-For each required candidate or evidence blob, the GitHub response must provide a usable blob SHA so the worker can assemble the tree. The locally computed expected Git blob SHA may be recorded for troubleshooting, but a mismatch is not a publication failure and does not trigger a retry by itself. Retry once only when the API returns an error or no usable blob SHA. Record the returned SHA and actual transfer response. The verifier checks evidence against the manifest and parses candidate HTML; the worker does not read blobs back or block a ref update based on its own expected Git blob SHA. If no usable SHA is returned after the retry, mark only that file `BLOCKED` and continue all remaining safe work. Never invent a tree entry or claim an API call that was not made. Recheck the lock before private ref updates.
+For each required candidate or evidence blob, the GitHub response must provide a usable blob SHA so the worker can assemble the tree. The locally computed expected Git blob SHA may be recorded for troubleshooting, but a mismatch is not a publication failure and does not trigger a retry by itself. Retry once only when the API returns an error or no usable blob SHA. Record the returned SHA and actual transfer response. The verifier checks that lock-scoped evidence paths exist and parses delivered candidate HTML; it does not compare evidence payload hashes to manifest digests. The worker does not read blobs back or block a ref update based on its own expected Git blob SHA. If no usable SHA is returned after the retry, mark only that file `BLOCKED` and continue all remaining safe work. Never invent a tree entry or claim an API call that was not made. Recheck the lock before private ref updates.
 
 - If the provisional candidate upload still fails after its corrected retry, continue full static and available Chromium QA against the frozen local HTML bytes. Finish the per-candidate results, build and save the complete evidence package locally, and provide links to every saved HTML/evidence file. Do not claim the candidate ref was published.
 - If native QA passes, attempt the required evidence publication even when candidate publication is still pending, provided the current assignment and lock still authorize writes and the evidence accurately records the local QA results. Record each branch update separately. This permits recovery of either missing publication stage; a later continuation must publish/confirm the candidate set before signaling.
@@ -231,10 +231,12 @@ the QA report or manifest, compute the expected Git blob SHA from those same
 raw bytes, base64-encode the bytes, and pass that value to GitHub
 `create_blob` with `encoding: base64`. Use any usable blob SHA returned by
 GitHub as the tree entry; a difference from the locally expected Git blob SHA
-is diagnostic only and is not a retry condition. The server verifier parses
-each delivered candidate as valid UTF-8 HTML5 and checks evidence bytes against
-the manifest SHA-256 values. Build commits on the existing refs and update
-with `force: false`.
+is diagnostic only and is not a retry condition. The server verifier checks
+each delivered candidate for UTF-8, an HTML5 doctype, and an HTML document
+root using normal HTML5 parser recovery. Browser-recoverable markup errors do
+not fail certification. The manifest supplies lock-scoped evidence paths and
+retention metadata; listed evidence files are not a digest gate. Build commits
+on the existing refs and update with `force: false`.
 Required evidence publication is mandatory; do not end the run with required
 evidence only on local storage or with only the HTML checkpoint published.
 Create one blob per required evidence file, passing its complete
@@ -298,16 +300,15 @@ retry solely for a mismatch. For an explicit API error or missing/unusable blob
 SHA, correct the request and retry once. Do not stop or return a partial report
 while that retry remains pending. Preserve
 matching successful writes and exact failure details while recovering. Send the
-nonce once both complete private ref
-updates return success;
-the public verifier checks actual file bytes, manifest hashes, and candidate
-QA before it completes the job. Do not perform duplicate remote readback or
+nonce once both complete private ref updates return success. The public
+verifier checks lock-scoped evidence paths and parses delivered candidate HTML
+before it completes the job. Do not perform duplicate remote readback or
 inspect the Action run.
 
 The upload is the end of the worker's publication step. Do not read back the
 remote files, inspect GitHub Action runs, or update queue completion state. The
-public GitHub Actions validate uploaded candidate HTML and evidence bytes, mark
-the job complete, and advance the current-todo assignment. Report local QA
+public GitHub Actions validate delivered candidate HTML and evidence paths,
+mark the job complete, and advance the current-todo assignment. Report local QA
 results, uploaded paths, and whether each upload operation succeeded. If an
 upload fails, report the failure without claiming completion.
 ## Completion gate

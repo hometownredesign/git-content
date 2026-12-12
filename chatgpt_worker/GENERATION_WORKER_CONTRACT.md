@@ -170,8 +170,9 @@ retry. Create and publish the complete required
 tree only when every required file has a usable returned SHA; withhold the nonce
 unless both complete private ref updates succeed. Never change manifest values
 to accommodate an unexpected uploaded blob; the manifest must describe the
-authoritative local evidence files. The public verifier checks evidence bytes
-against the manifest and parses delivered candidate HTML. For
+authoritative local evidence files. The public verifier checks the manifest's
+lock-scoped evidence paths and parses delivered candidate HTML; it does not
+compare evidence payload bytes to manifest digests. For
 payload creation and recovery when an intermediate copy mismatches the saved
 file, follow the [exact file-to-blob procedure](../skills/website-poc-generator/references/evidence-contracts.md).
 Do not print base64 in chat. Screenshot retention is best-effort and never gates
@@ -187,10 +188,12 @@ not delay or block the required evidence commit or nonce. Keep all
 verifier-required candidate results inline in `native-qa.json`; do not move
 them to sidecars. After successful private candidate and required evidence
 ref updates, send the nonce. The verifier checks the manifest and listed
-evidence paths for retention bookkeeping, then parses each delivered candidate
-as valid UTF-8 HTML5. Candidate certification does not depend on worker-reported
-byte digests or a complete QA report. It then completes the job or leaves it
-incomplete for lock-expiry recovery.
+evidence paths for retention bookkeeping, then checks each delivered candidate
+for UTF-8, an HTML5 doctype, and an HTML document root using normal HTML5
+parser recovery. Browser-recoverable markup errors do not fail certification.
+Candidate certification does not depend on worker-reported byte digests or a
+complete QA report. It then completes the job or leaves it incomplete for
+lock-expiry recovery.
 The worker does not perform duplicate remote readback or inspect the Action
 run. If candidate publication succeeds but evidence publication is
 interrupted, preserve candidates and resume only the missing evidence stage

@@ -95,9 +95,11 @@ match the current assigned job and the exact lock still in the inbox. Lock
 expiry alone does not block verification: expiry controls worker overlap and
 reclaim, while the verifier validates already-published work. If a worker has
 replaced the lock, the old lock ID no longer matches and its package is rejected.
-The verifier checks the lock-scoped manifest and evidence paths, and parses all
-three delivered candidates as valid UTF-8 HTML5. It does not gate certification
-on worker QA fields or payload digests. It then marks the job complete and removes the matching lock
+The verifier checks the lock-scoped manifest and evidence paths, then checks
+all three delivered candidates for UTF-8, an HTML5 doctype, and an HTML
+document root using normal HTML5 parser recovery. Browser-recoverable markup
+errors do not fail certification. It does not gate certification on worker QA
+fields or payload digests. It then marks the job complete and removes the matching lock
 and assignment in one non-forced private-branch update. That ref update races
 safely with lock reclaim: whichever update reaches the branch first determines
 the current state, and the loser rereads before retrying. Successful
