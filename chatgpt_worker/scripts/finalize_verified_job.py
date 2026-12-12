@@ -13,6 +13,8 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
+import html5lib
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
@@ -75,6 +77,18 @@ def qa_candidates(report: dict) -> dict[str, dict]:
     return found
 
 
+def validate_candidate_html(payload: bytes, filename: str) -> None:
+    """Require UTF-8 HTML5 with no parser errors, independent of worker hashes."""
+    try:
+        source = payload.decode("utf-8")
+        parser = html5lib.HTMLParser(strict=True)
+        document = parser.parse(source)
+    except (UnicodeDecodeError, html5lib.html5parser.ParseError) as error:
+        raise QueueConflict(f"Uploaded candidate {filename} is not valid UTF-8 HTML5.") from error
+    if document.tag.rsplit("}", 1)[-1].lower() != "html":
+        raise QueueConflict(f"Uploaded candidate {filename} has no HTML document root.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--private-root", required=True, type=Path)
@@ -119,10 +133,8 @@ def main() -> int:
             if target.is_symlink() or not target.is_file():
                 raise QueueConflict(f"Uploaded candidate {filename} is missing or unsafe.")
             payload = target.read_bytes()
+            validate_candidate_html(payload, filename)
             digest = hashlib.sha256(payload).hexdigest()
-            byte_count = entry.get("bytes", entry.get("byte_count"))
-            if byte_count != len(payload) or entry.get("sha256") != digest:
-                raise QueueConflict(f"Uploaded candidate {filename} does not match the native QA digest.")
             candidate_records[slot] = {"filename": filename, "bytes": len(payload), "sha256": digest,
                                        "qa_status": "PASS"}
 

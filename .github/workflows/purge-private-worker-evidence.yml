@@ -96,6 +96,9 @@ jobs:
           token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
           persist-credentials: false
 
+      - name: Install HTML5 verifier parser
+        run: python -m pip install --disable-pip-version-check html5lib==1.1
+
       - name: Verify uploads and complete the job
         env:
           PYTHONPATH: worker-code

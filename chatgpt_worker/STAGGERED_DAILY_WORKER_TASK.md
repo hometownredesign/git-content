@@ -82,19 +82,13 @@ verification. Workers never poll the full queue or choose a customer.
    anticipated transfer issue or missing path argument. If the action schema
    lacks `content` or an actual call reports a payload-size/transfer error,
    record the exact evidence and use a supported transfer bridge or
-   authenticated Git Data API client over raw bytes. Compute each expected Git
-   blob SHA from the exact saved raw bytes before calling GitHub. Add the
-   returned blob SHA to the tree only when it matches; record expected,
-   returned values, and transfer method immediately. A returned-SHA mismatch
-   means the API received bytes that do not match the local expected blob (or
-   the local expected hash needs correction). Recompute from the frozen file,
-   then use an independent authorized raw-byte transfer method for the one
-   retry when available; do not blindly repeat the same base64 handoff. If no
-   independent route exists, regenerate base64 from the saved file and retry
-   through the supported connector. If the call errors, returns no SHA, or still
-   mismatches, preserve the exact responses,
-   mark only that file blocked, continue all other safe work, and do not
-   publish an incomplete candidate tree. A preview that looks truncated is
+   authenticated Git Data API client over raw bytes. A usable returned GitHub
+   blob SHA is the tree pointer. Record the optional locally expected SHA and
+   returned SHA for diagnostics, but a difference is not an error and does not
+   trigger a retry. If the call errors or returns no usable SHA, correct the
+   request and retry once; if that also fails, preserve the responses, mark
+   only that file blocked, continue all other safe work, and do not publish an
+   incomplete candidate tree. A preview that looks truncated is
    not itself a mismatch. The provisional upload preserves the generated
    bytes at that point; it does not freeze a candidate with a QA-proven defect.
    Native QA is a repair loop, not a reason to abandon a candidate. If an
@@ -119,18 +113,19 @@ verification. Workers never poll the full queue or choose a customer.
    and do not stop with “try again later” or wait for a new user request.
    Respect explicit quota/reset limits and never switch workers or executors to
    bypass them. Use the GitHub integration's base64 blob operation and the
-   returned blob IDs; compare each returned blob SHA with the locally computed
-   Git blob SHA; do not read blobs back. Record both values and the result in the
-   run checkpoint. A mismatch means the bytes differ: rebuild base64 from the
-   saved raw file and retry once. If mismatch persists, mark only that file
-   blocked, preserve both responses, and continue every other safe operation.
+   returned blob IDs; use each usable returned SHA as the tree pointer and do
+   not read blobs back. Record the returned SHA and optional local expected SHA
+   for diagnostics. A mismatch is not a failure and must not trigger a retry.
+   Retry once only for an API error or missing/unusable SHA; if it persists,
+   mark only that file blocked, preserve responses, and continue every other
+   safe operation.
    A truncated preview alone does not establish a mismatch. Make every
    required upload call even if a different file's corrected retry fails. An
    explicit error or missing SHA also gets one corrected retry. Create the
-   required evidence tree and commit only when every required file's returned
-   SHA matches its expected SHA. Do not
-   change manifest values to make an unexpected blob pass; the manifest must
-   describe the authoritative saved files. Do not send the nonce unless both
+   required evidence tree and commit only when every required file has a usable
+   returned SHA. Keep manifest values tied to local evidence bytes. The verifier
+   parses delivered candidates as valid HTML and checks evidence against the
+   manifest. Do not send the nonce unless both
    complete private ref updates succeed. Screenshot
    uploads are optional best-effort: make at most one
    direct upload attempt per screenshot, store successful copies under

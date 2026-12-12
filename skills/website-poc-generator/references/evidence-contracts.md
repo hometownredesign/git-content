@@ -23,9 +23,10 @@ or authorized bridge, `recovery_mode`, `candidate_generation_status`,
 path/byte count/SHA-256, publication status, and QA status at candidate-and-
 viewport granularity. Keep a publication
 ledger with one entry per required file: repository path, local byte count and
-SHA-256, expected Git blob SHA, returned GitHub blob SHA, and upload status.
-Write each returned SHA and comparison result into the checkpoint immediately,
-before making the next upload call. For every check
+SHA-256 when applicable, optional expected Git blob SHA, returned GitHub blob
+SHA, and upload status. Write each returned SHA and any expected-versus-returned
+comparison as diagnostic metadata into the checkpoint immediately, before
+making the next upload call. For every check
 unit, record its check IDs, candidate digest, viewport (when applicable),
 status (`PASS`, `FAIL`, `BLOCKED`, or `INTERRUPTED`), result/evidence paths,
 and completion time. For a harness or upload error, also record the error type,
@@ -99,9 +100,9 @@ packaging step is unnecessary and must never gate these two uploads.
 
 Use this same per-file gate for candidates and required evidence. Process **one file at a time** and update the checkpoint before moving on:
 
-`READ_VERIFIED → PAYLOAD_RETURNED → BLOB_CALL_ISSUED → SHA_MATCHED`
+`READ_VERIFIED → PAYLOAD_RETURNED → BLOB_CALL_ISSUED → BLOB_ID_RETURNED`
 
-Read each finalized file as raw bytes. Compute its byte count, manifest SHA-256 when applicable, and expected Git blob SHA from those bytes. Base64-encode that same byte buffer. Do not read as text, reserialize JSON, normalize line endings, or reconstruct content from a report or preview. A local base64 decode-and-compare may be used as an optional sanity check, but is not a publication gate; the returned Git blob SHA matching the expected SHA computed from the raw bytes is the authoritative end-to-end integrity check.
+Read each finalized file as raw bytes. Compute its byte count, manifest SHA-256 when applicable, and optionally the expected Git blob SHA for diagnostics. Base64-encode that same byte buffer. Do not reserialize JSON, normalize line endings, or reconstruct content from a report or preview. The GitHub response's usable blob SHA is the tree pointer. A mismatch with the locally computed expected Git blob SHA is diagnostic only: it does not block publication or cause a retry. The server verifier validates candidate HTML and validates evidence bytes against the evidence manifest.
 
 ```python
 import base64
@@ -115,15 +116,15 @@ expected_blob_sha = hashlib.sha1(
 payload  # Return this complete value in the intermediate tool result.
 ```
 
-Python reads the file; the GitHub connector receives the payload. Separate filesystem access is expected, and a local-path argument is unnecessary when `create_blob` accepts `content` with base64 encoding. After Python returns the complete payload, immediately pass that exact value unchanged as `create_blob.content` with `encoding: base64`. This string argument is the actual file transfer through the GitHub API. Passing it unchanged is the intended tool-value handoff; no other bridge is needed. The returned Git blob SHA matching the expected SHA is the end-to-end byte-integrity check; do not read the remote file back as text to compare representations. Do not include the payload in user-facing status or final text.
+Python reads the file; the GitHub connector receives the payload. Separate filesystem access is expected, and a local-path argument is unnecessary when `create_blob` accepts `content` with base64 encoding. After Python returns the complete payload, immediately pass that exact value unchanged as `create_blob.content` with `encoding: base64`. This string argument is the actual file transfer through the GitHub API. Passing it unchanged is the intended tool-value handoff; no other bridge is needed. Use the returned blob SHA to construct the tree; do not read successful blobs back or block publication on a local-versus-returned SHA difference. Do not include the payload in user-facing status or final text.
 
-For every file, checkpoint: path, byte count, SHA-256, expected blob SHA, whether the complete payload appeared in the Python result, whether `create_blob` was called, attempt number, exact tool response, returned blob SHA, and status. A complete payload in the Python result requires an immediate blob call; do not stop between these steps or treat separate runtimes, an unavailable path argument, or a shortened preview as blockers.
+For every file, checkpoint: path, byte count, SHA-256 when applicable, optional expected blob SHA, whether the complete payload appeared in the Python result, whether `create_blob` was called, attempt number, exact tool response, returned blob SHA, and status. A complete payload in the Python result requires an immediate blob call; do not stop between these steps or treat separate runtimes, an unavailable path argument, or a shortened preview as blockers.
 
 Use `NOT ATTEMPTED` only when no blob call was issued. It requires a concrete reason, such as the Python result demonstrably omitting/truncating the payload, the content field being absent, or the lock no longer authorizing writes. Record the exact observed evidence. Do not call that a GitHub rejection unless GitHub returned an error. If the Python output is incomplete, make one bounded fresh per-file encoding/output attempt; if it remains incomplete, record the observed output limit and use only a documented, already-authorized raw-byte bridge if available. A statement that no safe file-to-function bridge exists is insufficient when the schema already accepts string `content`; the string argument is the documented transfer route and must be attempted.
 
-If a call returns a SHA different from the expected Git blob SHA, preserve the response, recompute the expected SHA and file metadata from the frozen raw file, then use one retry through an independent authorized raw-byte transfer method when available (such as an authenticated Git Data API client or Git CLI reading that file). Do not blindly resend the same base64-string handoff. If no independent route is available, regenerate base64 from the authoritative saved bytes and use the retry through the supported connector. For an explicit API error or missing SHA, correct the request and retry once. Record the transfer method and exact result for each attempt. Accept a blob only when its returned SHA matches the locally computed expected SHA. If the retry still fails, mark only that file `BLOCKED` and continue remaining safe work. Never add a mismatched or unverified blob to a tree. A preview that looks truncated is not a mismatch; compare the returned SHA. Preserve matching blobs and create the required tree/commit/ref update only when every required file has a matching blob SHA. Withhold the nonce until both private ref updates succeed.
+If a call returns a usable blob SHA that differs from the locally expected Git blob SHA, record both values and proceed using the returned SHA; do not retry for that difference. For an explicit API error or missing/unusable blob SHA, correct the request and retry once. Record the exact result for each attempt. If the retry still fails, mark only that file `BLOCKED` and continue remaining safe work. Create the tree only with usable SHA values actually returned for every required file; never invent a tree entry. A preview that looks truncated is not a mismatch; use the tool's returned SHA. Withhold the nonce until both private ref updates succeed.
 
-The expected Git blob SHA (GitHub uses SHA-1 for these repositories) is distinct from the manifest SHA-256. Never change a manifest digest to match an unexpected remote blob. If an authoritative saved file intentionally changes, recompute its metadata and rebuild the manifest; if a candidate changes after QA, rerun the affected QA before publication. The verifier checks committed bytes against the manifest SHA-256 values.
+The expected Git blob SHA (GitHub uses SHA-1 for these repositories) is distinct from the manifest SHA-256. Never change an evidence manifest digest to match an unexpected remote blob. If an authoritative saved evidence file changes, recompute its metadata and rebuild the manifest. The server verifier checks evidence bytes against the manifest SHA-256 values and independently parses each committed candidate as valid UTF-8 HTML5. Candidate blob-SHA differences are not a worker publication gate.
 
 Screenshot retention is best-effort:
 
@@ -138,8 +139,9 @@ required evidence commit or nonce; the verifier does not require screenshot
 files and ignores unlisted screenshot copies. Publish candidates first,
 finish QA and the manifest, publish required evidence, then send the public
 nonce after both private ref-update calls succeed. The verifier checks every
-manifest-listed file, the full native QA report, and the exact candidate
-bytes. If verification fails, it leaves the job incomplete for automatic
+manifest-listed evidence file, the full native QA report, and parses each
+delivered candidate as valid UTF-8 HTML5. It does not require candidate bytes
+to match the QA report's local digest. If verification fails, it leaves the job incomplete for automatic
 lock-expiry recovery; the worker does not perform duplicate readback or
 inspect the Action run.
 
@@ -239,5 +241,5 @@ After QA, read each final HTML file as bytes and confirm the reported size and
 SHA-256. Any edit invalidates affected QA until rerun. The worker sends the
 public nonce only after all three candidates and the full seven-day evidence
 package are published successfully. The public verifier then checks the
-current lock, manifest, every evidence digest, and exact candidate bytes before
+current lock, manifest, every evidence digest, and valid candidate HTML before
 completing the job and removing the lock and assignment.

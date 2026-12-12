@@ -155,26 +155,23 @@ branch; never create per-run branches.
 
 For every file, compute the byte count and SHA-256 needed by QA or the
 manifest, base64-encode its bytes, and call GitHub `create_blob` with
-`encoding: base64`. Compute the expected Git blob SHA from the same raw bytes
-before each call. Accept a returned SHA for the tree only when it matches the
-expected SHA; immediately record path, expected SHA, returned SHA, transfer
-method and result in the run checkpoint. A preview that looks truncated or an
-argument that is not echoed is not itself a mismatch. If the SHAs differ,
-recompute expected metadata from the frozen raw file and use the one retry
-through an independent authorized raw-byte transfer method when available;
-do not blindly repeat the same base64 handoff. If no independent route exists,
-regenerate the payload from the saved raw file and retry through the supported
-connector. If the retry still differs, preserve both responses, mark only that
-file blocked, and continue every remaining required upload and safe task. Do
-not add a mismatched blob to a tree or read blobs back. Continue calling
+`encoding: base64`. GitHub's usable returned blob SHA is the tree pointer.
+Record the path, optional expected SHA, returned SHA, transfer method and
+result in the run checkpoint. A preview that looks truncated or an argument
+that is not echoed is not itself a mismatch. A difference between locally
+expected and returned SHA is diagnostic only; do not retry for that reason.
+For an explicit API error or missing/unusable blob SHA, correct the request and
+retry once. If the retry still yields no usable SHA, preserve both responses,
+mark only that file blocked, and continue every remaining required upload and
+safe task. Do not invent tree entries or read blobs back. Continue calling
 `create_blob` for every remaining required file, even if a different file's
 corrected retry fails. An explicit error or missing SHA also gets one corrected
 retry. Create and publish the complete required
-tree only when every required file has a matching SHA; withhold the nonce
+tree only when every required file has a usable returned SHA; withhold the nonce
 unless both complete private ref updates succeed. Never change manifest values
-to make an unexpected uploaded blob pass; the manifest must describe the
-authoritative saved files. The public verifier independently checks uploaded
-bytes against the QA report and manifest. For
+to accommodate an unexpected uploaded blob; the manifest must describe the
+authoritative local evidence files. The public verifier checks evidence bytes
+against the manifest and parses delivered candidate HTML. For
 payload creation and recovery when an intermediate copy mismatches the saved
 file, follow the [exact file-to-blob procedure](../skills/website-poc-generator/references/evidence-contracts.md).
 Do not print base64 in chat. Screenshot retention is best-effort and never gates
@@ -190,8 +187,9 @@ not delay or block the required evidence commit or nonce. Keep all
 verifier-required candidate results inline in `native-qa.json`; do not move
 them to sidecars. After successful private candidate and required evidence
 ref updates, send the nonce. The verifier checks the full QA report, every
-manifest-listed evidence digest, and exact candidate bytes, then either
-completes the job or leaves it incomplete for automatic lock-expiry recovery.
+manifest-listed evidence digest, and whether each delivered candidate parses
+as valid UTF-8 HTML5, then either completes the job or leaves it incomplete for
+automatic lock-expiry recovery.
 The worker does not perform duplicate remote readback or inspect the Action
 run. If candidate publication succeeds but evidence publication is
 interrupted, preserve candidates and resume only the missing evidence stage

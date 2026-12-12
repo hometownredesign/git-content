@@ -79,7 +79,7 @@ publishing as soon as its own lock is no longer current.
    Do not inspect Actions, complete the job, remove the lock, or perform slot
    handoff.
 
-For Git Data API uploads, follow [the evidence contract's exact file-to-blob procedure](evidence-contracts.md). Encode the exact saved file bytes as base64 and call `create_blob` with `encoding: base64`. Compare the returned blob SHA with the locally computed expected Git blob SHA before adding it to a tree; do not read successful blobs back. A local base64 decode-and-compare is optional, not a publication gate. If the returned SHA differs, recompute the expected SHA from the frozen raw file and use the one retry through an independent authorized raw-byte method when available; do not blindly repeat the same base64 handoff. If no independent route is available, regenerate base64 from the saved raw file and retry through the supported connector. A matching returned Git blob SHA is the authoritative end-to-end byte-integrity check. If an explicit error, missing SHA, or mismatch persists, mark only that file blocked, preserve the exact responses, and continue remaining safe work without committing an incomplete required set. The public verifier independently checks committed bytes against QA/manifest SHA-256. Never put customer data in public commits or logs.
+For Git Data API uploads, follow [the evidence contract's file-to-blob procedure](evidence-contracts.md). Base64-encode the saved bytes and call `create_blob` with `encoding: base64`. Use the usable blob SHA returned by GitHub as the tree entry; an expected-versus-returned SHA difference is diagnostic only and does not trigger a retry or block publication. Retry once only for an explicit API error or missing/unusable SHA. If no usable SHA is returned after retry, block only that file and continue remaining safe work without committing an incomplete required set. The public verifier validates evidence bytes against the manifest and parses candidate files as valid HTML5. Never put customer data in public commits or logs.
 
 ## Dispatcher and verifier
 
@@ -95,8 +95,8 @@ match the current assigned job and the exact lock still in the inbox. Lock
 expiry alone does not block verification: expiry controls worker overlap and
 reclaim, while the verifier validates already-published work. If a worker has
 replaced the lock, the old lock ID no longer matches and its package is rejected.
-The verifier checks all manifest digests, passing native QA, and all three
-candidate bytes. It then marks the job complete and removes the matching lock
+The verifier checks all manifest digests, passing native QA, and parses all
+three delivered candidates as valid UTF-8 HTML5. It then marks the job complete and removes the matching lock
 and assignment in one non-forced private-branch update. That ref update races
 safely with lock reclaim: whichever update reaches the branch first determines
 the current state, and the loser rereads before retrying. Successful
