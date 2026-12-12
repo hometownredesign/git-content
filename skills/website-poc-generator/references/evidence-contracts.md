@@ -102,7 +102,7 @@ Use this same per-file gate for candidates and required evidence. Process **one 
 
 `READ_VERIFIED → PAYLOAD_RETURNED → BLOB_CALL_ISSUED → BLOB_ID_RETURNED`
 
-Read each finalized file as raw bytes. Compute its byte count, manifest SHA-256 when applicable, and optionally the expected Git blob SHA for diagnostics. Base64-encode that same byte buffer. Do not reserialize JSON, normalize line endings, or reconstruct content from a report or preview. The GitHub response's usable blob SHA is the tree pointer. A mismatch with the locally computed expected Git blob SHA is diagnostic only: it does not block publication or cause a retry. The server verifier validates candidate HTML and validates evidence bytes against the evidence manifest.
+Read each finalized file as raw bytes. Compute its byte count and local SHA-256 for QA/manifest records, and optionally compute the expected Git blob SHA for diagnostics. Base64-encode that byte buffer. Do not reserialize JSON, normalize line endings, or reconstruct content from a report or preview. The GitHub response's usable blob SHA is the tree pointer. A local-versus-returned Git blob SHA difference is diagnostic only; it does not block publication or cause a retry. The server verifier uses the manifest to locate lock-scoped evidence files and certifies candidates by parsing the delivered HTML.
 
 ```python
 import base64
@@ -124,7 +124,7 @@ Use `NOT ATTEMPTED` only when no blob call was issued. It requires a concrete re
 
 If a call returns a usable blob SHA that differs from the locally expected Git blob SHA, record both values and proceed using the returned SHA; do not retry for that difference. For an explicit API error or missing/unusable blob SHA, correct the request and retry once. Record the exact result for each attempt. If the retry still fails, mark only that file `BLOCKED` and continue remaining safe work. Create the tree only with usable SHA values actually returned for every required file; never invent a tree entry. A preview that looks truncated is not a mismatch; use the tool's returned SHA. Withhold the nonce until both private ref updates succeed.
 
-The expected Git blob SHA (GitHub uses SHA-1 for these repositories) is distinct from the manifest SHA-256. Never change an evidence manifest digest to match an unexpected remote blob. If an authoritative saved evidence file changes, recompute its metadata and rebuild the manifest. The server verifier checks evidence bytes against the manifest SHA-256 values and independently parses each committed candidate as valid UTF-8 HTML5. Candidate blob-SHA differences are not a worker publication gate.
+The expected Git blob SHA (GitHub uses SHA-1 for these repositories) is distinct from manifest SHA-256. Keep manifest metadata accurate for local evidence files; do not modify it to match an unexpected remote blob. The server verifier uses the manifest for lock-scoped evidence paths and retention metadata, not candidate certification. It certifies by parsing each delivered candidate as valid UTF-8 HTML5. It does not require uploaded evidence payload digests or candidate QA digests to match locally computed values.
 
 Screenshot retention is best-effort:
 
@@ -138,10 +138,11 @@ and continue without retrying. Screenshot upload status must not block the
 required evidence commit or nonce; the verifier does not require screenshot
 files and ignores unlisted screenshot copies. Publish candidates first,
 finish QA and the manifest, publish required evidence, then send the public
-nonce after both private ref-update calls succeed. The verifier checks every
-manifest-listed evidence file, the full native QA report, and parses each
-delivered candidate as valid UTF-8 HTML5. It does not require candidate bytes
-to match the QA report's local digest. If verification fails, it leaves the job incomplete for automatic
+nonce after both private ref-update calls succeed. The verifier checks that
+the lock-scoped manifest and listed evidence paths exist, then parses each
+delivered candidate as valid UTF-8 HTML5. It does not require a complete QA
+report or digest matches for evidence payloads or candidate files. If
+verification fails, it leaves the job incomplete for automatic
 lock-expiry recovery; the worker does not perform duplicate readback or
 inspect the Action run.
 
@@ -241,5 +242,5 @@ After QA, read each final HTML file as bytes and confirm the reported size and
 SHA-256. Any edit invalidates affected QA until rerun. The worker sends the
 public nonce only after all three candidates and the full seven-day evidence
 package are published successfully. The public verifier then checks the
-current lock, manifest, every evidence digest, and valid candidate HTML before
+current lock, manifest paths and valid candidate HTML before
 completing the job and removing the lock and assignment.

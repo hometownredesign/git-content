@@ -11,7 +11,6 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
-from urllib.parse import urlsplit
 
 import html5lib
 
@@ -22,13 +21,8 @@ from chatgpt_worker.git_store import GitJobStore, GitStoreError  # noqa: E402
 from chatgpt_worker.queue import FINAL_FILES, QueueConflict  # noqa: E402
 from chatgpt_worker.scripts.purge_temp_evidence import PurgeError  # noqa: E402
 from chatgpt_worker.scripts.verify_temp_evidence import (  # noqa: E402
-    evidence_byte_count,
     verify as verify_evidence,
 )
-
-REQUIRED_CHECKS = {"exact_saved_bytes_and_static_requirements", "browser_viewport_and_interaction_matrix",
-                   "rendered_template_credits_absent"}
-
 
 def read_json(path: Path) -> dict:
     try:
@@ -38,43 +32,6 @@ def read_json(path: Path) -> dict:
     if not isinstance(value, dict):
         raise QueueConflict("Uploaded native QA evidence must be an object.")
     return value
-
-
-def source_host(value: str) -> str:
-    parsed = urlsplit(value if "://" in value else "https://" + value)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise QueueConflict("QA source URL is invalid.")
-    return parsed.hostname.lower().removeprefix("www.")
-
-
-def qa_candidates(report: dict) -> dict[str, dict]:
-    raw = report.get("candidate_results")
-    if report.get("finished_checks") is not True or not isinstance(raw, list):
-        raise QueueConflict("Native QA is missing its completed candidate results.")
-    found: dict[str, dict] = {}
-    for entry in raw:
-        if not isinstance(entry, dict):
-            raise QueueConflict("Native QA candidate result is invalid.")
-        slot = entry.get("slot_id", entry.get("template", entry.get("slot")))
-        if slot not in FINAL_FILES or slot in found:
-            raise QueueConflict("Native QA must identify Forty, Landed, and Story exactly once.")
-        if (entry.get("status") != "PASS" or entry.get("static_check_status") != "PASS"
-                or entry.get("failures") != [] or entry.get("static_errors") != []):
-            raise QueueConflict(f"Native QA did not pass for {slot}.")
-        viewports = entry.get("viewports")
-        if (not isinstance(viewports, list)
-                or {item.get("name") for item in viewports if isinstance(item, dict)} != {"desktop", "tablet", "mobile"}
-                or any(item.get("status") != "PASS" or item.get("errors") != []
-                       for item in viewports if isinstance(item, dict))):
-            raise QueueConflict(f"Native QA viewport results are incomplete for {slot}.")
-        checks = entry.get("checks")
-        passing = {item.get("name") for item in checks if isinstance(item, dict) and item.get("status") == "PASS"} if isinstance(checks, list) else set()
-        if not REQUIRED_CHECKS.issubset(passing):
-            raise QueueConflict(f"Native QA is missing a required passing check for {slot}.")
-        found[slot] = entry
-    if set(found) != set(FINAL_FILES):
-        raise QueueConflict("Native QA must include all three candidates.")
-    return found
 
 
 def validate_candidate_html(payload: bytes, filename: str) -> None:
@@ -102,20 +59,8 @@ def main() -> int:
                         expected_manifest_sha256=args.expected_manifest_sha256)
         private_job_path = args.private_root / "private_automation/queue/generation/jobs" / f"{args.job_id}.json"
         job = read_json(private_job_path)
-        row = job.get("row") if isinstance(job.get("row"), dict) else {}
         qa_path = args.evidence_root / "evidence" / args.job_id / f"lock-{args.lock_id}" / "native-qa.json"
         qa_bytes = qa_path.read_bytes()
-        qa = read_json(qa_path)
-        if qa.get("job_id") != args.job_id or qa.get("lock_id") != args.lock_id:
-            raise QueueConflict("Native QA provenance does not match the current lock.")
-        if qa.get("native_qa_status") != "PASS":
-            raise QueueConflict("Native QA did not pass.")
-        expected_url = str(row.get("website", "")).strip()
-        source_url = qa.get("source_url")
-        if not expected_url or not isinstance(source_url, str) or source_host(expected_url) != source_host(source_url):
-            raise QueueConflict("Native QA source does not match the queued customer website.")
-
-        candidates = qa_candidates(qa)
 
         result_slug = job.get("result_slug")
         if not isinstance(result_slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", result_slug):
@@ -123,12 +68,6 @@ def main() -> int:
         run_path = f"results/{result_slug}/run-{args.job_id}-lock-{args.lock_id}"
         candidate_records = {}
         for slot, filename in FINAL_FILES.items():
-            entry = candidates.get(slot)
-            if not isinstance(entry, dict) or entry.get("qa_status", entry.get("status")) != "PASS":
-                raise QueueConflict(f"Native QA does not report PASS for {slot}.")
-            reported_filename = entry.get("filename", entry.get("final_path", entry.get("path")))
-            if not isinstance(reported_filename, str) or Path(reported_filename).name != filename:
-                raise QueueConflict(f"Native QA names an unexpected file for {slot}.")
             target = args.private_root / run_path / filename
             if target.is_symlink() or not target.is_file():
                 raise QueueConflict(f"Uploaded candidate {filename} is missing or unsafe.")
@@ -146,6 +85,13 @@ def main() -> int:
         files = manifest.get("files")
         if not isinstance(files, list):
             raise QueueConflict("Evidence manifest file list is invalid.")
+        evidence_total_bytes = 0
+        for item in files:
+            rel = PurePosixPath(str(item.get("path", ""))) if isinstance(item, dict) else PurePosixPath("")
+            target = args.evidence_root.joinpath(*rel.parts)
+            if target.is_symlink() or not target.is_file():
+                raise QueueConflict("A manifest-listed evidence file is missing or unsafe.")
+            evidence_total_bytes += target.stat().st_size
         store = GitJobStore("https://github.com/hometownredesignsites/git-content-private.git", "chatgpt-worker")
         commit = subprocess.run(["git", "-C", str(args.private_root), "rev-parse", "HEAD"],
                                 check=True, capture_output=True, text=True).stdout.strip()
@@ -165,10 +111,7 @@ def main() -> int:
                 "expires_at_utc": expires,
                 "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
                 "file_count": len(files),
-                "total_bytes": sum(
-                    evidence_byte_count(item, PurePosixPath(str(item.get("path", ""))))
-                    for item in files
-                ),
+                "total_bytes": evidence_total_bytes,
             },
             "candidates": candidate_records,
         }

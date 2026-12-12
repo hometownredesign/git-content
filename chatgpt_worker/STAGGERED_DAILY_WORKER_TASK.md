@@ -124,8 +124,8 @@ verification. Workers never poll the full queue or choose a customer.
    explicit error or missing SHA also gets one corrected retry. Create the
    required evidence tree and commit only when every required file has a usable
    returned SHA. Keep manifest values tied to local evidence bytes. The verifier
-   parses delivered candidates as valid HTML and checks evidence against the
-   manifest. Do not send the nonce unless both
+   parses delivered candidates as valid HTML; the manifest scopes evidence
+   paths and retention. Do not send the nonce unless both
    complete private ref updates succeed. Screenshot
    uploads are optional best-effort: make at most one
    direct upload attempt per screenshot, store successful copies under

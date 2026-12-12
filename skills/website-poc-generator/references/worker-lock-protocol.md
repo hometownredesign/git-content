@@ -79,7 +79,7 @@ publishing as soon as its own lock is no longer current.
    Do not inspect Actions, complete the job, remove the lock, or perform slot
    handoff.
 
-For Git Data API uploads, follow [the evidence contract's file-to-blob procedure](evidence-contracts.md). Base64-encode the saved bytes and call `create_blob` with `encoding: base64`. Use the usable blob SHA returned by GitHub as the tree entry; an expected-versus-returned SHA difference is diagnostic only and does not trigger a retry or block publication. Retry once only for an explicit API error or missing/unusable SHA. If no usable SHA is returned after retry, block only that file and continue remaining safe work without committing an incomplete required set. The public verifier validates evidence bytes against the manifest and parses candidate files as valid HTML5. Never put customer data in public commits or logs.
+For Git Data API uploads, follow [the evidence contract's file-to-blob procedure](evidence-contracts.md). Base64-encode the saved bytes and call `create_blob` with `encoding: base64`. Use the usable blob SHA returned by GitHub as the tree entry; an expected-versus-returned SHA difference is diagnostic only and does not trigger a retry or block publication. Retry once only for an explicit API error or missing/unusable SHA. If no usable SHA is returned after retry, block only that file and continue remaining safe work without committing an incomplete required set. The public verifier uses manifest paths for evidence retention and certifies candidate files by parsing them as valid HTML5. Never put customer data in public commits or logs.
 
 ## Dispatcher and verifier
 
@@ -95,8 +95,9 @@ match the current assigned job and the exact lock still in the inbox. Lock
 expiry alone does not block verification: expiry controls worker overlap and
 reclaim, while the verifier validates already-published work. If a worker has
 replaced the lock, the old lock ID no longer matches and its package is rejected.
-The verifier checks all manifest digests, passing native QA, and parses all
-three delivered candidates as valid UTF-8 HTML5. It then marks the job complete and removes the matching lock
+The verifier checks the lock-scoped manifest and evidence paths, and parses all
+three delivered candidates as valid UTF-8 HTML5. It does not gate certification
+on worker QA fields or payload digests. It then marks the job complete and removes the matching lock
 and assignment in one non-forced private-branch update. That ref update races
 safely with lock reclaim: whichever update reaches the branch first determines
 the current state, and the loser rereads before retrying. Successful

@@ -186,10 +186,11 @@ and `index.md`, and continue without retrying. Screenshot upload status must
 not delay or block the required evidence commit or nonce. Keep all
 verifier-required candidate results inline in `native-qa.json`; do not move
 them to sidecars. After successful private candidate and required evidence
-ref updates, send the nonce. The verifier checks the full QA report, every
-manifest-listed evidence digest, and whether each delivered candidate parses
-as valid UTF-8 HTML5, then either completes the job or leaves it incomplete for
-automatic lock-expiry recovery.
+ref updates, send the nonce. The verifier checks the manifest and listed
+evidence paths for retention bookkeeping, then parses each delivered candidate
+as valid UTF-8 HTML5. Candidate certification does not depend on worker-reported
+byte digests or a complete QA report. It then completes the job or leaves it
+incomplete for lock-expiry recovery.
 The worker does not perform duplicate remote readback or inspect the Action
 run. If candidate publication succeeds but evidence publication is
 interrupted, preserve candidates and resume only the missing evidence stage

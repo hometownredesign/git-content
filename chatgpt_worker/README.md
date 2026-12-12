@@ -68,8 +68,8 @@ The worker publishes the three candidates first to
 `results/<result_slug>/run-<job-id>-lock-<lock-id>/`, then the complete
 seven-day evidence package to `temp` under
 `evidence/<job-id>/lock-<lock-id>/`. The public verifier checks the same
-current lock, every evidence digest, native QA, and valid HTML in all three
-candidate files before completing the job. Workers may replace only expired locks using a fresh lock
+current lock, the manifest paths, and valid HTML in all three candidate files
+before completing the job. Workers may replace only expired locks using a fresh lock
 ID. Lock expiry does not block verification while the exact lock ID remains
 current; a replacement lock fences the older package. The verifier removes the
 current lock after successful completion.
