@@ -8,3 +8,37 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Local environment files (keep committed templates)
+!.env.*.example
+!.env.sample
+!.env.*.sample
+# Local Playwright browser profiles, auth state, and generated reports
+.playwright/
+.playwright-*/
+**/playwright/.auth/
+**/playwright/.cache/
+playwright-profile/
+browser-profile/
+playwright-report/
+test-results/
+# Temporary local work directories (keep useful work/ content)
+tmp/
+temp/
+.tmp/
+.temp/
+.work/
+.scratch/
+# Generated screenshots and local evidence captures; keep debug logs
+screenshots/
+**/debug/screenshots/
+**/*screenshot*.png
+**/*screenshot*.jpg
+**/*screenshot*.jpeg
+**/*screenshot*.webp
+**/*screenshot*.gif
+local-captures/
+local-evidence/
+**/artifacts/local-captures/
+**/evidence/local/
+**/evidence/local-captures/
