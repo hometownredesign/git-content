@@ -210,6 +210,8 @@ JSON and perform the documented shape gate against the frozen candidate
 files. Keep the complete report inline in `native-qa.json`; do not replace
 candidate results with sidecars.
 
+Before creating either evidence blob, also perform the fail-closed [pre-publication evidence integrity gate](../skills/website-poc-generator/references/evidence-contracts.md#pre-publication-evidence-integrity-gate): parse the exact saved `native-qa.json` and `manifest.json` bytes as UTF-8 JSON; reject trailing junk; verify candidate byte counts and SHA-256 values against frozen HTML; require the manifest to list exactly the lock-scoped `native-qa.json` with its exact raw-byte count and SHA-256; and verify the job ID, lock ID, and seven-day expiry. Generate each upload payload from those same validated raw bytes. The validator must never silently sanitize or rewrite JSON. A narrow deterministic repair may be made explicitly to the authoritative local file, with before/after hashes recorded, followed by manifest regeneration and a complete rerun of the gate.
+
 Only after both private publications succeed, update only
 `git-content:worker-evidence-ready/signal.json` on its existing branch with a
 fresh random nonce. The public signal contains no business, job, worker,

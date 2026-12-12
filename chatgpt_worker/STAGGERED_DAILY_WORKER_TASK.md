@@ -107,6 +107,7 @@ verification. Workers never poll the full queue or choose a customer.
    sections. Keep mutable `run-state.json` and readable `index.md` local-only;
    do not upload separate `repairs.json`, `run-state.json`, or `index.md`
    files. The manifest lists only `native-qa.json` and is uploaded separately.
+   Before creating either blob, parse the exact saved QA and manifest files and run the fail-closed evidence-integrity gate in `../skills/website-poc-generator/references/evidence-contracts.md`: reject malformed/trailing JSON, verify all candidate digests against frozen HTML, and verify the manifest's sole QA entry has the exact raw-byte count and SHA-256 plus matching job/lock IDs and seven-day expiry. Never let a validator silently sanitize JSON; explicitly repair only a narrow deterministic defect, record before/after hashes, regenerate the manifest, and rerun the full gate.
    Do not make a ZIP, transfer bundle, or separate file-preparation tool a
    prerequisite; use the per-file raw-byte upload procedure in the skill. A generic analysis-service
    error is not an upload result: perform the bounded same-invocation recovery

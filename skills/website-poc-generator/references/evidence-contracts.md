@@ -230,6 +230,17 @@ from actual saved QA results before publication. Do not send the nonce until
 the verifier-shaped report, required evidence, and candidates have all been
 published successfully.
 
+### Pre-publication evidence integrity gate
+
+Before creating any GitHub blob for `native-qa.json` or `manifest.json`, validate the finalized local files and fail closed:
+
+1. Read `native-qa.json` as raw bytes, decode as UTF-8, and parse the exact saved bytes as JSON. Require the verifier shape gate above, the exact job and lock IDs, three unique candidate slots, and candidate byte counts and SHA-256 digests matching the frozen HTML files. Reject trailing non-whitespace data, malformed JSON, duplicate object keys, invalid required structures, or any candidate digest mismatch. Use a parser configured to reject duplicate object keys rather than silently keeping the last value. If a JSON Schema for this queue wire format is available, validate against it too; absence of an optional schema does not replace the required shape checks.
+2. Read `manifest.json` as raw bytes, parse the exact saved bytes, and require the exact job and lock IDs, the seven-day expiry, and exactly one `files` entry for `evidence/<job-id>/lock-<lock-id>/native-qa.json`. Its `byte_count` and SHA-256 must equal the raw bytes of the finalized `native-qa.json`. The manifest must not list itself, `index.md`, `run-state.json`, or screenshots.
+3. Recompute and record byte counts and SHA-256 values from the final raw bytes of both files. Only after both files pass, base64-encode those same byte buffers for the GitHub blob calls. Do not reserialize, normalize newlines, or reconstruct either payload after validation.
+4. Do not silently sanitize or auto-repair JSON in the validator. The validator must report a precise error and block publication. If the worker identifies a narrow, deterministic repair, repair the authoritative local source explicitly, record before/after hashes, regenerate the manifest from the corrected QA bytes, and rerun the entire integrity gate before uploading. Do not guess at or mechanically rewrite ambiguous content.
+
+A failure in this gate blocks evidence publication and the nonce; preserve candidates and other completed work. Record the file, failed assertion, observed values, and last successful phase in the run checkpoint. The gate validates the exact payload that will be uploaded, not a preview or a separately reconstructed copy.
+
 A 22,620-character base64 payload is not itself a failure; call the GitHub
 tool with the full file. Only an explicit tool error should block the write.
 
