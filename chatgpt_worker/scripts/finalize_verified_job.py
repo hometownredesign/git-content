@@ -35,7 +35,7 @@ def read_json(path: Path) -> dict:
 
 
 def validate_candidate_html(payload: bytes, filename: str) -> None:
-    """Require a UTF-8 HTML5 document; allow standard HTML5 parser recovery."""
+    """Require UTF-8 HTML5 with normal parser recovery, independent of worker hashes."""
     try:
         source = payload.decode("utf-8")
     except UnicodeDecodeError as error:
@@ -48,7 +48,7 @@ def validate_candidate_html(payload: bytes, filename: str) -> None:
     try:
         # HTML5 parsers recover from common markup errors by design. Certification
         # checks the delivered document's encoding and document type/root; it
-        # does not reject browser-recoverable parse errors.
+        # does not reject browser-recoverable parse errors or rely on worker hashes.
         parser = html5lib.HTMLParser(strict=False)
         document = parser.parse(source)
     except html5lib.html5parser.ParseError as error:
