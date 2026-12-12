@@ -36,7 +36,7 @@ Preflight Chromium once, then run the full browser check set on the exact final 
 At desktop and mobile viewports, measure and record:
 
 - Hero, main, and required section geometry; viewport-edge hero width; and horizontal overflow.
-- Hero media coverage. Landed `#banner` media must cover the full hero rectangle within 2 CSS pixels on all edges at both viewports. A partial-width image or uncovered band fails.
+- Hero coverage. At both viewports, the hero must cover the full viewport rectangle within 2 CSS pixels on all edges. For a photo-based Landed `#banner`, measure its media coverage; a partial-width photo or uncovered band fails. When no suitable photo is available, the approved CSS/color hero treatment is complete and QA measures the hero section/background geometry, text contrast, and CTA placement instead of requiring an image element.
 - Visibility and placement of the H1 and primary CTA; the CTA must fit in the first viewport.
 - Computed text/background contrast for every detected visible CTA, including the header/navigation **Contact** link, at **4.5:1 or higher**. Unmeasurable contrast fails. Dark text on a light surface or white text on a sufficiently dark fill are acceptable.
 - Header navigation counts and link limit; mobile menu initial hidden state, open/close by click, Enter and Space, Escape close, focus return, and visible focus indicator.
