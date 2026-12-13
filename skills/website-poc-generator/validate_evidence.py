@@ -464,6 +464,8 @@ class Audit:
 
         for candidate_records in by_candidate.values():
             for qa_path, qa_record in candidate_records.get("qa_result", []):
+                if run.get("execution_mode") == "skill" and qa_record.get("delivery_status") != "VERIFIED":
+                    self.error(f"{self.rel(qa_path)}: skill QA record requires delivery_status VERIFIED")
                 if qa_path.name != "static-qa.json":
                     continue
                 check_ids = {item.get("id") for item in qa_record.get("checks", []) if isinstance(item, dict)}
@@ -494,6 +496,10 @@ class Audit:
             cid = final.get("candidate_id")
             if not isinstance(cid, str):
                 continue
+            if (run.get("execution_mode") == "skill"
+                    and final.get("final_status") in {"PASS", "PARTIAL"}
+                    and final.get("delivery_status") != "VERIFIED"):
+                self.error(f"{self.rel(path)}: skill PASS/PARTIAL final status requires delivery_status VERIFIED")
             fpath = self.resolve_record_path(final.get("html_path"), f"{self.rel(path)}.html_path")
             if fpath is None:
                 continue
@@ -667,6 +673,9 @@ class Audit:
             if ledger.get("execution_mode") != run.get("execution_mode"):
                 self.error(f"{self.rel(ledger_path)}: execution_mode differs from run.json")
             if run.get("execution_mode") == "skill":
+                for required_field in ("delivery_status", "delivered_count", "delivered_slots", "quality_incomplete_slots"):
+                    if required_field not in ledger:
+                        self.error(f"{self.rel(ledger_path)}: skill ledger is missing {required_field}")
                 expected = (3, 3, 6)
                 observed = (ledger.get("initial_attempt_limit"), ledger.get("continuation_attempt_limit"), ledger.get("max_total_attempts"))
                 if observed != expected:
