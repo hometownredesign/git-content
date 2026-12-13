@@ -150,16 +150,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          artifact_rows="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == strenv(ARTIFACT_NAME) and .expired == false) | [.id, .created_at, .expires_at] | @tsv')"
-          if [[ "$(printf '%s\\n' "$artifact_rows" | sed '/^$/d' | wc -l)" -ne 1 ]]; then
+          artifact_count="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == strenv(ARTIFACT_NAME) and .expired == false)] | length')"
+          if [[ "$artifact_count" -ne 1 ]]; then
             echo "Expected exactly one unexpired evidence artifact for this run."
             exit 1
           fi
-          IFS=
-          if [[ -z "$artifact_id" ]]; then
-            echo "The expected, unexpired evidence artifact was not found for this run."
-            exit 1
-          fi
+          artifact_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == strenv(ARTIFACT_NAME) and .expired == false) | .id')"
+          artifact_created_at="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == strenv(ARTIFACT_NAME) and .expired == false) | .created_at')"
+          artifact_expires_at="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == strenv(ARTIFACT_NAME) and .expired == false) | .expires_at')"
           manifest="private-evidence/evidence/$JOB_ID/lock-$LOCK_ID/manifest.json"
           test -s "$manifest"
           manifest_sha256="$(sha256sum "$manifest" | awk '{print $1}')"
