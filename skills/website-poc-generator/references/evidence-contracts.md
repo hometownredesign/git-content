@@ -1,8 +1,6 @@
 # ChatGPT-native candidates and evidence
 
-This contract describes the files the active ChatGPT worker can produce and
-verify. Do not require repository validators, official-suite parity, external
-image review, or an unrelated toolchain.
+This contract defines the worker's local QA artifacts and its only two queue-publication deliverables: the three candidate HTML files and final `native-qa.json`. The validator GitHub Action owns validation of those commits, manifest creation, evidence-package assembly/publication, and handoff to the existing verifier. The worker never assembles or publishes the final evidence package. Do not require external image review or an unrelated toolchain.
 
 ## Output files
 
@@ -11,9 +9,9 @@ Save these standalone documents at the output root:
 - `candidate-forty.html`
 - `candidate-landed.html`
 - `candidate-story.html`
-- `evidence/native-qa.json` as the local QA report, published beside the candidates after QA passes
-- `evidence/index.md` as a local-only readable companion, generated from the JSON when useful
-- Candidate-specific viewport and contact screenshots when the runtime and publication route support them. Capture and inspect screenshots for QA when supported; if the GitHub tool cannot accept their exact local bytes, keep them in the local deliverable and mark them `local_only` in `native-qa.json` and `index.md`.
+- `evidence/native-qa.json` as the final QA report. In queue mode, this is the only evidence-related file the worker publishes, alongside the three candidate HTML files.
+- `evidence/index.md` as a local-only readable companion, generated from the JSON when useful.
+- Candidate-specific viewport and contact screenshots as local-only QA artifacts. Capture and inspect them when supported; never upload them, include them in the worker's publication set, or imply that the validator Action can access local paths.
 - `evidence/run-state.json` as a mutable local-only checkpoint; never upload it or include it in the server-generated manifest.
 
 The checkpoint records the current `job_id`, `lock_id`, local output path,
@@ -22,9 +20,11 @@ or authorized bridge, `recovery_mode`, `candidate_generation_status`,
 `first_candidate_saved`, and any `stop_code`. It also records each candidate's
 path/byte count/SHA-256, publication status, and QA status at candidate-and-
 viewport granularity. Keep a publication
-ledger with one entry per required file: repository path, local byte count and
-SHA-256 when applicable, optional expected Git blob SHA, returned GitHub blob
-SHA, and upload status. Write each returned SHA and any expected-versus-returned
+ledger with one entry per worker-published file only: the three candidate HTML
+files and final `native-qa.json`, including repository path, local byte count
+and SHA-256, optional expected Git blob SHA, returned GitHub blob SHA, and
+upload status. Local screenshots, `index.md`, and `run-state.json` are not
+publication entries. Write each returned SHA and any expected-versus-returned
 comparison as diagnostic metadata into the checkpoint immediately, before
 making the next upload call. For every check
 unit, record its check IDs, candidate digest, viewport (when applicable),
@@ -59,22 +59,26 @@ private results run directory as the three candidate files:
 
 `results/<result_slug>/run-<job-id>-lock-<lock-id>/native-qa.json`
 
-The worker does not create or publish `manifest.json` and does not write to the
-private `temp` branch. The worker signals only after the candidate files and
-final QA report are committed to the existing private results branch. The
-nonce means the QA report is ready for server-side evidence finalization. The
-GitHub Action validates the report against the exact candidates and live
+The worker publishes only the three candidate HTML files and final
+`native-qa.json` to the existing lock-scoped private results branch. It does
+not create `manifest.json`, upload screenshots or other sidecars, assemble an
+archive, or write to the private `temp` evidence-package branch. The worker
+sends the nonce only after both required commits are confirmed. The nonce tells
+the validator GitHub Action that the inputs are ready for server-side
+finalization; it does not mean a manifest or package already exists. The Action
+validates the committed report against the exact candidates and live
 assignment/lock, copies the report unchanged to the existing private `temp`
-branch, creates the seven-day manifest, and publishes both files before the
-existing verifier completes the job. The weekly Action continues pruning
-expired entries. Never create a new evidence branch or put customer data in
-the public repository.
+branch, creates the seven-day manifest, and publishes the complete evidence
+package before invoking the existing verifier. The weekly Action continues
+pruning expired entries. Never create a new evidence branch or put customer
+data in the public repository.
 
-After QA passes, publish the final `native-qa.json` with the candidate files
-in a lock-scoped commit on the existing private results branch. This QA report
-upload is required; the manifest is generated and published by the GitHub
-Action. Do not finish with required files only in local storage. If a write
-explicitly fails or returns no blob SHA, correct the request and retry once.
+After QA passes, publish the final `native-qa.json` with the three candidate
+files in a lock-scoped commit on the existing private results branch. These
+four files are the complete worker publication set. Do not upload local
+screenshots, `index.md`, `run-state.json`, archives, or other sidecars. If a
+required write explicitly fails or returns no blob SHA, correct the request and
+retry once.
 Withhold the nonce until the candidate and QA report commit succeeds. The
 workflow validates and publishes the QA evidence package before finalization;
 the worker does not report the job complete.
@@ -93,10 +97,10 @@ finalized.
 
 Do not create separate `repairs.json` or upload `run-state.json` or
 `index.md`. The index may be generated locally from the composite JSON for
-human review. The manifest lists exactly the required published evidence
-payload, `evidence/<job-id>/lock-<lock-id>/native-qa.json`; it excludes itself
-and all local-only files and screenshots. A ZIP or other packaging step is
-unnecessary.
+human review. The Action constructs the manifest from the committed `native-qa.json`
+according to its validator contract. It does not depend on local screenshots,
+`index.md`, `run-state.json`, or any other worker-local file. The worker must
+not create a ZIP or perform evidence-package assembly.
 
 ### Publication capability and failure classification
 
@@ -219,21 +223,19 @@ force update to resolve a race, overwrite a concurrent commit, or move the
 branch backward. If the lock is no longer current at any point, stop writes
 under that lock rather than retrying against a newer branch head.
 
-Screenshot retention is best-effort:
-
-attempt at most one upload per screenshot, passing runtime-generated base64
-directly as the tool argument without manually transcribing or reconstructing
-it. Screenshots are supplemental only and are not part of the required
-manifest. If screenshot upload cannot be made or fails, keep the screenshot
-local, mark it `local_only` in `native-qa.json`, disclose it in `index.md`, and
-continue. Screenshot status must not block publishing the candidate/QA report
-commit or sending the nonce. After the nonce, the Action validates the exact QA
-report against the published candidate bytes and live assignment/lock, creates
-and publishes the evidence package to `temp`, and invokes the existing
-finalizer. The finalizer checks manifest paths and candidate HTML before its
-lock-fenced completion. If verification fails, the job remains incomplete for
-automatic lock-expiry recovery; the worker does not perform manual completion
-or inspect the Action run.
+Screenshots are local-only QA artifacts. Record their local paths, candidate
+digest, viewport, and inspection status in the local checkpoint and, where the
+QA report schema calls for screenshot metadata, identify them as local-only
+without implying they are available to the Action. Never attempt screenshot
+uploads. Screenshot capture or retention is supplemental and must not block
+publication of the three candidates, the final QA report, or the nonce. After
+the nonce, the Action validates the exact QA report against the published
+candidate bytes and live assignment/lock, creates and publishes the evidence
+package to `temp`, and invokes the existing finalizer. The finalizer checks
+manifest paths and candidate HTML before its lock-fenced completion. If
+verification fails, the job remains incomplete for automatic lock-expiry
+recovery; the worker does not perform manual completion or inspect the Action
+run.
 ## `native-qa.json`
 
 Record `schema_version`, `run_id`, `created_at`, `source_url`,
@@ -339,8 +341,10 @@ Only report files and checks that were actually completed. A required failed
 or unrun check prevents `native_qa_status: PASS`.
 
 After QA, read each final HTML file as bytes and confirm the reported size and
-SHA-256. Any edit invalidates affected QA until rerun. Publish the candidates
-and final `native-qa.json` to the private results path, then send the public
-nonce. The nonce asks the GitHub Action to validate the report, generate and
-publish the seven-day manifest/evidence package, and run the existing final
-verification. The worker does not publish to `temp` or complete the job.
+SHA-256. Any edit invalidates affected QA until rerun. Publish exactly the
+three candidates and final `native-qa.json` to the private results path, then
+send the public nonce. The nonce asks the validator GitHub Action to validate
+the report, generate the manifest, assemble and publish the seven-day evidence
+package, and run the existing final verification. The worker does not upload
+screenshots, assemble or publish the package, write to `temp`, or complete the
+job.
