@@ -72,68 +72,15 @@ Run directories and notebook files are local to the runtime that created them; t
 
 For an interrupted **production** run whose local directory is unavailable, do not stop solely because that path is missing. Reread the live assignment, job record, global `in-progress.json` lock, results path, evidence path, and public signal. Resume an unexpired lock only when its job and lock IDs match the saved checkpoint and account ownership is verified. If the lock is expired but the inbox and job record still identify that same job as `assigned`, acquire it by atomically replacing it with a fresh lock ID; never reuse the expired ID. A new chat/account may do this without the old local checkpoint, but must create a fresh local run state. The non-forced update determines the winner; after a conflict, reread and proceed only if the live lock matches this invocation. Workers never change job status or delete the lock.
 
-Recovery follows these publication stages in order. First inspect the
-live assignment, job result, current lock, private results path, and public
-signal. The worker publishes only the three candidate files to the current
-lock-scoped private results path. The candidate commit automatically triggers
-the dedicated GitHub Actions QA finalizer. That Action retrieves the exact
-candidate blobs, verifies their byte counts and digests, runs authoritative
-QA, generates `native-qa.json`, and commits it beside the candidates. Only
-after the worker verifies that report commit and read-back does it send the
-public nonce. The separate post-nonce validator then creates and publishes
-the server-generated manifest/evidence package and proceeds to the existing
-verifier.
+Recovery follows these publication stages in order. First inspect the live assignment, job result, current lock, private results path, and public signal.
 
-Resume according to the first incomplete stage:
+1. **Local work incomplete:** resume from verified local files and checkpoints where accessible. Revalidate the live assignment and lock before production writes.
+2. **Four-file publication incomplete:** publish the three final candidate HTML files and worker-generated native-qa.json together in one tree/commit. Preserve successful blob IDs and resume from the last verified Git object.
+3. **Four-file commit present; read-back pending:** retrieve all four committed files read-only and verify exact bytes, byte counts, SHA-256, Git blob IDs, report schema, job/lock identity, candidate references, and improvement-log completeness. Do not send the nonce until every check passes.
+4. **Four files verified; nonce absent:** revalidate the live assignment/lock and public signal. If the matching signal is absent, send the nonce once.
+5. **Nonce present; validator/verifier pending:** do not send another nonce. The existing post-nonce validator independently certifies the four committed files, publishes the manifest/evidence package, and hands off to the verifier. Use bounded read-only job-record checks; do not create the manifest or mutate queue state.
 
-1. **Candidate publication incomplete:** resume publication from accessible
-   local candidate files or exact private files already present. Do not stop
-   merely because another invocation's local directory is unavailable.
-2. **Candidates committed; finalizer pending:** inspect the finalizer run
-   associated with the candidate checkpoint commit. Do not upload or
-   reconstruct a QA report. If the finalizer has not started, verify its
-   configured automatic trigger and report the observed trigger failure.
-3. **Finalizer running or failed:** inspect its exact workflow/job/step result.
-   Preserve the candidate checkpoint. Correct the workflow defect or resume
-   the documented Action run; do not use worker-side `create_blob`,
-   `create_file`, Contents API, transcript copying, or a second executor to
-   publish the report.
-4. **Finalizer succeeded; report verification pending:** retrieve the
-   committed `native-qa.json` and candidate blobs read-only. Confirm report
-   path, commit/blob IDs, exact byte count, SHA-256, Git blob SHA, job/lock
-   identity, candidate references, and improvement-log completeness. Do not
-   send the nonce until all required read-back checks pass.
-5. **Report verified; nonce absent:** revalidate the live assignment/lock and
-   public signal. If the matching signal is absent, send the nonce once.
-6. **Nonce present; post-nonce validator/verifier pending:** do not send
-   another nonce. The existing validator owns manifest/evidence-package
-   publication and the verifier owns job completion. Use bounded read-only
-   job-record checks; do not create the manifest or mutate queue state.
-
-If no reusable artifacts exist, start a fresh local run under the same live
-assignment after validating or acquiring the current lock. A pending/missing
-finalizer stage is not permission to publish a report through another route.
-If private candidate publication cannot be completed, local files may be
-returned as a local-only PARTIAL artifact, but the queue job is not delivered
-or completed and no nonce is sent. A queue PARTIAL delivery requires all
-three candidates and the Action-generated final QA report to be committed
-and byte-verified. Escalate when live records conflict, evidence paths or
-metadata are invalid, the finalizer rejects the checkpoint, signal acceptance
-remains uncertain after a ref read, or the job is already complete. Never
-regenerate or overwrite a finalized candidate set merely because a later
-Action or verifier stage failed.
-
-Mark an inaccessible prior local run `INCOMPLETE / NOT RESUMABLE`; after
-acquiring the current assignment's lock, create a fresh run ID and output
-directory. If a provisional candidate checkpoint exists under an expired
-lock's old results path, it may be used as read-only source input: fetch and
-rehash all three files, reference/copy their exact blobs to the new lock's
-results path, and trigger a new finalizer run under the new lock. Do not reuse
-old evidence or claim old QA as current. Do not write into the old
-lock-scoped path after fencing. If the assignment changed, an unexpired lock
-belongs to another account, or publication state is uncertain, make no
-production write. A simulation always starts as a fresh local run and remains
-governed by its simulation contract.
+If private publication cannot be completed, local files may be returned as a local-only PARTIAL artifact, but the queue job is not delivered or completed and no nonce is sent. A queue PARTIAL delivery requires all three candidates and native-qa.json to be committed together and byte-verified. Visual, experience, browser, and other non-safety quality findings may remain PARTIAL when delivery-safety checks pass. Invalid ownership, unsafe candidate content, missing files, invalid report metadata, or exact-byte mismatch blocks nonce delivery. Never regenerate or overwrite a finalized candidate set merely because the later validator or verifier stage failed.
 
 - Keep Python work in short, phase-specific cells. After a transient service error, do not replay the failed large cell. Make at most one bounded recovery attempt with a fresh, minimal Python cell when the tool is available again. The probe should only confirm execution and basic filesystem access to the already-approved run directory; do not rerun source research, regenerate successful candidates, repeat the output-storage canary, or repeat a capability probe that completed successfully. A fresh production invocation is different from an in-run retry: it performs its own single current preflight and does not rely on the prior invocation's error or retry count.
 - Classify explicit account usage caps separately from transient service errors. If the service says the account has reached a quota and names or implies a reset window, do not retry Python during that window and do not route the work through another worker or executor to bypass the cap. Because the runtime/output gate has not passed, do not acquire or replace a lock and make no production writes. Leave the assigned job and any existing lock untouched. Report the actual quota message and queue state; the normal scheduled workflow will encounter the still-available assignment after capabilities return. Do not call a failed momentary service rate limit a quota cap unless the service actually reports a cap/reset window.
@@ -148,106 +95,15 @@ For resilience to cell timeouts, separate generation, static validation, and bro
 
 ### GitHub publication recovery
 
-Candidate HTML publication remains governed by the evidence contract and
-must use the actual inspected, authorized GitHub tool schema. Preserve exact
-candidate bytes, returned blob SHAs, read-back verification, and the
-non-forced branch-ref update protocol.
+The worker publishes four files in one lock-scoped candidate checkpoint: candidate-forty.html, candidate-landed.html, candidate-story.html, and native-qa.json. The report is generated locally from the exact final candidate bytes and QA actually performed.
 
-The final QA report is not uploaded by the worker. A dedicated GitHub Actions
-QA finalizer is a mandatory preflight dependency. It must be present, enabled,
-and configured to trigger automatically from the candidate checkpoint commit,
-read the private candidate blobs and live queue/lock records, run the
-authoritative parser/browser QA, generate `native-qa.json`, and commit it
-beside the candidates. The existing post-nonce evidence validator is a
-separate later stage and cannot substitute for the QA finalizer.
+Before production lock acquisition, inspect the actual GitHub publication tool inventory and complete schema. Confirm that the supported route accepts the required UTF-8 content and can create multiple blobs, one tree, one commit, and a non-forced branch-ref update. Confirm exact blob read-back is available. Record the observed tool name, schema, required arguments, content/encoding contract, and read-back route in the local checkpoint. Do not infer capability from a prior invocation, invent missing arguments, or silently omit required parameters. If the publication interface cannot be verified, stop before acquiring or replacing the production lock.
 
-Before acquiring a production lock, record the finalizer workflow path,
-trigger, permissions, and enabled state from the current repository. If it
-cannot be inspected or lacks required permissions/runtime capabilities, stop
-before lock acquisition. Do not invent a workflow-dispatch action or assume
-one is available.
+For each of the four final files, compute raw byte count and SHA-256, verify strict UTF-8 round-trip where applicable, create the blob, and read it back exactly. Commit all four in one tree/commit. After updating the branch, read back all four files and independently verify exact bytes, byte counts, SHA-256 values, Git blob IDs, report schema, job/lock identity, candidate references, and improvement-log completeness. The worker sends the nonce only after all four files pass and the live assignment/lock remains current.
 
-After the candidate checkpoint commit, the worker does not transfer Python
-variables, local files, Library files, or report text into a GitHub connector.
-It waits for the finalizer associated with that candidate commit and checks
-the actual workflow result and committed report using supported read-only
-GitHub interfaces. The Action owns report generation, raw-byte byte-count and
-SHA-256 calculation, Git blob identity, commit, read-back, and report
-validation. A workflow marked successful without those exact checks is not
-sufficient.
+If blob creation, tree creation, commit creation, ref update, or read-back fails, classify the actual failing stage and preserve all successful Git object IDs. Resume from the last verified object; do not regenerate verified candidates or publish the report separately. A local call-construction error is not a GitHub API rejection. Use one bounded corrected attempt only when the actual exception identifies a correctable argument/construction issue; do not repeat an unchanged failed call.
 
-If the finalizer fails, preserve the candidate checkpoint and inspect the
-specific Action failure. Do not fall back to worker-side `create_blob`,
-`create_file`, Contents API, transcript copying, JSON reconstruction, or
-another executor. Correct the workflow or resume through the documented
-bounded Action recovery. Do not send the nonce until the finalizer's report
-commit and read-back verification pass.
-
-### End-to-end publication continuation
-
-The evidence contract governs the complete publication transaction. The
-worker continues through candidate publication and waits for Action-owned QA
-finalization. It must not create or upload `native-qa.json` itself.
-
-The Action retrieves exact candidate bytes from GitHub, verifies the
-candidate blob IDs, byte counts, and SHA-256 values, runs QA against those
-same bytes, and generates the report in its own runner. It revalidates live
-assignment/lock ownership before committing the report. If ownership expires
-or changes, it stops without writing under the old lock. A fresh lock uses a
-new lock-scoped directory; unchanged candidate Git blobs may be referenced
-again without regeneration, and the Action creates a new report with the new
-lock ID.
-
-Maintain a durable candidate publication ledger and finalizer run record.
-After successful operations, preserve candidate blob/commit SHAs, workflow
-run ID, report commit/blob SHAs, and exact read-back results. If a later phase
-fails, resume from the last verified object; do not regenerate verified
-candidates.
-
-If the invocation is interrupted, the next authorized invocation revalidates
-the live job/lock and resumes the same assignment. Do not use an unbounded
-retry loop or attempt an unsupported transfer route. After nonce publication,
-use read-only job-record checks to distinguish awaiting verifier finalization
-from confirmed completion; never mutate queue state or inspect/manipulate
-downstream Actions.
-
-## Native QA implementation
-
-Write a compact Python cell in the active session using standard-library HTML parsing and installed Playwright. The cell must consume the exact saved HTML bytes, verify their hash before and after QA, and emit per-candidate results. It must not import repository scripts or require files from Codex. The complete required check set is in [QA requirements](qa-requirements.md).
-
-### Cell construction and harness failure rules
-
-- Do not interpolate raw CSS or JavaScript with Python `str.format()`, f-strings, or the `%` operator. CSS braces collide with brace formatting, and CSS percentages/media-query values such as `100%`, `50%`, or `6vw` collide with percent formatting (for example, `%(ink)s`), causing `KeyError`, `TypeError`, or corrupted output. Prefer plain triple-quoted strings with narrowly scoped sentinel replacement (for example, replace a unique `__INK__` token), or a safe dedicated serializer. Each sentinel must occur exactly once across the entire template, including comments; do not repeat placeholder text in explanatory comments. Assert every sentinel occurs exactly once before replacement and none remain afterward.
-- Smoke-test each shared CSS builder with a representative palette before assembling candidate documents. Confirm it returns a string, all palette sentinels were replaced, and literal CSS percentage values and responsive declarations remain intact.
-- Build long HTML fragments with triple-quoted templates or small functions that return complete fragments; avoid giant single-quoted concatenations where ordinary apostrophes in business copy can terminate a string. When source code itself is assembled as text for `exec`, call `compile(source, filename, "exec")` before executing it. On a `SyntaxError`, stop before writing candidate files and repair the quoting in the generator.
-- When building Python source text for `compile()`, ensure the string contains real newline characters between source lines. Do not write doubled escapes such as `"\\n"` when you intend a line break; that produces literal backslash-plus-`n` in the source and can raise `SyntaxError: unexpected character after line continuation character`. Prefer a triple-quoted source literal:
-
-  ```python
-  smoke_source = """def compile_probe(value):
-      return value.strip()
-  """
-  compiled = compile(smoke_source, "<generator-smoke>", "exec")
-  namespace = {}
-  exec(compiled, namespace)
-  assert namespace["compile_probe"](" ok ") == "ok"
-  ```
-
-  Also write quotes intended for generated source literally; do not leave escaped quote sequences such as `\\\"` in compiled text. Prefer defining helpers directly in the notebook cell when source-string compilation is unnecessary. Compile and execute the small helper smoke fixture before candidate generation or QA.
-- Build and validate all three candidate strings before writing any candidate file. If generation raises, stop only cells that depend on its missing result; do not continue with stale notebook variables or partial files. Repair the generator within its bounded retries and rerun from a clean state. If one candidate still cannot be generated, preserve and deliver any independently completed candidate files and the exact error; do not claim a complete three-candidate set or abandon unrelated source, QA, and reporting work.
-- Avoid late template-patch cascades. Put correct template-specific markup in the original fragment builder instead of mutating finished HTML/CSS through layers of ad hoc `.replace()` calls. If a narrow replacement is necessary, put old/new fragments in clearly delimited triple-quoted or double-quoted variables, assert the old fragment occurs exactly once, and assert the replacement actually changes the source. A no-op replacement is not a repair. Do not save or hash final candidates until all three complete documents have been built and validated in memory.
-- Keep path construction typed: use `folder / ("contact-" + key + ".png")` or `folder / f"contact-{key}.png"`; never concatenate a `Path` with a string. Smoke-test generated output paths before the browser loop.
-- Prefer defining QA helpers and the function that uses them together in the same cell. If dynamically compiling/executing a function, explicitly populate its execution namespace with every required dependency and check those names before calling it; otherwise a helper defined in the notebook may be missing from the function's globals. Avoid `inspect.getsource()`/recompilation for routine retries. Parse JavaScript-returned objects by field (for example, pass `item["color"]` to a color parser that accepts strings), not by passing the entire result mapping. Make helpers reject unsupported input types with a clear unavailable result instead of leaking an opaque `TypeError`.
-- Keep Python QA checks syntactically simple. Define per-template marker lists separately, compute values such as `template_signature_ok` in named variables, then assemble the `checks` dictionary from those variables. Avoid deeply nested dict literals, inline conditional expressions, or parentheses around dictionary lookups inside a large dictionary; these are easy to leave unbalanced. Use multiline expressions with one check per entry. If a cell raises `SyntaxError`, none of that cell executed, so do not consume or report variables it was supposed to create.
-- Keep the candidate QA cell readable enough to audit before execution. Build the per-template signature mapping separately, then compute `signature_ok = all(marker in html for marker in template_markers[slot])`; do not inline a three-template dictionary lookup inside the large `stat`/`checks` literal. Call `compile()` on generated Python source before `exec()` where source is assembled dynamically. A syntax error means that cell did not run.
-- Treat an exact-string patch with zero matches as stale input, not as a candidate failure. Do not keep retrying a replacement map copied from an earlier run. Re-read the current source-derived asset inventory, compare actual URLs and IDs, then regenerate the mapping from those observed values. If an expected URL is absent or ambiguous, stop that patch and resolve the current mapping before changing HTML.
-- Treat the QA harness as code that must be validated too. Construct the browser evaluator as one complete JavaScript expression, run a syntax smoke check (for example, `new Function("return (" + expression + ")")`) and execute it against a minimal fixture that matches the selectors and computed-style conditions the expression expects. Syntax compilation alone will not catch an undefined identifier such as returning `cta` when the variable is named `ctas`; execution must catch that. Retain the fixture result before assertions, validate its object shape and value types, then assert expected behavior with diagnostic messages containing the actual result. A failed smoke assertion is a harness/fixture failure, not a candidate failure; inspect the expression and returned values before changing the fixture or retrying. Confirm missing elements and unparseable colors return explicit unavailable values rather than throwing. Only then run the full candidate matrix.
-- Make computed-style parsing defensive. Color parsing, luminance, and contrast helpers must return an explicit unavailable result for unsupported, transparent, or malformed colors; never dereference a null parse result. An unmeasurable required contrast check is a check failure, but it must be reported as such rather than crashing the evaluator.
-- Make geometry helpers defensive too. A missing element or unavailable rectangle must return an explicit `missing`/`unmeasurable` result; never subscript or destructure `None`. The check layer then classifies a missing required element as a candidate failure and an optional/unmeasurable metric as blocked, with selector and reason recorded.
-- Catch and record errors per candidate and viewport so one bad evaluation does not erase earlier results. Distinguish `harness_error` (Python/JavaScript construction, syntax, or evaluator exception) from `candidate_check_failure` (a successfully executed check that found a violation). A harness error is not evidence that a candidate failed or passed. Repair the harness and rerun every affected candidate/viewport check when practical; if the affected quality check remains unavailable, record it BLOCKED and use PARTIAL after the delivery-safety gate passes.
-- If a cell fails, stop only the work that depends on its missing result. Never present output from a later cell that relied on missing, stale, or partially initialized variables as current-run evidence. Do not rerun the same deterministic failure unchanged; inspect the traceback and inputs, change the harness or correct the stale input, syntax-check/smoke-test the change, then rerun the affected checks. If the same harness exception persists after the allowed correction and rerun, mark only that affected check unit `BLOCKED`/`INTERRUPTED`; do not repeat it unchanged. Continue all other candidates, viewports, and check groups that do not depend on the failed unit, preserve completed evidence, and deliver an accurate PARTIAL report. Do not claim `native_qa_status: PASS`; send the nonce once all three delivery-safety gates and exact-byte publication checks pass, even if quality checks remain incomplete.
-- Treat `asyncio.CancelledError` or a notebook execution cancellation as an interrupted/incomplete run, not a candidate failure or pass. Ensure browser cleanup is in `finally`; mark the affected matrix incomplete and rerun it only after correcting the cause or splitting an oversized run into bounded candidate/viewport batches. Screenshots are never uploaded by the worker. Their capture/inspection status is local QA metadata only; it must not block the evidence commit or nonce.
-
-Use `page.set_content(exact_html)` when it works. If the environment cannot render the exact bytes, report rendered checks unavailable; do not silently test a reconstructed or different file. Capture and save one desktop and one mobile viewport screenshot for every candidate when supported, plus focused contact-section screenshots when a source form exists. These are local QA artifacts only and must never be uploaded by the worker. Inspect screenshot pixels only when the session actually exposes them. Missing-remote-image screenshots are layout evidence only.
+The existing post-nonce validator independently certifies the four committed files, including byte counts, SHA-256 values, Git blob identities, report schema, candidate digest references, delivery-safety attestations, and improvement-log completeness. It then continues its existing manifest/evidence-package publication and verifier handoff. Do not create a separate pre-nonce QA finalizer, polling workflow, or continuation worker.
 
 ## Known Wix image limitation
 
