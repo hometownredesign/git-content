@@ -2339,8 +2339,7 @@
         "missing_slots",
         "continuation",
         "terminal_status",
-        "attempts",
-        "target_delivery_slots"
+        "attempts"
       ],
       "allOf": [
         {
@@ -2415,7 +2414,8 @@
               "delivery_status",
               "delivered_count",
               "delivered_slots",
-              "quality_incomplete_slots"
+              "quality_incomplete_slots",
+              "target_delivery_slots"
             ]
           }
         }
