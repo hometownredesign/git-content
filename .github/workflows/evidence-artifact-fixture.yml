@@ -148,11 +148,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          artifact_count="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == strenv(ARTIFACT_NAME) and .expired == false)] | length')"
+          artifact_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts")"
+          artifact_count="$(jq --arg name "$ARTIFACT_NAME" '[.artifacts[] | select(.name == $name and .expired == false)] | length' <<< "$artifact_json")"
           test "$artifact_count" -eq 1
-          artifact_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == strenv(ARTIFACT_NAME) and .expired == false) | .id')"
-          artifact_created_at="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == strenv(ARTIFACT_NAME) and .expired == false) | .created_at')"
-          artifact_expires_at="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == strenv(ARTIFACT_NAME) and .expired == false) | .expires_at')"
+          artifact_id="$(jq -r --arg name "$ARTIFACT_NAME" '.artifacts[] | select(.name == $name and .expired == false) | .id' <<< "$artifact_json")"
+          artifact_created_at="$(jq -r --arg name "$ARTIFACT_NAME" '.artifacts[] | select(.name == $name and .expired == false) | .created_at' <<< "$artifact_json")"
+          artifact_expires_at="$(jq -r --arg name "$ARTIFACT_NAME" '.artifacts[] | select(.name == $name and .expired == false) | .expires_at' <<< "$artifact_json")"
           manifest="private-evidence/evidence/$JOB_ID/lock-$LOCK_ID/manifest.json"
           test -s "$manifest"
           echo "artifact_id=$artifact_id" >> "$GITHUB_OUTPUT"
