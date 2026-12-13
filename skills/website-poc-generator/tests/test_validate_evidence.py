@@ -278,6 +278,66 @@ class ValidateEvidenceTests(unittest.TestCase):
             make_package(root)
             self.assertEqual([], self.run_audit(root).errors)
 
+    def test_three_verified_deliveries_allow_partial_quality_run(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_package(root)
+            evidence = root / "evidence"
+            candidate_id = "story-attempt-1"
+
+            final_path = evidence / candidate_id / "final-status.json"
+            final = json.loads(final_path.read_text(encoding="utf-8"))
+            final.update({
+                "final_status": "PARTIAL",
+                "static_qa_status": "PARTIAL",
+                "browser_qa_status": "BLOCKED",
+                "visual_review_status": "PARTIAL",
+                "delivery_status": "VERIFIED",
+            })
+            final_path.write_text(json.dumps(final), encoding="utf-8")
+
+            for filename in ("static-qa.json", "browser-qa.json"):
+                qa_path = evidence / candidate_id / filename
+                qa = json.loads(qa_path.read_text(encoding="utf-8"))
+                qa["status"] = "PARTIAL"
+                qa["quality_dimensions"]["visual"]["status"] = "PARTIAL"
+                qa["quality_dimensions"]["visual"]["evidence"] = "Visual review incomplete."
+                qa["quality_dimensions"]["visual"]["indicators"]["color_and_contrast"] = {
+                    "status": "UNVERIFIED", "finding": "Browser contrast measurement unavailable."
+                }
+                qa_path.write_text(json.dumps(qa), encoding="utf-8")
+
+            visual_path = evidence / candidate_id / "visual-review.json"
+            visual = json.loads(visual_path.read_text(encoding="utf-8"))
+            visual["status"] = "PARTIAL"
+            visual_path.write_text(json.dumps(visual), encoding="utf-8")
+
+            ledger_path = evidence / "candidate-ledger.json"
+            ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+            ledger["passing_slots"] = ledger["passing_slots"][:2]
+            ledger["passing_count"] = 2
+            ledger["quality_incomplete_slots"] = [3]
+            ledger["terminal_status"] = "PARTIAL"
+            ledger["continuation"] = {
+                "eligible": False,
+                "reason": "All three delivery slots are verified; quality improvements deferred.",
+            }
+            ledger["attempts"][2].update({
+                "status": "PARTIAL",
+                "qualifies_as_pass": False,
+                "failure_summary": "Visual quality review incomplete.",
+                "delivery_status": "VERIFIED",
+            })
+            ledger_path.write_text(json.dumps(ledger), encoding="utf-8")
+
+            run_path = evidence / "run.json"
+            run = json.loads(run_path.read_text(encoding="utf-8"))
+            run["status"] = "PARTIAL"
+            run["delivery_status"] = "VERIFIED"
+            run_path.write_text(json.dumps(run), encoding="utf-8")
+
+            self.assertEqual([], self.run_audit(root).errors)
+
     def test_delivered_digest_mismatch_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
