@@ -106,6 +106,9 @@ class TempEvidenceRetentionTests(unittest.TestCase):
                            "byte_count": len(qa), "sha256": hashlib.sha256(qa).hexdigest()}],
             }
             (evidence / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            run = root / "results" / "fixture-customer" / f"run-{job_id}-lock-{lock_id}"
+            run.mkdir(parents=True)
+            (run / "native-qa.json").write_bytes(qa)
             # Expiry is a worker-overlap boundary. The verifier can still
             # finalize while this exact lock remains current.
             verify(root, root, job_id, lock_id, now)
