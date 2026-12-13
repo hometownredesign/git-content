@@ -114,6 +114,8 @@ class Utf8BlobPayloadTests(unittest.TestCase):
             self.assertNotEqual(metadata["character_count"], metadata["byte_count"])
             self.assertEqual(metadata["sha256"], hashlib.sha256(expected_bytes).hexdigest())
             self.assertEqual(metadata["encoding"], "utf-8")
+            expected_git_sha = hashlib.sha1(b"blob " + str(len(expected_bytes)).encode("ascii") + bytes([0]) + expected_bytes).hexdigest()
+            self.assertEqual(metadata["expected_git_blob_sha"], expected_git_sha)
             self.assertEqual(len(report["improvement_log"]), 6)
             readback = verify_utf8_blob_readback(content, expected_bytes)
             self.assertTrue(readback["verified"])
