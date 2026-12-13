@@ -155,23 +155,59 @@ capability or tool response. The worker must not send the nonce until all
 required candidate and QA-report commits are confirmed on the private results
 branch.
 
+### One shared text-file upload path
+
+All four worker publication files use **one identical upload implementation**:
+- `candidate-forty.html`
+- `candidate-landed.html`
+- `candidate-story.html`
+- `native-qa.json`
+
+The three HTML candidate uploads are the proven reference implementation.
+Publish `native-qa.json` by repeating that same method, not by creating a
+JSON-specific uploader or serialization path. The only per-file inputs that
+change are the source path, destination path, retained content string, and
+per-file checkpoint metadata. The GitHub action, argument names, encoding,
+read-back procedure, and tree/commit handling remain identical.
+
+Do not branch on file extension or MIME type. Do not route JSON through
+`update_file`, the GitHub Contents API, a separate wrapper, a JSON-specific
+blob helper, or a different encoding. Do not parse and re-serialize the
+finalized report for upload. Validate the JSON before publication, save the
+final file once, then upload the exact saved bytes just as an HTML file is
+uploaded. The report's JSON structure is not a reason to change the transport.
+
+The only permitted blob-call shape for every file is the same direct
+`mcp__GitHub__create_blob` action invocation with:
+- `repository_full_name`: the assigned private repository;
+- `content`: the complete retained UTF-8 string read from that file;
+- `encoding`: `"utf-8"`;
+- `link_id`: the already-authorized GitHub account connection.
+
+Use the exact same argument keys and call path for HTML and JSON. Do not
+introduce a separate JSON payload object, template, interpolation step,
+concatenation, preview copy, or manual reconstruction. If a JSON call cannot
+be constructed, compare its invocation construction to the last successful
+HTML invocation and change only the file-specific content/path/checkpoint
+values. Do not redesign the transport or add another upload layer.
+
 ### Exact UTF-8 file-to-blob transfer
 
-Use this same per-file gate for candidates and the final QA report. Process
-**one file at a time** and update the checkpoint before moving on:
+Process **one file at a time** through the same shared routine and update the
+checkpoint before moving on:
 
 `READ_VERIFIED → UTF8_TEXT_READY → BLOB_CALL_ISSUED → BLOB_ID_RETURNED → BLOB_READBACK_VERIFIED`
 
 GitHub's `create_blob` action accepts `encoding: "utf-8"`. All four
 publication files are text (standalone HTML or JSON), so UTF-8 is the
-authoritative transfer format. **Do not base64-encode these files.** Base64
-adds an unnecessary expansion and length/padding boundary that previously
-caused local call-construction failures before GitHub was invoked.
+authoritative transfer format. **Do not base64-encode these files.** Do not
+compare character count with byte count or add a file-type-specific length
+check.
 
-For each candidate and the final QA report:
+For each candidate and the final QA report, using the same shared routine:
 
-1. Read the saved file as raw bytes. Compute `byte_count` and SHA-256 from
-   those original bytes.
+1. Read the finalized saved file as raw bytes. Compute `byte_count` and
+   SHA-256 from those original bytes.
 2. Decode the bytes with strict UTF-8 (`errors="strict"`). Invalid UTF-8
    is a real source-file integrity failure; never replace invalid bytes or
    normalize Unicode.
@@ -179,18 +215,18 @@ For each candidate and the final QA report:
    `content.encode("utf-8") == raw_bytes`. This exact equality proves the
    text argument round-trips to the original bytes.
 4. Record `character_count = len(content)` and
-   `byte_count = len(raw_bytes)` as separate diagnostics. They are expected
-   to differ for non-ASCII text. **Never compare character count to byte
-   count** and never derive byte count from string length.
-5. Immediately invoke the discovered GitHub blob action with the exact
-   retained string unchanged as `content` and `encoding: "utf-8"`. Do not
-   paste, retype, interpolate, concatenate, serialize, or reconstruct it from
-   a preview. Do not insert an unrelated operation between preparation and
-   the blob call.
-6. Persist the returned blob SHA immediately. Then call the available
-   `fetch_blob` action with that SHA. Verify the returned text re-encodes to
-   the exact original bytes, and verify its byte count and SHA-256. Do not
-   proceed to tree creation until read-back passes.
+   `byte_count = len(raw_bytes)` as separate diagnostics. They may differ
+   for non-ASCII text. Never compare them as if interchangeable and never
+   derive byte count from string length.
+5. Immediately invoke the same direct `mcp__GitHub__create_blob` action
+   using the exact retained string unchanged as `content`, with
+   `encoding: "utf-8"` and the same repository/account arguments used for
+   candidate HTML. Do not insert an unrelated operation between preparation
+   and the blob call.
+6. Persist the returned blob SHA immediately. Then call the same
+   `mcp__GitHub__fetch_blob` action with that SHA. Verify the returned text
+   re-encodes to the exact original bytes, and verify its byte count and
+   SHA-256. Do not proceed to tree creation until read-back passes.
 
 The expected Git blob SHA may be calculated from the original bytes for
 diagnostics using Git's standard `sha1(b"blob " + decimal_length + NUL +
@@ -201,44 +237,45 @@ must still match the exact original bytes.
 
 A small standard-library preparation helper is available in
 `chatgpt_worker/scripts/publish_temp_evidence.py`:
-`prepare_utf8_blob_payload(path)`. It returns the complete UTF-8 string
-and metadata calculated from raw bytes (`byte_count`, `character_count`,
-`sha256`, `expected_git_blob_sha`, and `encoding`). Use it when that
-repository script is available in the worker runtime; otherwise follow the
-same explicit steps in the active session. The helper does not make the
-GitHub call and does not replace the mandatory immediate tool handoff.
+`prepare_utf8_blob_payload(path)`. Use this same helper for each of the
+four files when it is available in the worker runtime; it returns the
+complete UTF-8 string and metadata calculated from raw bytes
+(`byte_count`, `character_count`, `sha256`,
+`expected_git_blob_sha`, and `encoding`). The helper only prepares and
+validates the text; the worker must still make the same immediate direct
+GitHub blob call for every file. Do not invoke a different helper for JSON.
 
 If Python, JavaScript, or a local wrapper raises a syntax,
 argument-construction, or payload-length error before GitHub is invoked,
 record `CALL_CONSTRUCTION_ERROR`. Capture the exact exception, character
 count, UTF-8 byte count, expected file byte count, and SHA-256. This is not a
 GitHub API rejection and does not consume the API retry. Apply one corrected
-construction attempt: reread the same saved bytes, strictly decode, prove
-round-trip equality, retain the complete string, and immediately call the
-same blob action. Do not trim, pad, normalize, replace characters, or fall
-back to base64.
+construction attempt by rereading the same saved bytes, strictly decoding,
+proving round-trip equality, retaining the complete string, and immediately
+calling the same blob action with the same argument shape. Do not trim, pad,
+normalize, replace characters, or fall back to base64.
 
 If the actual blob call returns an error or no usable SHA, classify the
 observed API result separately and apply the single bounded API retry only
 after correcting the observed cause. For an ambiguous timeout/response,
 inspect the expected object/path before retrying; do not blindly create
-duplicates. A construction failure is scoped to that file. Preserve successful
-blob SHAs and continue other independent safe file operations.
+duplicates. A construction failure is scoped to that file. Preserve
+successful blob SHAs and continue other independent safe file operations.
 
 For every file, checkpoint: source path, original byte count, character
-count, SHA-256, optional expected Git blob SHA, encoding, whether the complete
-UTF-8 string was retained, whether `create_blob` was actually called,
-attempt number, exact tool response, returned blob SHA, read-back result,
-and status. A complete retained string requires an immediate blob call.
-Use `NOT ATTEMPTED` only when no blob call was issued, with the concrete
-observed reason. Never call an unissued operation a GitHub rejection.
+count, SHA-256, optional expected Git blob SHA, encoding, whether the
+complete UTF-8 string was retained, whether `create_blob` was actually
+called, attempt number, exact tool response, returned blob SHA, read-back
+result, and status. A complete retained string requires an immediate blob
+call. Use `NOT ATTEMPTED` only when no blob call was issued, with the
+concrete observed reason. Never call an unissued operation a GitHub rejection.
 
 Only create a tree from blob SHAs actually returned by GitHub and verified by
-read-back for every required file. Preserve each successful object and resume
-from it if a later tree, commit, or ref operation fails. Never regenerate or
-re-upload a verified candidate because QA-report publication failed. Do not
-send the nonce until all three candidate files and final `native-qa.json`
-are committed and verified.
+read-back for every required file. Preserve each successful object and
+resume from it if a later tree, commit, or ref operation fails. Never
+regenerate or re-upload a verified candidate because QA-report publication
+failed. Do not send the nonce until all three candidate files and final
+`native-qa.json` are committed and verified.
 
 ### Branch ref update conflicts and safe recovery
 
