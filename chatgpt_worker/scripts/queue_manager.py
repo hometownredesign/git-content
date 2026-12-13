@@ -43,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     lock.add_argument("--lock-id")
     lock.add_argument("--worker-display-name")
     lock.add_argument("--worker-email")
-    complete = sub.add_parser("complete", help="Verify a PASS result and complete the locked job")
+    complete = sub.add_parser("complete", help="Verify a PASS or PARTIAL delivery result and complete the locked job")
     complete.add_argument("--job-id", required=True)
     complete.add_argument("--lock-id", required=True)
     complete.add_argument("--result-json", required=True, type=Path)
