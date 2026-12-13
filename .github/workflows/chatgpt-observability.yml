@@ -49,8 +49,8 @@ jobs:
         working-directory: content-data
         shell: bash
         run: |
-          SOURCE_SHA="$(git log -1 --format=%H -- private_automation/queue/generation/jobs private_automation/queue/generation/current-todo results)"
-          SOURCE_AT="$(git log -1 --format=%cI -- private_automation/queue/generation/jobs private_automation/queue/generation/current-todo results)"
+          SOURCE_SHA="$(git log -1 --format=%H -- private_automation/queue/generation/jobs private_automation/queue/generation/current-todo private_automation/queue/generation/failure-events private_automation/queue/generation/notification-events results)"
+          SOURCE_AT="$(git log -1 --format=%cI -- private_automation/queue/generation/jobs private_automation/queue/generation/current-todo private_automation/queue/generation/failure-events private_automation/queue/generation/notification-events results)"
           if [ -z "$SOURCE_SHA" ]; then
             SOURCE_SHA="$(git rev-parse HEAD)"
             SOURCE_AT="$(git log -1 --format=%cI HEAD)"
