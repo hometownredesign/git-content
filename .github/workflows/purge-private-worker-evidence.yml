@@ -1,4 +1,4 @@
-name: Verify and purge private worker evidence
+name: Verify worker evidence and finalize job
 
 on:
   push:
