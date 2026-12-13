@@ -235,7 +235,7 @@ def make_package(root: Path) -> None:
     (evidence / "index.md").write_text("Test fixture evidence index.", encoding="utf-8")
     write_json(evidence / "candidate-ledger.json", {
         **base, "record_type": "candidate_ledger", "candidate_id": None,
-        "execution_mode": "skill", "target_passing_slots": 3,
+        "execution_mode": "skill", "target_passing_slots": 3, "target_delivery_slots": 3,
         "initial_attempt_limit": 3, "continuation_attempt_limit": 3,
         "max_total_attempts": 6, "attempts_used": 3, "batch_attempts": [3, 0],
         "delivery_status": "VERIFIED", "delivered_count": 3, "delivered_slots": passing_slots,
