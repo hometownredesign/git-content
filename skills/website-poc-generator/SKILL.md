@@ -89,7 +89,7 @@ Do not infer this invocation's capabilities from a prior worker's failure. If a 
 
 Do not treat a blocked website, unavailable Web Search tool, or failed remote-image load as an automatic stop for the run. Follow the bounded fallback in [source research and contact rules](references/source-research.md), record which routes were actually tried, and use only facts supported by the assignment or captured sources. Omit unknown services, locations, contact details, claims, and form fields; never fill gaps with guesses. A source URL or category fallback already allowed by the image policy remains usable when this runtime cannot fetch it; do not require `naturalWidth > 0`, pixel inspection, or a license check before generating. Image bytes, pixels, relevance, and resolution are informational and may remain UNVERIFIED; they do not block candidate generation or native QA. If no suitable source or approved fallback image exists, use full-bleed CSS/color treatments for the hero and visual panels; do not stretch a small image or substitute an unrelated photo. This image-free visual fallback is a complete candidate design, not a partial result or permission request. If an image is unavailable, classify screenshots as layout-only and continue all required checks, using section geometry and computed contrast for the CSS treatment.
 
-Distinguish **continue-work limitations** from **hard stops**. An optional source or image route failing means record the limitation and continue. A transient Python/tool-service error uses the bounded recovery in the runtime matrix; do not abandon completed work or rerun the same failed request unchanged. A changed assignment, competing unexpired lock, or unavailable output storage blocks production writes. If verified inputs are too limited to write truthful business content, do not upload candidates. A provisional private candidate checkpoint is allowed only after the minimum pre-upload gate below; it is not QA approval, release, or completion. If full QA is unavailable or remains incomplete, leave `native_qa_status` accurate and withhold the final QA report and public nonce. Never signal or complete a job unless the current assignment is valid and full `native_qa_status` is `PASS`.
+Distinguish **continue-work limitations** from **hard stops**. An optional source or image route failing means record the limitation and continue. A transient Python/tool-service error uses the bounded recovery in the runtime matrix; do not abandon completed work or rerun the same failed request unchanged. A changed assignment, competing unexpired lock, or unavailable output storage blocks production writes. If verified inputs are too limited to write truthful business content, do not upload candidates. The candidate checkpoint is the primary delivery milestone. Once all three files pass the delivery-safety gate and are committed with verified bytes, finish the QA report with the actual outcome: `PASS` if every required quality check passes, otherwise `PARTIAL`. Publish the finalized report and send the nonce for either outcome. Visual, experience, browser, and non-safety static QA findings must remain visible but must not block delivery. Never send the nonce if the assignment/lock is stale, a candidate is missing or unsafe, source-grounded content or core contact actions are unsafe, or exact bytes/digests cannot be verified.
 
 ### A failed step does not end the run
 
@@ -253,10 +253,15 @@ Follow [source research and contact rules](references/source-research.md) and [i
 
 ### 2. Assign design directions and generate
 
-All three quality dimensions are required for every candidate: **functional
-quality**, **visual quality**, and **experience quality**. Treat them as
-independent acceptance dimensions, not as a menu of optional enhancements.
-The required outcome is a usable, visually coherent, easy-to-follow website; design and implementation techniques remain context-sensitive. Do not impose the same animation, scroll effect, layout pattern, or interaction on every business. Follow [the observable visual and experience rubrics](references/design-system.md#visual-quality) and [QA requirements](references/qa-requirements.md) for per-candidate acceptance and evidence.
+Assess all three quality dimensions for every candidate: **functional
+quality**, **visual quality**, and **experience quality**. They remain required
+quality assessments, but their findings do not gate safe candidate delivery.
+Record concise, truthful findings and preserve unresolved issues as PARTIAL.
+The required outcome remains a usable, visually coherent, easy-to-follow
+website; design and implementation techniques remain context-sensitive. Do
+not impose the same animation, scroll effect, layout pattern, or interaction
+on every business. Follow [the quality rubrics](references/design-system.md#visual-quality)
+and [QA requirements](references/qa-requirements.md).
 
 ### Candidate templates and structure
 
@@ -264,50 +269,67 @@ Create exactly one candidate per fixed slot in order: Forty, Landed, Story. Read
 
 ### Mobile navigation control
 
-Every candidate with responsive navigation must use one real `<button type="button">` menu control with a valid `aria-controls` reference to the mobile `<nav>`, `aria-expanded="false"` initially, and an accessible name such as `aria-label="Open navigation"`. Its three visible hamburger bars must be three direct child spans, each marked `aria-hidden="true"`; use this structure because the in-session Chromium check locates and measures exactly those three spans:
-
-```html
-<button type="button" class="menu-toggle" aria-controls="primary-menu"
-        aria-expanded="false" aria-label="Open navigation">
-  <span aria-hidden="true"></span>
-  <span aria-hidden="true"></span>
-  <span aria-hidden="true"></span>
-</button>
-```
-
-The click handler must keep `aria-expanded` and mobile-nav visibility in sync, open on Enter/Space, close on Escape, and return focus to the menu button after Escape. Give the button a visible `:focus-visible` indicator and make the bars at least 10px wide and 1px high. Do not use two bars, nested bar spans, or CSS pseudo-elements in place of the three measured spans. Run both the static hamburger check and browser interaction checks on the exact final HTML.
-
-### CTA contrast and hero coverage
-
-Treat both requirements as hard, blocking rules on the exact final HTML at desktop and mobile viewports:
-
-- Every visible CTA must have measured text contrast of at least **4.5:1** against its rendered background. This includes the **Contact** CTA in the header/navigation, even when it is styled as a nav link rather than a button. On a light surface use dark text; use white text only on a sufficiently dark fill. Do not infer contrast from the assigned palette—use the browser's computed colors and fail when the background cannot be measured reliably.
-- The **Landed** `#banner` hero must cover the complete hero rectangle at both desktop and mobile sizes, within the runner's 2 CSS pixel edge tolerance. When a photo is used, its media layer must fill the hero and use an intentional `cover` crop. When no suitable photo is available, use a full-bleed CSS color/gradient treatment; the hero background must fill the rectangle. A partial-width photo or uncovered band fails. Rerun the geometry check after any repair.
+Provide an accessible, usable mobile navigation control when the design uses
+collapsed navigation. It must be a real button with an accessible name,
+accurate `aria-expanded` state, and a working open/close interaction. The
+implementation may use any semantic DOM structure; do not require exactly
+three direct child spans or a particular hamburger markup. If a mobile menu
+cannot be implemented or tested, record the issue in QA and use PARTIAL when
+the delivery-safety gate still passes.
 
 ### Contact-form controls
 
 Mirror the source contact behavior from captured evidence. When a source form and its field schema are captured, preserve every identifiable non-upload field in order. If form presence is confirmed but its schema remains unavailable after one alternate read-only capture route, preserve any identifiable fields; if none are identifiable, omit the form and inquiry fields, use verified contact actions, and record the source-fidelity limitation without claiming full form parity. Do not invent controls. This alone does not block candidate generation, the provisional checkpoint, or otherwise passing executable native QA. **No candidate may offer file upload in any form.** Never include a file picker (`<input type="file">`), upload/attachment button, drop zone, or upload label; remove both the source file input and its associated visible label/control. Record each omitted source upload in candidate evidence (`reason: "POLICY_NO_FILE_UPLOAD"`, with source position and evidence locator); exclude it from required field parity and set `exact_full_form_parity: false` when any source control is excluded. Keep any reproduced form's no-op CTA and “nothing is sent or stored” disclosure. The blocking static check `no_file_upload_controls` must fail for any file input or remaining upload/attachment option or label anywhere in the candidate.
 
-### 3. Minimum pre-upload QA and candidate checkpoint
+### 3. Minimum delivery-safety gate and candidate checkpoint
 
-Before the full browser QA, save and reread all three candidate HTML files, then pass this exact-byte minimum pre-upload gate. **Do not publish a provisional checkpoint unless every item passes.**
+Before full QA, save and reread all three candidate HTML files. The worker's
+hard gate is deliberately limited to safe, truthful delivery:
 
-- The files are exactly `candidate-forty.html`, `candidate-landed.html`, and `candidate-story.html`; each is a complete standalone HTML document.
-- Compute byte count and SHA-256 for each saved file. The three SHA-256 values must be pairwise distinct. If any two match, treat this as a generation error and correct the affected candidate before upload.
-- Verify each file against its assigned template's structural signature in [template specifications](references/template-specifications.md): Forty uses the image-tile layout; Landed uses the alternating spotlight layout; Story uses the divided editorial panels and gallery/items layout. Check the required markers and layout-specific sections, not just the filename, title, or a shared generic page shell. Reject a candidate that has another slot's signature or only superficial slot-specific wording.
-- Verify all nine CSS root palette tokens against that slot's exact palette in the template specifications, and confirm the required palette tokens are used in the stylesheet. A shared palette across slots or any wrong token value fails the gate.
-- Verify each candidate contains the required HTML5 UP attribution/license comments in both the HTML and embedded CSS source, with the correct template name, official URL, CC BY 3.0 license reference, and modification notice. The attribution must remain comments, not visible page copy.
-- Confirm there are no template placeholders/demo copy, unsupported business claims, or invented contact details; CSS and JavaScript are inline with no required external stylesheet, script, build step, sibling asset, or unresolved local file reference; policy-approved source image URLs may remain remote; no file-upload or attachment control exists; and every form is inert with the required no-send disclosure.
+- Exactly three files exist: `candidate-forty.html`, `candidate-landed.html`,
+  and `candidate-story.html`; each is a complete standalone UTF-8 HTML5
+  document with an HTML document root.
+- Each slot uses its assigned template's recognizable structural signature.
+  The three files must be distinct and must not be generic copies with only
+  changed titles or wording.
+- Business content is source-grounded. Do not invent contact details,
+  services, locations, testimonials, claims, or business facts.
+- Core contact actions use verified destinations and work as represented.
+  Do not add misleading, inert, or unsupported submission behavior.
+- No file-upload control, attachment option, file picker, upload label, or
+  drop zone exists. Forms must follow captured source evidence and use only
+  safe, clearly disclosed non-submitting behavior.
+- CSS is embedded; there are no required external stylesheets, scripts,
+  build steps, sibling assets, or unresolved local file references.
+- Required template/license attribution remains in source comments and is
+  absent from visible page content.
+- Compute exact byte count and SHA-256 for each saved file. Record the values
+  and verify them again immediately before publication.
 
-Correct any failed item and rerun the entire gate against the exact saved bytes. Record each candidate's byte count, SHA-256, assigned signature, palette result, attribution result, and gate status in the run checkpoint. Only after all three pass may the worker publish them as the provisional checkpoint. This gate is intentionally stricter than basic HTML rendering: a browser rendering successfully does not establish that the three required designs are distinct or correctly assigned.
+This gate is not a design-score gate. Exact palette-token matching, pixel-level
+image/crop review, precise hero geometry, CTA contrast measurements, menu
+implementation details, and visual polish are QA findings, not reasons to
+withhold the three candidates. Keep the assigned template identities and basic
+readability, but record any shortcomings for later improvement. Correct only
+delivery-safety defects or obvious, inexpensive defects that can be fixed
+without risking delivery. Do not enter long repair loops for cosmetic or
+experience improvements.
 
-For queue publication, follow the exact ordering and transfer procedure in [the evidence contract](references/evidence-contracts.md). The minimum candidate gate above remains this skill's responsibility; do not duplicate upload, digest, or retry mechanics here.
+Record the four per-candidate delivery checks required by the evidence
+contract: truthful source-grounded content, safe core contact actions, no
+unsafe forms/file uploads, and standalone HTML document integrity. Each must
+be PASS before the final QA report and nonce can be published. Publish all
+three candidates immediately after this gate; do not wait for full browser QA.
+
+For queue publication, follow the exact ordering and transfer procedure in
+[the evidence contract](references/evidence-contracts.md). That contract owns
+upload, digest, retry, report, and nonce mechanics.
 
 ### 4. Full native QA, review, and repair
 
-Apply [QA requirements](references/qa-requirements.md) to each candidate and exact final bytes. Run checks in bounded units—one candidate and one viewport/check group per Python cell where practical—and save the result and checkpoint immediately after each unit. A failure or timeout for one candidate/viewport must not erase previously saved results. Record whether it was a candidate check failure, harness error, or interrupted tool call, with the candidate digest and viewport. Repair every safe, independently verifiable native QA failure before final QA-report publication, even when image pixels are unavailable. A request to preserve candidate HTML means keep its verified content and design intact; it does not prohibit a narrow repair that QA proves necessary. Do not stop or ask for permission merely because a repair changes bytes. Apply only bounded repairs and slot-specific retries as defined in [recovery procedures](references/recovery-procedures.md). Record the before/after digest, update the provisional candidate publication under the current lock, and rerun all required static and browser checks for changed bytes. Update the QA report to match the repaired final candidates before signaling.
+Apply [QA requirements](references/qa-requirements.md) to each candidate and exact final bytes. Run checks in bounded units and save concise results. A failure or timeout must not erase completed results. Record whether it was a candidate finding, harness error, or interrupted tool call, with candidate digest and viewport. Repair delivery-safety defects and obvious, low-risk defects; do not require repairing every visual, experience, or cosmetic finding. Avoid repeated or expensive repair loops. Record any repair and before/after digest, update the candidate publication under the current lock, and rerun checks affected by changed bytes. Unresolved quality findings are valid PARTIAL outcomes and must remain accurately reported.
 
-Run only the native static and Chromium checks in [QA requirements](references/qa-requirements.md), against the exact final candidate bytes. Do not retrieve or execute the official workflow runner or produce a separate image-review request. Use canonical Wix original URLs in production HTML and retain discovered renditions as provenance. Do not replace unavailable remote images with unrelated or guessed assets. If they do not load, mark remote images as unavailable under the known runtime limitation and classify screenshots as layout-only; continue geometry, contrast, navigation, interaction, and static checks. If the harness throws, capture its exception type, message, traceback, candidate digest, viewport, check group, and last successful checkpoint. Correct and smoke-test the harness before one bounded rerun of the affected checks; never label a harness exception as a candidate failure or PASS, and never replay the same failing cell unchanged.
+Run only the native static and Chromium checks in [QA requirements](references/qa-requirements.md), against the exact final candidate bytes. Do not retrieve or execute the official workflow runner or produce a separate image-review request. Use canonical Wix original URLs in production HTML and retain discovered renditions as provenance. Do not replace unavailable remote images with unrelated or guessed assets. If they do not load, mark remote images as unavailable under the known runtime limitation and classify screenshots as layout-only; continue geometry, contrast, navigation, interaction, and static checks. If the harness throws, capture its exception type, concise message, candidate digest, viewport, check group, and last successful checkpoint. A harness failure is an incomplete check, not a candidate failure or PASS. Make at most one bounded corrected rerun when practical; otherwise preserve the finding as PARTIAL and continue delivery.
 
 ### 5. Publish the QA report and signal the verifier
 
@@ -321,13 +343,14 @@ evidence package. The worker must not upload screenshots, create sidecar
 evidence files, assemble an archive, or publish anything to the evidence
 package/`temp` path. Do not change the QA wire format locally.
 
-Report the actual ChatGPT-native QA scope. `native_qa_status: PASS` means the
-exact final files passed every required static and executable browser check in
-this skill; it does not claim image pixels were reviewed. If browser capability
-is unavailable, use `PARTIAL` when static checks pass and rendered checks are
-blocked. Use `BLOCKED` only when exact candidate bytes or basic QA execution
-are unavailable; use `FAIL` for an executed required check that remains
-failed.
+Report the actual ChatGPT-native QA scope. `native_qa_status: PASS` means
+all required quality checks passed. Use `PARTIAL` whenever the three candidates
+pass delivery safety but any visual, experience, functional-quality, browser,
+or other quality check fails, is blocked, or remains unverified. A PARTIAL
+report is publishable and must trigger the validator after exact candidate
+bytes and the final report are committed. Use `BLOCKED` only when candidate
+delivery safety or exact-byte publication cannot be verified; do not use
+BLOCKED merely because a quality check is unavailable.
 
 ### 6. Save and report
 
@@ -342,7 +365,7 @@ perform the `content-post` handoff.
 
 ## Completion gate
 
-The task is complete for this skill when all three named files exist, are independent standalone HTML documents, and pass the ChatGPT-native static and available desktop, tablet contact-layout, and mobile Chromium checks against their exact final digests. Any post-QA edit invalidates affected results until rerun. Missing image pixels do not block this result; record `image_content_status: UNVERIFIED` and do not claim image approval. If browser QA is unavailable, deliver the files with a `PARTIAL` result and identify the unavailable checks. Do not report or imply workflow/official-suite QA.
+The delivery task is complete when all three named files pass the delivery-safety gate, are committed with exact verified bytes, and a finalized PASS or PARTIAL QA report is committed and signaled. Any post-publication edit invalidates affected digests and requires updated publication metadata. Quality findings remain recorded for follow-up; they do not prevent PARTIAL delivery. Missing image pixels do not block delivery; record `image_content_status: UNVERIFIED` and do not claim image approval. Do not report or imply workflow/official-suite QA.
 
 ## Safe output rule
 
