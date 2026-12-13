@@ -27,7 +27,7 @@ REQUIRED_CHECKS = {
 }
 DELIVERY_SAFETY_CHECKS = set(["truthful_source_grounded_content","core_contact_actions_safe","no_unsafe_forms_or_file_upload","standalone_html_document"])
 ALLOWED_QA_STATUSES = {"PASS", "PARTIAL"}
-ALLOWED_CHECK_STATUSES = {"PASS", "FAIL", "BLOCKED", "UNVERIFIED", "NOT_REQUIRED"}
+ALLOWED_CHECK_STATUSES = {"PASS", "PARTIAL", "FAIL", "BLOCKED", "UNVERIFIED", "NOT_REQUIRED"}
 
 
 class EvidenceError(ValueError):
@@ -161,6 +161,16 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             raise EvidenceError(f"{slot} checks must be an array when present")
         passed_checks = {item.get("name") for item in checks if isinstance(item, dict)
                          and item.get("status") == "PASS"}
+        dimensions = record.get("quality_dimensions")
+        if not isinstance(dimensions, dict):
+            raise EvidenceError(f"{slot} quality_dimensions must report functional, visual, and experience")
+        for dimension_name in ("functional", "visual", "experience"):
+            dimension = dimensions.get(dimension_name)
+            if (not isinstance(dimension, dict)
+                    or dimension.get("status") not in ALLOWED_CHECK_STATUSES
+                    or not isinstance(dimension.get("evidence"), str)
+                    or not dimension["evidence"].strip()):
+                raise EvidenceError(f"{slot} {dimension_name} quality dimension needs an actual status and concise evidence")
         if qa_status == "PASS":
             if candidate_status != "PASS" or static_status != "PASS":
                 raise EvidenceError(f"{slot} must pass candidate and static checks for an overall PASS")
@@ -172,12 +182,8 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                 raise EvidenceError(f"{slot} PASS report contains a failed viewport")
             if not REQUIRED_CHECKS.issubset(passed_checks):
                 raise EvidenceError(f"{slot} checks are missing required passing check names")
-            dimensions = record.get("quality_dimensions")
-            if not isinstance(dimensions, dict) or any(
-                not isinstance(dimensions.get(name), dict)
-                or dimensions[name].get("status") != "PASS"
-                for name in ("functional", "visual", "experience")
-            ):
+            if any(dimensions[name].get("status") != "PASS"
+                   for name in ("functional", "visual", "experience")):
                 raise EvidenceError(f"{slot} overall PASS requires all three quality dimensions to pass")
     if seen != set(FINAL_FILES):
         raise EvidenceError("candidate_results must contain Forty, Landed, and Story exactly once")
