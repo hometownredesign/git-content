@@ -1998,7 +1998,8 @@
         },
         "target_passing_slots": {
           "type": "integer",
-          "const": 3
+          "const": 3,
+          "description": "Quality-PASS target; it does not gate safe candidate delivery or continuation."
         },
         "initial_attempt_limit": {
           "type": "integer",
@@ -2033,7 +2034,8 @@
         "passing_count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 3
+          "maximum": 3,
+          "description": "Number of distinct candidates that achieved quality PASS."
         },
         "passing_slots": {
           "type": "array",
@@ -2096,7 +2098,8 @@
               3
             ]
           },
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Slots still missing a verified delivery-safe candidate."
         },
         "continuation": {
           "type": "object",
@@ -2258,7 +2261,8 @@
         "delivered_count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 3
+          "maximum": 3,
+          "description": "Number of distinct candidates with verified safe delivery."
         },
         "delivered_slots": {
           "type": "array",
@@ -2308,7 +2312,13 @@
               3
             ]
           },
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Delivered slots that have not achieved quality PASS."
+        },
+        "target_delivery_slots": {
+          "type": "integer",
+          "const": 3,
+          "description": "Required number of delivery-safe candidate slots for a completed PASS or PARTIAL delivery."
         }
       },
       "required": [
@@ -2329,7 +2339,8 @@
         "missing_slots",
         "continuation",
         "terminal_status",
-        "attempts"
+        "attempts",
+        "target_delivery_slots"
       ],
       "allOf": [
         {
