@@ -19,8 +19,8 @@ sys.path.insert(0, str(ROOT))
 
 from chatgpt_worker.git_store import GitJobStore, GitStoreError  # noqa: E402
 from chatgpt_worker.queue import FINAL_FILES, QueueConflict  # noqa: E402
-from chatgpt_worker.scripts.purge_temp_evidence import PurgeError  # noqa: E402
 from chatgpt_worker.scripts.verify_temp_evidence import (  # noqa: E402
+    EvidenceArtifactError,
     verify as verify_evidence,
 )
 
@@ -63,9 +63,14 @@ def main() -> int:
     parser.add_argument("--evidence-root", required=True, type=Path)
     parser.add_argument("--job-id", required=True)
     parser.add_argument("--lock-id", required=True)
-    parser.add_argument("--expected-manifest-sha256", required=True)\n    parser.add_argument("--artifact-name", required=True)\n    parser.add_argument("--artifact-id", required=True)\n    parser.add_argument("--artifact-url", required=True)
+    parser.add_argument("--expected-manifest-sha256", required=True)
+    parser.add_argument("--artifact-name", required=True)
+    parser.add_argument("--artifact-id", required=True)
+    parser.add_argument("--artifact-url", required=True)\n    parser.add_argument("--artifact-name", required=True)\n    parser.add_argument("--artifact-id", required=True)\n    parser.add_argument("--artifact-url", required=True)
     args = parser.parse_args()
     try:
+        if not args.artifact_name.strip() or not args.artifact_id.strip() or not args.artifact_url.strip():
+            raise QueueConflict("GitHub Actions evidence artifact metadata is incomplete.")
         verify_evidence(args.private_root, args.evidence_root, args.job_id, args.lock_id,
                         expected_manifest_sha256=args.expected_manifest_sha256)
         private_job_path = args.private_root / "private_automation/queue/generation/jobs" / f"{args.job_id}.json"
