@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Validate worker QA, then build the deterministic private evidence package."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+from urllib.parse import urlsplit
+from uuid import UUID
+
+FINAL_FILES = {
+    "forty": "candidate-forty.html",
+    "landed": "candidate-landed.html",
+    "story": "candidate-story.html",
+}
+TEMPLATES = {"forty": "Forty", "landed": "Landed", "story": "Story"}
+VIEWPORTS = {"desktop", "tablet", "mobile"}
+REQUIRED_CHECKS = {
+    "exact_saved_bytes_and_static_requirements",
+    "browser_viewport_and_interaction_matrix",
+    "rendered_template_credits_absent",
+}
+
+
+class EvidenceError(ValueError):
+    pass
+
+
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    value: dict[str, object] = {}
+    for key, item in pairs:
+        if key in value:
+            raise EvidenceError(f"duplicate JSON object key: {key}")
+        value[key] = item
+    return value
+
+
+def _read_json(path: Path, label: str) -> tuple[bytes, dict[str, object]]:
+    if path.is_symlink() or not path.is_file():
+        raise EvidenceError(f"{label} is missing or unsafe: {path}")
+    raw = path.read_bytes()
+    try:
+        text = raw.decode("utf-8")
+        value = json.loads(text, object_pairs_hook=_unique_object)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise EvidenceError(f"{label} is not valid UTF-8 JSON: {error}") from error
+    if not isinstance(value, dict):
+        raise EvidenceError(f"{label} must be a JSON object")
+    return raw, value
+
+
+def _live_context(private_root: Path, job_id: str, lock_id: str) -> tuple[dict[str, object], str]:
+    inbox = private_root / "private_automation/queue/generation/current-todo"
+    assignment_raw, assignment = _read_json(inbox / "assignment.json", "assignment")
+    lock_raw, lock = _read_json(inbox / "in-progress.json", "in-progress lock")
+    del assignment_raw, lock_raw
+    if assignment.get("status") != "assigned" or assignment.get("job_id") != job_id:
+        raise EvidenceError("live assignment does not match the requested job")
+    if lock.get("job_id") != job_id or lock.get("lock_id") != lock_id:
+        raise EvidenceError("live lock does not match the requested job and lock")
+    job_path = private_root / "private_automation/queue/generation/jobs" / f"{job_id}.json"
+    _, job = _read_json(job_path, "job record")
+    if job.get("job_id") != job_id or job.get("status") != "assigned":
+        raise EvidenceError("job record is not assigned to the requested job")
+    try:
+        UUID(job_id)
+        UUID(lock_id)
+    except (TypeError, ValueError) as error:
+        raise EvidenceError("job_id or lock_id is not a UUID") from error
+    website = job.get("row")
+    website_url = website.get("website") if isinstance(website, dict) else None
+    if not isinstance(website_url, str) or not urlsplit(website_url).hostname:
+        raise EvidenceError("queued job does not contain a valid row.website URL")
+    return job, website_url
+
+
+def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
+                 website_url: str, run_path: Path) -> None:
+    if qa.get("schema_version") != 1:
+        raise EvidenceError("native-qa.json schema_version must be 1")
+    if qa.get("finished_checks") is not True:
+        raise EvidenceError("native-qa.json finished_checks must be true")
+    if qa.get("job_id") != job_id or qa.get("lock_id") != lock_id:
+        raise EvidenceError("native-qa.json job_id/lock_id does not match the live assignment")
+    if qa.get("native_qa_status") != "PASS":
+        raise EvidenceError("native-qa.json native_qa_status must be PASS")
+    source_url = qa.get("source_url")
+    if not isinstance(source_url, str) or urlsplit(source_url).hostname != urlsplit(website_url).hostname:
+        raise EvidenceError("native-qa.json source_url host does not match the queued website")
+    records = qa.get("candidate_results")
+    if not isinstance(records, list) or len(records) != 3:
+        raise EvidenceError("candidate_results must contain exactly three entries")
+    seen: set[str] = set()
+    for record in records:
+        if not isinstance(record, dict):
+            raise EvidenceError("each candidate_results entry must be an object")
+        slot = record.get("slot_id")
+        if not isinstance(slot, str) or slot not in FINAL_FILES or slot in seen:
+            raise EvidenceError(f"candidate_results has an invalid or duplicate slot_id: {slot!r}")
+        seen.add(slot)
+        filename = FINAL_FILES[slot]
+        if record.get("template") != TEMPLATES[slot]:
+            raise EvidenceError(f"{slot} template must be {TEMPLATES[slot]}")
+        if record.get("filename") != filename:
+            raise EvidenceError(f"{slot} filename must be {filename}")
+        if record.get("status") != "PASS" or record.get("static_check_status") != "PASS":
+            raise EvidenceError(f"{slot} candidate and static check statuses must be PASS")
+        if record.get("failures") != [] or record.get("static_errors") != []:
+            raise EvidenceError(f"{slot} failures and static_errors must both be empty")
+        candidate_path = run_path / filename
+        if candidate_path.is_symlink() or not candidate_path.is_file():
+            raise EvidenceError(f"candidate file is missing or unsafe: {candidate_path}")
+        payload = candidate_path.read_bytes()
+        if record.get("byte_count") != len(payload):
+            raise EvidenceError(f"{slot} byte_count does not match its published HTML bytes")
+        if record.get("sha256") != hashlib.sha256(payload).hexdigest():
+            raise EvidenceError(f"{slot} sha256 does not match its published HTML bytes")
+        viewports = record.get("viewports")
+        if not isinstance(viewports, list) or len(viewports) != 3:
+            raise EvidenceError(f"{slot} viewports must contain desktop, tablet, and mobile")
+        viewport_names: set[str] = set()
+        for viewport in viewports:
+            if not isinstance(viewport, dict):
+                raise EvidenceError(f"{slot} viewport entries must be objects")
+            name = viewport.get("name")
+            if not isinstance(name, str) or name not in VIEWPORTS or name in viewport_names:
+                raise EvidenceError(f"{slot} has an invalid or duplicate viewport: {name!r}")
+            viewport_names.add(name)
+            if viewport.get("status") != "PASS" or viewport.get("errors") != []:
+                raise EvidenceError(f"{slot} {name} viewport must pass with no errors")
+        if viewport_names != VIEWPORTS:
+            raise EvidenceError(f"{slot} is missing a required viewport")
+        checks = record.get("checks")
+        passed_checks = {item.get("name") for item in checks if isinstance(item, dict)
+                         and item.get("status") == "PASS"} if isinstance(checks, list) else set()
+        if not REQUIRED_CHECKS.issubset(passed_checks):
+            raise EvidenceError(f"{slot} checks are missing required passing check names")
+    if seen != set(FINAL_FILES):
+        raise EvidenceError("candidate_results must contain Forty, Landed, and Story exactly once")
+
+
+def _iso_utc(value: datetime) -> str:
+    return value.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
+            expected_qa_sha256: str) -> tuple[str, bool]:
+    job, website_url = _live_context(private_root, job_id, lock_id)
+    slug = job.get("result_slug")
+    if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+        raise EvidenceError("queued result_slug is invalid")
+    run_relative = Path("results") / slug / f"run-{job_id}-lock-{lock_id}"
+    run_path = private_root / run_relative
+    for directory in (private_root / "results", private_root / "results" / slug, run_path):
+        if directory.is_symlink():
+            raise EvidenceError(f"candidate run directory is a symlink: {directory}")
+    qa_path = run_path / "native-qa.json"
+    qa_bytes, qa = _read_json(qa_path, "worker native-qa.json")
+    qa_sha256 = hashlib.sha256(qa_bytes).hexdigest()
+    if qa_sha256 != expected_qa_sha256:
+        raise EvidenceError("native-qa.json SHA-256 differs from the discovered private commit")
+    _validate_qa(qa, job_id, lock_id, website_url, run_path)
+
+    evidence_base = evidence_root / "evidence" / job_id / f"lock-{lock_id}"
+    for directory in (evidence_root / "evidence", evidence_root / "evidence" / job_id, evidence_base):
+        if directory.is_symlink():
+            raise EvidenceError(f"evidence directory is a symlink: {directory}")
+    evidence_base.mkdir(parents=True, exist_ok=True)
+    target_qa = evidence_base / "native-qa.json"
+    manifest_path = evidence_base / "manifest.json"
+    if target_qa.is_symlink() or manifest_path.is_symlink():
+        raise EvidenceError("existing temp evidence path is a symlink")
+    if target_qa.exists():
+        if target_qa.is_symlink() or target_qa.read_bytes() != qa_bytes:
+            raise EvidenceError("existing temp native-qa.json differs; refusing to overwrite")
+    else:
+        target_qa.write_bytes(qa_bytes)
+
+    refresh_manifest = not manifest_path.exists()
+    if manifest_path.exists():
+        _, manifest = _read_json(manifest_path, "existing manifest")
+        entries = manifest.get("files")
+        if (manifest.get("job_id") != job_id or manifest.get("lock_id") != lock_id
+                or not isinstance(entries, list) or len(entries) != 1
+                or entries[0] != {"path": f"evidence/{job_id}/lock-{lock_id}/native-qa.json",
+                                  "byte_count": len(qa_bytes), "sha256": qa_sha256}):
+            raise EvidenceError("existing manifest does not describe the exact QA report")
+        created = datetime.fromisoformat(str(manifest.get("created_at_utc", "")).replace("Z", "+00:00"))
+        expires = datetime.fromisoformat(str(manifest.get("expires_at_utc", "")).replace("Z", "+00:00"))
+        if expires - created != timedelta(days=7):
+            raise EvidenceError("existing manifest retention period is not exactly seven days")
+        if created > datetime.now(timezone.utc) or expires <= datetime.now(timezone.utc):
+            refresh_manifest = True
+    if refresh_manifest:
+        created = datetime.now(timezone.utc).replace(microsecond=0)
+        expires = created + timedelta(days=7)
+        manifest = {
+            "schema_version": 1,
+            "job_id": job_id,
+            "lock_id": lock_id,
+            "created_at_utc": _iso_utc(created),
+            "expires_at_utc": _iso_utc(expires),
+            "files": [{"path": f"evidence/{job_id}/lock-{lock_id}/native-qa.json",
+                       "byte_count": len(qa_bytes), "sha256": qa_sha256}],
+        }
+        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+                                 encoding="utf-8", newline="\n")
+    manifest_bytes = manifest_path.read_bytes()
+    _read_json(manifest_path, "generated manifest")
+    return hashlib.sha256(manifest_bytes).hexdigest(), target_qa.exists()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--private-root", required=True, type=Path)
+    parser.add_argument("--evidence-root", required=True, type=Path)
+    parser.add_argument("--job-id", required=True)
+    parser.add_argument("--lock-id", required=True)
+    parser.add_argument("--expected-qa-sha256", required=True)
+    parser.add_argument("--github-output", type=Path)
+    args = parser.parse_args()
+    try:
+        manifest_sha256, _ = publish(args.private_root, args.evidence_root, args.job_id,
+                                     args.lock_id, args.expected_qa_sha256)
+        if args.github_output:
+            with args.github_output.open("a", encoding="utf-8", newline="\n") as output:
+                output.write(f"manifest_sha256={manifest_sha256}\n")
+        print(json.dumps({"status": "ready", "job_id": args.job_id,
+                          "lock_id": args.lock_id, "manifest_sha256": manifest_sha256},
+                         sort_keys=True))
+        return 0
+    except (OSError, ValueError, TypeError, KeyError, EvidenceError) as error:
+        print(f"Temp evidence publication failed: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

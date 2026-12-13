@@ -48,7 +48,7 @@ jobs:
           token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
           persist-credentials: false
 
-      - name: Find evidence for the current in-progress lock
+      - name: Find QA or legacy evidence for the current in-progress lock
         id: discover
         env:
           PYTHONPATH: worker-code
@@ -82,7 +82,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: hometownredesignsites/git-content-private
-          ref: chatgpt-worker
+          ref: ${{ matrix.private_commit }}
           path: private-worker
           token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
           fetch-depth: 0
@@ -94,7 +94,36 @@ jobs:
           ref: ${{ matrix.evidence_commit }}
           path: private-evidence
           token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
-          persist-credentials: false
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Validate QA and publish server-generated evidence package
+        id: publish-evidence
+        if: matrix.protocol == 'worker-qa'
+        env:
+          PYTHONPATH: worker-code
+          JOB_ID: ${{ matrix.job_id }}
+          LOCK_ID: ${{ matrix.lock_id }}
+          QA_SHA256: ${{ matrix.qa_sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python worker-code/chatgpt_worker/scripts/publish_temp_evidence.py \
+            --private-root private-worker \
+            --evidence-root private-evidence \
+            --job-id "$JOB_ID" \
+            --lock-id "$LOCK_ID" \
+            --expected-qa-sha256 "$QA_SHA256" \
+            --github-output "$GITHUB_OUTPUT"
+          git -C private-evidence config user.name 'ChatGPT Evidence Publisher'
+          git -C private-evidence config user.email 'chatgpt-evidence-publisher@users.noreply.github.com'
+          git -C private-evidence add -- "evidence/$JOB_ID/lock-$LOCK_ID/native-qa.json" "evidence/$JOB_ID/lock-$LOCK_ID/manifest.json"
+          if ! git -C private-evidence diff --cached --quiet; then
+            git -C private-evidence commit -m "Publish verified worker evidence for $JOB_ID"
+            git -C private-evidence push origin HEAD:refs/heads/temp
+          else
+            echo "Evidence package already matches the temp branch."
+          fi
 
       - name: Install HTML5 verifier parser
         run: python -m pip install --disable-pip-version-check html5lib==1.1
@@ -104,7 +133,7 @@ jobs:
           PYTHONPATH: worker-code
           JOB_ID: ${{ matrix.job_id }}
           LOCK_ID: ${{ matrix.lock_id }}
-          MANIFEST_SHA256: ${{ matrix.manifest_sha256 }}
+          MANIFEST_SHA256: ${{ steps.publish-evidence.outputs.manifest_sha256 || matrix.manifest_sha256 }}
         shell: bash
         run: |
           set -euo pipefail

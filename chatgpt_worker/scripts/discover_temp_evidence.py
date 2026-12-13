@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find evidence packages matching the one live in-progress lock."""
+"""Find a QA report (or a legacy manifest) for the live in-progress lock."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 from uuid import UUID
 
@@ -35,12 +36,26 @@ def discover(private_root: Path, evidence_root: Path, private_commit: str,
         return {"include": []}
     if not isinstance(job, dict) or job.get("job_id") != job_id or job.get("status") != "assigned":
         return {"include": []}
+    slug = job.get("result_slug")
+    if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+        return {"include": []}
+    run_path = private_root / "results" / slug / f"run-{job_id}-lock-{lock_id}"
+    qa_path = run_path / "native-qa.json"
+    if not qa_path.is_symlink() and qa_path.is_file():
+        return {"include": [{"protocol": "worker-qa", "job_id": job_id,
+                              "lock_id": lock_id, "worker_id": lock.get("worker_id", ""),
+                              "qa_sha256": hashlib.sha256(qa_path.read_bytes()).hexdigest(),
+                              "run_path": run_path.relative_to(private_root).as_posix(),
+                              "private_commit": private_commit,
+                              "evidence_commit": evidence_commit}]}
+    # Existing workers may have published a complete manifest before this
+    # protocol was deployed. Preserve that in-flight path during rollout.
     manifest_path = evidence_root / "evidence" / job_id / f"lock-{lock_id}" / "manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file():
         return {"include": []}
     digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-    return {"include": [{"job_id": job_id, "lock_id": lock_id,
-                          "worker_id": lock.get("worker_id", ""),
+    return {"include": [{"protocol": "legacy-temp", "job_id": job_id,
+                          "lock_id": lock_id, "worker_id": lock.get("worker_id", ""),
                           "manifest_sha256": digest, "private_commit": private_commit,
                           "evidence_commit": evidence_commit}]}
 

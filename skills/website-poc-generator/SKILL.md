@@ -76,7 +76,7 @@ Use the following compact sequence. Open linked references at the phase where th
 
 ### 0. Preflight and execution profile
 
-This is the run state machine: **refresh instructions → confirm assignment → preflight and verify the GitHub upload tool → acquire/resume lock → minimum candidate gate → attempt all candidate blob uploads → full QA → publish evidence → nonce**. Do not skip or reorder a gate.
+This is the run state machine: **refresh instructions → confirm assignment → preflight and verify the GitHub upload tool → acquire/resume lock → minimum candidate gate → publish candidate checkpoint → full QA and repairs → publish final QA report with candidates → nonce**. The GitHub Action then creates and publishes the evidence manifest before the existing verifier runs. Do not skip or reorder a gate.
 
 In queue mode, after confirming the assigned job but **before acquiring or replacing the global lock**, perform a fresh output/Python preflight and inspect the actual GitHub tool schema. The publication route is `READY` only if the available `create_blob` action accepts base64 `content`. If the action or field is absent, record the observed schema and stop before acquiring a new lock or generating production candidates. If the route is available, do not seek a separate file bridge: Python reads the saved file and its returned base64 string is the GitHub call argument. Before handoff, verify the encoded length against the raw byte count and round-trip-decode the payload to the same bytes; pass the payload as the unchanged structured `content` value, never by manual transcription or source-code string reconstruction.
 
@@ -315,18 +315,18 @@ For queue publication, follow the exact ordering and transfer procedure in [the 
 
 ### 4. Full native QA, review, and repair
 
-Apply [QA requirements](references/qa-requirements.md) to each candidate and exact final bytes. Run checks in bounded units—one candidate and one viewport/check group per Python cell where practical—and save the result and checkpoint immediately after each unit. A failure or timeout for one candidate/viewport must not erase previously saved results. Record whether it was a candidate check failure, harness error, or interrupted tool call, with the candidate digest and viewport. Repair every safe, independently verifiable native QA failure before packaging, even when image pixels are unavailable. A request to preserve candidate HTML means keep its verified content and design intact; it does not prohibit a narrow repair that QA proves necessary. Do not stop or ask for permission merely because a repair changes bytes. Apply only bounded repairs and slot-specific retries as defined in [recovery procedures](references/recovery-procedures.md). Record the before/after digest, update the provisional candidate publication under the current lock, and rerun all required static and browser checks for changed bytes. Update the evidence and manifest to match the repaired final candidates before signaling.
+Apply [QA requirements](references/qa-requirements.md) to each candidate and exact final bytes. Run checks in bounded units—one candidate and one viewport/check group per Python cell where practical—and save the result and checkpoint immediately after each unit. A failure or timeout for one candidate/viewport must not erase previously saved results. Record whether it was a candidate check failure, harness error, or interrupted tool call, with the candidate digest and viewport. Repair every safe, independently verifiable native QA failure before packaging, even when image pixels are unavailable. A request to preserve candidate HTML means keep its verified content and design intact; it does not prohibit a narrow repair that QA proves necessary. Do not stop or ask for permission merely because a repair changes bytes. Apply only bounded repairs and slot-specific retries as defined in [recovery procedures](references/recovery-procedures.md). Record the before/after digest, update the provisional candidate publication under the current lock, and rerun all required static and browser checks for changed bytes. Update the QA report to match the repaired final candidates before signaling.
 
 Run only the native static and Chromium checks in [QA requirements](references/qa-requirements.md), against the exact final candidate bytes. Do not retrieve or execute the official workflow runner or produce a separate image-review request. Use canonical Wix original URLs in production HTML and retain discovered renditions as provenance. Do not replace unavailable remote images with unrelated or guessed assets. If they do not load, mark remote images as unavailable under the known runtime limitation and classify screenshots as layout-only; continue geometry, contrast, navigation, interaction, and static checks. If the harness throws, capture its exception type, message, traceback, candidate digest, viewport, check group, and last successful checkpoint. Correct and smoke-test the harness before one bounded rerun of the affected checks; never label a harness exception as a candidate failure or PASS, and never replay the same failing cell unchanged.
 
 ### 5. Package evidence and decide completion
 
 Use [the evidence contract](references/evidence-contracts.md) as the sole
-authority for the composite QA report, manifest shape, evidence integrity
-gate, exact-byte upload procedure, seven-day retention, retry behavior, and
-nonce conditions. The required QA fields and candidate results must match
-that contract exactly. Do not create sidecar evidence files or change the
-wire format locally.
+authority for the composite QA report, QA integrity gate, exact-byte upload
+procedure, retry behavior, and nonce conditions. The worker publishes the
+QA report with the candidates. The GitHub Action creates the manifest and
+publishes the seven-day evidence package. Do not create sidecar evidence files
+or change the QA wire format locally.
 
 Report the actual ChatGPT-native QA scope. `native_qa_status: PASS` means the
 exact final files passed every required static and executable browser check in

@@ -20,7 +20,7 @@ logic, or interruption-recovery steps.
 | Scheduled invocation and instruction refresh | [Staggered worker task](STAGGERED_DAILY_WORKER_TASK.md) |
 | Candidate generation, design requirements, static/browser QA | [Website POC generator skill](../skills/website-poc-generator/SKILL.md) |
 | Assignment ownership, lock schema, 90-minute lease, resume, reclaim, fencing, concurrency | [Single-lock protocol](../skills/website-poc-generator/references/worker-lock-protocol.md) |
-| Candidate checkpoint, evidence format, SHA-256, Git blob SHA, upload ordering, retry rules, manifest, nonce authorization | [Evidence contract](../skills/website-poc-generator/references/evidence-contracts.md) |
+| Candidate checkpoint, QA report publication, SHA-256, Git blob SHA, upload ordering, retry rules, server-generated manifest, nonce authorization | [Evidence contract](../skills/website-poc-generator/references/evidence-contracts.md) |
 | Candidate repair, retest, and bounded regeneration | [Recovery procedures](../skills/website-poc-generator/references/recovery-procedures.md) |
 | Output/Python/browser preflight, tool capability, transient runtime recovery | [Runtime capability matrix](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md) |
 
@@ -40,8 +40,9 @@ pointers or high-level sequence elsewhere.
    the evidence contract.
 7. Complete native QA and any safe, bounded repairs. QA applies to the exact
    final candidate bytes.
-8. Publish the required evidence and authorize the public nonce only as
-   specified by the evidence contract.
+8. Publish the final QA report beside the candidates, then authorize the public
+   nonce only as specified by the evidence contract. The GitHub Action creates
+   and publishes the retention manifest and evidence package.
 9. Stop after the nonce update. The public verifier owns job completion,
    matching lock/inbox cleanup, and dispatch of the next assignment.
 

@@ -11,10 +11,10 @@ Save these standalone documents at the output root:
 - `candidate-forty.html`
 - `candidate-landed.html`
 - `candidate-story.html`
-- `evidence/native-qa.json` as the single published evidence document
+- `evidence/native-qa.json` as the local QA report, published beside the candidates after QA passes
 - `evidence/index.md` as a local-only readable companion, generated from the JSON when useful
 - Candidate-specific viewport and contact screenshots when the runtime and publication route support them. Capture and inspect screenshots for QA when supported; if the GitHub tool cannot accept their exact local bytes, keep them in the local deliverable and mark them `local_only` in `native-qa.json` and `index.md`.
-- `evidence/run-state.json` as a mutable local-only checkpoint; never include it as a separate manifest entry or upload it.
+- `evidence/run-state.json` as a mutable local-only checkpoint; never upload it or include it in the server-generated manifest.
 
 The checkpoint records the current `job_id`, `lock_id`, local output path,
 last completed phase, `publication_capability` and the inspected tool/schema
@@ -54,27 +54,30 @@ unchanged Python result as the next tool argument is the required handoff; it
 is the intended route and does not require a separate file bridge.
 A presumed size or encoding limitation is not a reason to skip the call.
 
-After full QA, publish evidence to the existing private `temp` branch under:
+After full QA, publish the finalized `native-qa.json` to the same lock-scoped
+private results run directory as the three candidate files:
 
-`evidence/<job-id>/lock-<lock-id>/`
+`results/<result_slug>/run-<job-id>-lock-<lock-id>/native-qa.json`
 
-The manifest lists every required verifier evidence file except itself, using
-repository-root-relative paths. Each entry includes exact byte count and
-SHA-256. Screenshots are optional supplemental files and must never be listed
-in the manifest. Include the job ID and lock ID, `created_at_utc`, and an
-`expires_at_utc` exactly seven days later. The weekly public Action prunes
-expired entries from the existing `temp` branch. Never create a new evidence
-branch or put customer data in the public repository.
+The worker does not create or publish `manifest.json` and does not write to the
+private `temp` branch. The worker signals only after the candidate files and
+final QA report are committed to the existing private results branch. The
+nonce means the QA report is ready for server-side evidence finalization. The
+GitHub Action validates the report against the exact candidates and live
+assignment/lock, copies the report unchanged to the existing private `temp`
+branch, creates the seven-day manifest, and publishes both files before the
+existing verifier completes the job. The weekly Action continues pruning
+expired entries. Never create a new evidence branch or put customer data in
+the public repository.
 
-After QA passes, publish the composite `native-qa.json` and its separate
-`manifest.json`; these are the only required evidence blobs. Do not finish
-with required evidence only in local storage, or with only the HTML checkpoint
-published. Use one GitHub blob call for `native-qa.json` and one for the
-manifest, then create the complete tree and commit on the existing `temp`
-branch. If a write explicitly fails or returns no blob SHA, correct the
-request and retry once. On a persistent actual GitHub error, preserve
-successful writes and exact error details, resume the missing stage under a
-valid lock, and withhold the nonce until both private ref updates succeed.
+After QA passes, publish the final `native-qa.json` with the candidate files
+in a lock-scoped commit on the existing private results branch. This QA report
+upload is required; the manifest is generated and published by the GitHub
+Action. Do not finish with required files only in local storage. If a write
+explicitly fails or returns no blob SHA, correct the request and retry once.
+Withhold the nonce until the candidate and QA report commit succeeds. The
+workflow validates and publishes the QA evidence package before finalization;
+the worker does not report the job complete.
 
 ### No bundle or packaging prerequisite
 
@@ -92,17 +95,16 @@ Do not create separate `repairs.json` or upload `run-state.json` or
 `index.md`. The index may be generated locally from the composite JSON for
 human review. The manifest lists exactly the required published evidence
 payload, `evidence/<job-id>/lock-<lock-id>/native-qa.json`; it excludes itself
-and all local-only files and screenshots. The manifest remains a separate
-required upload because it cannot list its own digest. A ZIP or other
-packaging step is unnecessary and must never gate these two uploads.
+and all local-only files and screenshots. A ZIP or other packaging step is
+unnecessary.
 
 ### Exact file-to-blob transfer
 
-Use this same per-file gate for candidates and required evidence. Process **one file at a time** and update the checkpoint before moving on:
+Use this same per-file gate for candidates and the final QA report. Process **one file at a time** and update the checkpoint before moving on:
 
 `READ_VERIFIED → PAYLOAD_RETURNED → BLOB_CALL_ISSUED → BLOB_ID_RETURNED`
 
-For each candidate after the minimum gate, and for each required evidence file after its integrity gate, actively attempt the raw-byte read and payload preparation whenever the current lock authorizes writes and the GitHub schema supports base64 `content`. Do not wait for a payload to appear or classify an untried preparation step as blocked. If the read/encoding operation errors or produces incomplete output, follow the bounded runtime recovery and record the exact per-file outcome. As soon as a complete payload is returned, the next operation must be the actual GitHub `create_blob` call with that unchanged string as `content` and `encoding: base64`.
+For each candidate after the minimum gate, and for the final QA report after its integrity gate, actively attempt the raw-byte read and payload preparation whenever the current lock authorizes writes and the GitHub schema supports base64 `content`. Do not wait for a payload to appear or classify an untried preparation step as blocked. If the read/encoding operation errors or produces incomplete output, follow the bounded runtime recovery and record the exact per-file outcome. As soon as a complete payload is returned, the next operation must be the actual GitHub `create_blob` call with that unchanged string as `content` and `encoding: base64`.
 
 If Python, JavaScript, or a local tool wrapper raises a syntax, argument-construction, or payload-length error before GitHub is invoked, record `CALL_CONSTRUCTION_ERROR`; this is not a GitHub rejection and does not consume the API-error retry. A length mismatch must be checked against `4 * ceil(raw_byte_count / 3)` and corrected by regenerating from the saved bytes, not by trimming or padding the payload. Pass the corrected complete string through a structured value or retained variable—never by manual transcription. Immediately invoke the actual `create_blob` operation. If the payload is no longer available, regenerate it from the exact saved raw bytes, verify its expected length and round-trip equality, and make the call immediately after it is returned. Allow one corrected construction attempt per file. If construction still fails, preserve both exact errors, mark only that file blocked, and continue every remaining candidate/evidence upload and safe QA work. Do not stop the run solely because the first tool-call expression was malformed.
 
@@ -133,33 +135,27 @@ Python reads the file; the GitHub connector receives the payload. Separate files
 
 For every file, checkpoint: path, byte count, SHA-256 when applicable, optional expected blob SHA, whether the complete payload appeared in the Python result, whether `create_blob` was called, attempt number, exact tool response, returned blob SHA, and status. A complete payload in the Python result requires an immediate blob call; do not stop between these steps or treat separate runtimes, an unavailable path argument, or a shortened preview as blockers.
 
-Use `NOT ATTEMPTED` only when no blob call was issued, and record a concrete observed reason. For a saved candidate with a current authorizing lock and a supported `content` field, `NOT ATTEMPTED` is allowed only after the raw-byte read/base64 preparation was actually attempted and its required bounded recovery failed, or a hard stop prevented the write. The content field being present does not itself block the call; a missing path argument, an omitted payload-preparation attempt, an abbreviated preview, or a generic tooling statement is never a valid reason. Record the exact operation and response, attempts, expected/returned identifiers, last successful checkpoint, and next safe action. Do not call an unissued operation a GitHub rejection. If payload output is incomplete, follow the bounded per-file recovery in the runtime matrix; only a concrete observed output limit after that recovery can block preparation. Use only a documented, already-authorized raw-byte bridge if available.
+Use `NOT ATTEMPTED` only when no blob call was issued, and record a concrete observed reason. For a saved candidate or QA report with a current authorizing lock and a supported `content` field, `NOT ATTEMPTED` is allowed only after the raw-byte read/base64 preparation was actually attempted and its required bounded recovery failed, or a hard stop prevented the write. The content field being present does not itself block the call; a missing path argument, an omitted payload-preparation attempt, an abbreviated preview, or a generic tooling statement is never a valid reason. Record the exact operation and response, attempts, expected/returned identifiers, last successful checkpoint, and next safe action. Do not call an unissued operation a GitHub rejection. If payload output is incomplete, follow the bounded per-file recovery in the runtime matrix; only a concrete observed output limit after that recovery can block preparation. Use only a documented, already-authorized raw-byte bridge if available.
 
-If a call returns a usable blob SHA that differs from the locally expected Git blob SHA, record both values and proceed using the returned SHA; do not retry for that difference. For an explicit API error or missing/unusable blob SHA, correct the request and retry once. Record the exact result for each attempt. If the retry still fails, mark only that file `BLOCKED` and continue remaining safe work. Create the tree only with usable SHA values actually returned for every required file; never invent a tree entry. A preview that looks truncated is not a mismatch; use the tool's returned SHA. Withhold the nonce until both private ref updates succeed.
+If a call returns a usable blob SHA that differs from the locally expected Git blob SHA, record both values and proceed using the returned SHA; do not retry for that difference. For an explicit API error or missing/unusable blob SHA, correct the request and retry once. Record the exact result for each attempt. If the retry still fails, mark only that file `BLOCKED` and continue remaining safe work. Create the tree only with usable SHA values actually returned for every required file; never invent a tree entry. A preview that looks truncated is not a mismatch; use the tool's returned SHA. Withhold the nonce until the candidate and QA report commit succeeds.
 
-The expected Git blob SHA (GitHub uses SHA-1 for these repositories) is distinct from manifest SHA-256. Keep manifest metadata accurate for local evidence files; do not modify it to match an unexpected remote blob. The server verifier uses the manifest for lock-scoped evidence paths and retention metadata, not candidate certification. It checks each delivered candidate for UTF-8, an HTML5 doctype, and an HTML document root with normal HTML5 parser recovery; browser-recoverable markup errors do not fail certification. It does not require uploaded evidence payload digests or candidate QA digests to match locally computed values.
+The expected Git blob SHA (GitHub uses SHA-1 for these repositories) is distinct from manifest SHA-256. Keep manifest metadata accurate for local evidence files; do not modify it to match an unexpected remote blob. The server verifier uses the manifest for lock-scoped evidence paths and retention metadata, not candidate certification. It checks each delivered candidate for UTF-8, an HTML5 doctype, and an HTML document root with normal HTML5 parser recovery; browser-recoverable markup errors do not fail certification. The Action requires the QA report candidate digests to match the exact private HTML bytes before it creates the manifest.
 
 Screenshot retention is best-effort:
 
 attempt at most one upload per screenshot, passing runtime-generated base64
 directly as the tool argument without manually transcribing or reconstructing
-it. Add successful screenshot blobs under
-`evidence/<job-id>/lock-<lock-id>/optional-screenshots/`, but never list them
-in the manifest. If an upload cannot be made or fails, keep the screenshot
-local, mark it `local_only` in `native-qa.json`, disclose it in `index.md`,
-and continue without retrying. Screenshot upload status must not block the
-required evidence commit or nonce; the verifier does not require screenshot
-files and ignores unlisted screenshot copies. Publish candidates first,
-finish QA and the manifest, publish required evidence, then send the public
-nonce after both private ref-update calls succeed. The verifier checks that
-the lock-scoped manifest and listed evidence paths exist, then checks each
-delivered candidate for UTF-8, an HTML5 doctype, and an HTML document root
-using normal HTML5 parser recovery. It does not require a complete QA report
-or digest matches for evidence payloads or candidate files. If
-verification fails, it leaves the job incomplete for automatic
-lock-expiry recovery; the worker does not perform duplicate readback or
-inspect the Action run.
-
+it. Screenshots are supplemental only and are not part of the required
+manifest. If screenshot upload cannot be made or fails, keep the screenshot
+local, mark it `local_only` in `native-qa.json`, disclose it in `index.md`, and
+continue. Screenshot status must not block publishing the candidate/QA report
+commit or sending the nonce. After the nonce, the Action validates the exact QA
+report against the published candidate bytes and live assignment/lock, creates
+and publishes the evidence package to `temp`, and invokes the existing
+finalizer. The finalizer checks manifest paths and candidate HTML before its
+lock-fenced completion. If verification fails, the job remains incomplete for
+automatic lock-expiry recovery; the worker does not perform manual completion
+or inspect the Action run.
 ## `native-qa.json`
 
 Record `schema_version`, `run_id`, `created_at`, `source_url`,
@@ -230,30 +226,31 @@ interactions, screenshots, repairs, and per-check evidence) alongside these
 required fields; do not replace the required fields with a summary or sidecar
 reference. Only write `PASS` for a check that actually ran and passed.
 
-Before publishing evidence or sending the nonce, perform a local shape gate on
-the saved `native-qa.json`: require `finished_checks` to be boolean `true`;
-require the exact job, lock, and source host; require the three unique
-lowercase `slot_id` values; require `status` and `static_check_status` to be
-`PASS`, both failure arrays to be empty, and `filename`, `byte_count`, and
-`sha256` to match each final HTML file; require a `viewports` list with exactly
-the three named passing entries and empty `errors`; and require a `checks` list
-containing the three exact passing check names above. Save and parse the JSON
-again after writing it. If any shape or value is wrong, correct the report
-from actual saved QA results before publication. Do not send the nonce until
-the verifier-shaped report, required evidence, and candidates have all been
-published successfully.
+Before publishing the QA report or sending the nonce, perform a local shape gate
+on the saved `native-qa.json`: require `finished_checks` to be boolean `true`;
+require the exact job, lock, and source host; require the three unique lowercase
+`slot_id` values; require `status` and `static_check_status` to be `PASS`, both
+failure arrays to be empty, and `filename`, `byte_count`, and `sha256` to match
+each final HTML file; require exactly the three named passing viewports with
+empty `errors`; and require the three exact passing check names above. Reject
+malformed JSON, duplicate object keys, trailing non-whitespace data, invalid
+required structures, or candidate digest mismatches. Save and parse the JSON
+again after writing it. If a value is wrong, correct the report from actual
+saved QA results and rerun the full gate. Do not silently sanitize or repair
+ambiguous JSON in the Action; it must report the exact failed assertion.
 
-### Pre-publication evidence integrity gate
+### Worker QA report integrity gate
 
-Before creating any GitHub blob for `native-qa.json` or `manifest.json`, validate the finalized local files and fail closed:
-
-1. Read `native-qa.json` as raw bytes, decode as UTF-8, and parse the exact saved bytes as JSON. Require the verifier shape gate above, the exact job and lock IDs, three unique candidate slots, and candidate byte counts and SHA-256 digests matching the frozen HTML files. Reject trailing non-whitespace data, malformed JSON, duplicate object keys, invalid required structures, or any candidate digest mismatch. Use a parser configured to reject duplicate object keys rather than silently keeping the last value. If a JSON Schema for this queue wire format is available, validate against it too; absence of an optional schema does not replace the required shape checks.
-2. Read `manifest.json` as raw bytes, parse the exact saved bytes, and require the exact job and lock IDs, the seven-day expiry, and exactly one `files` entry for `evidence/<job-id>/lock-<lock-id>/native-qa.json`. Its `byte_count` and SHA-256 must equal the raw bytes of the finalized `native-qa.json`. The manifest must not list itself, `index.md`, `run-state.json`, or screenshots.
-3. Recompute and record byte counts and SHA-256 values from the final raw bytes of both files. Only after both files pass, base64-encode those same byte buffers for the GitHub blob calls. Do not reserialize, normalize newlines, or reconstruct either payload after validation.
-4. Do not silently sanitize or auto-repair JSON in the validator. The validator must report a precise error and block publication. If the worker identifies a narrow, deterministic repair, repair the authoritative local source explicitly, record before/after hashes, regenerate the manifest from the corrected QA bytes, and rerun the entire integrity gate before uploading. Do not guess at or mechanically rewrite ambiguous content.
-
-A failure in this gate blocks evidence publication and the nonce; preserve candidates and other completed work. Record the file, failed assertion, observed values, and last successful phase in the run checkpoint. The gate validates the exact payload that will be uploaded, not a preview or a separately reconstructed copy.
-
+Read `native-qa.json` and each candidate as raw bytes. Validate UTF-8 JSON with
+duplicate-key rejection, then verify the job/lock identity, source host,
+required candidate slots, filenames, statuses, viewport results, check names,
+byte counts, and SHA-256 values against the exact saved HTML. The worker
+publishes only the QA report with the candidates; it does not create or upload
+a manifest. The Action repeats the QA/candidate checks from the committed
+private branch and constructs the manifest from the exact QA bytes. Never
+re-serialize the QA report during publication. If any integrity check fails,
+withhold the nonce and record the file, failed assertion, observed values, and
+last successful phase in the run checkpoint.
 A 22,620-character base64 payload is not itself a failure; call the GitHub
 tool with the full file. Only an explicit tool error should block the write.
 
@@ -264,8 +261,8 @@ Only report files and checks that were actually completed. A required failed
 or unrun check prevents `native_qa_status: PASS`.
 
 After QA, read each final HTML file as bytes and confirm the reported size and
-SHA-256. Any edit invalidates affected QA until rerun. The worker sends the
-public nonce only after all three candidates and the full seven-day evidence
-package are published successfully. The public verifier then checks the
-current lock, manifest paths and valid candidate HTML before
-completing the job and removing the lock and assignment.
+SHA-256. Any edit invalidates affected QA until rerun. Publish the candidates
+and final `native-qa.json` to the private results path, then send the public
+nonce. The nonce asks the GitHub Action to validate the report, generate and
+publish the seven-day manifest/evidence package, and run the existing final
+verification. The worker does not publish to `temp` or complete the job.
