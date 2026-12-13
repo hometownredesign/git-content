@@ -195,6 +195,7 @@ jobs:
           export GIT_CONFIG_VALUE_0="$auth_header"
           unset auth_header
           python worker-code/chatgpt_worker/scripts/finalize_verified_job.py --private-root private-worker --evidence-root private-evidence --job-id "$JOB_ID" --lock-id "$LOCK_ID" --expected-manifest-sha256 "$MANIFEST_SHA256" --artifact-name "$ARTIFACT_NAME" --artifact-id "$ARTIFACT_ID" --artifact-url "$ARTIFACT_URL" --artifact-created-at "$ARTIFACT_CREATED_AT" --artifact-expires-at "$ARTIFACT_EXPIRES_AT" --branch "$FIXTURE_BRANCH"
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
           git -C private-worker pull --ff-only origin "$FIXTURE_BRANCH"
           python worker-code/chatgpt_worker/scripts/assert_evidence_fixture.py --private-root private-worker --job-id "$JOB_ID" --lock-id "$LOCK_ID" --artifact-id "$ARTIFACT_ID"
 
