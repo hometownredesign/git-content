@@ -111,12 +111,13 @@ Before candidate generation reaches its publication gate, inspect the actual
 GitHub tool inventory exposed to this worker invocation and retrieve the
 complete schema for the blob-creation action. Do not rely on a remembered
 schema, a prior invocation, a different ChatGPT session, or a generic
-statement that GitHub is connected. The required capability is an action
-named `mcp__GitHub__create_blob` (or the exact currently exposed equivalent)
-whose input schema accepts:
-- the target private repository identifier;
-- a string `content` value;
-- an `encoding` value that permits `utf-8`.
+statement that GitHub is connected. The required capabilities are:
+- a blob-creation action named `mcp__GitHub__create_blob` (or the exact
+  currently exposed equivalent) whose schema accepts the target private
+  repository, string `content`, and `encoding: "utf-8"`;
+- a blob-read action named `mcp__GitHub__fetch_blob` (or the exact currently
+  exposed equivalent) whose schema accepts the repository and returned blob
+  SHA and returns UTF-8 text for exact read-back verification.
 
 Record the observed exact tool name and a sanitized schema snapshot in
 `evidence/run-state.json` under `publication_capability`: inspection time,
