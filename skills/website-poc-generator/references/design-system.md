@@ -39,13 +39,21 @@ defect.
   content. PASS: sections feel composed as one site and key content aligns
   consistently. FAIL: accidental gaps, clipped/crowded elements, repetitive
   blocks without hierarchy, or visibly unfinished sections.
-- **Visual relevance and template identity:** Imagery, when used, supports
-  the business and its message; when suitable imagery is unavailable, CSS,
-  color, and typography form an intentional visual treatment. The three
-  candidates retain recognizable template identities and meaningful
-  structural/content differences. PASS: a considered image or image-free
-  treatment supports the brand. FAIL: unrelated imagery, a stretched
-  thumbnail, or three near-identical layouts with different palettes.
+- **Visual relevance and template identity:** Imagery, when used, has a
+  defensible relationship to the business and section based on available
+  source provenance, category mapping, and surrounding context. When image
+  pixels are actually observable, assess the depicted subject and crop too.
+  If pixels are unavailable, do not claim visual inspection or mark image
+  content approved; record that limitation separately as UNVERIFIED. Lack of
+  pixel access alone does not fail this indicator when the asset's provenance
+  and intended section fit are defensible. When suitable imagery is
+  unavailable, CSS, color, and typography must form an intentional visual
+  treatment. The three candidates retain recognizable template identities
+  and meaningful structural/content differences. PASS: a considered image
+  choice with defensible provenance, or an intentional image-free treatment,
+  supports the brand. FAIL: knowingly unrelated imagery, a stretched
+  thumbnail, unsupported claims about unseen pixels, or three near-identical
+  layouts with different palettes.
 
 ### Experience quality
 
