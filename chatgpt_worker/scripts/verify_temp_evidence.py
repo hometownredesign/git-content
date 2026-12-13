@@ -66,8 +66,15 @@ def verify(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
         target = evidence_root.joinpath(*rel.parts)
         if target.is_symlink() or not target.is_file():
             raise PurgeError("Evidence file is missing or unsafe.")
-    # The manifest is a retention/index record, not a candidate certification
-    # gate. Its listed payload digests may differ after transport. Candidate
+        payload = target.read_bytes()
+        expected_bytes = item.get("byte_count", item.get("bytes"))
+        expected_sha = item.get("sha256")
+        if (isinstance(expected_bytes, bool) or not isinstance(expected_bytes, int)
+                or expected_bytes != len(payload) or not isinstance(expected_sha, str)
+                or not re.fullmatch(r"[a-f0-9]{64}", expected_sha)
+                or hashlib.sha256(payload).hexdigest() != expected_sha):
+            raise PurgeError("Manifest evidence byte count or SHA-256 does not match the published file.")
+    # This verifies evidence-package integrity, not candidate quality. Candidate
     # certification happens in finalize_verified_job.py by parsing all three
     # delivered HTML files directly.
 
