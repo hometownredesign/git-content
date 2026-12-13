@@ -68,7 +68,7 @@ Required: existing business website URL. If absent, ask only for the URL before 
 
 Optional: business name when unclear; additional source URLs or user facts; output directory or naming preference. Reuse facts already provided in the conversation; do not ask the user to repeat them.
 
-For queue work, follow the ordered worker lifecycle in [the generation worker contract](../../chatgpt_worker/GENERATION_WORKER_CONTRACT.md). The [single-lock protocol](references/worker-lock-protocol.md) is authoritative for assignment ownership, lock identity, lease, resume, reclaim, and fencing. The [evidence contract](references/evidence-contracts.md) is authoritative for candidate/QA-report publication, local QA artifacts, digests, retries, and nonce. The GitHub Actions verifier—not the worker—creates the final evidence package locally, validates it, uploads it as a seven-day Actions artifact, and uses that same local package for finalization. Do not use or depend on the private `temp` branch. A standalone skill run without queue context may omit queue identifiers.
+For queue work, follow the ordered worker lifecycle in [the generation worker contract](../../chatgpt_worker/GENERATION_WORKER_CONTRACT.md). The [single-lock protocol](references/worker-lock-protocol.md) is authoritative for assignment ownership, lock identity, lease, resume, reclaim, and fencing. The [evidence contract](references/evidence-contracts.md) is authoritative for candidate/QA-report publication, local QA artifacts, digests, retries, and nonce. The worker cannot create GitHub Actions artifacts and must not call the Actions artifact API. The worker publishes only the three candidate HTML files and worker-authored `native-qa.json` to the private `chatgpt-worker` results path. After the nonce, GitHub Actions independently validates the four files, creates and uploads the evidence package as a seven-day Actions artifact, and passes it to a separate finalizer Actions job. The finalizer downloads the artifact and revalidates the live assignment and lock before completion. The private `temp` branch is not used by this protocol. A standalone skill run without queue context may omit queue identifiers.
 
 ## Workflow
 
@@ -432,14 +432,7 @@ Never publish worker deliverables or verifier evidence to a private `temp` branc
 Verify all four returned blob IDs; require exact read-back bytes for the three
 HTML files and semantic JSON read-back for `native-qa.json` before sending the nonce.
 
-The existing post-nonce validator independently checks the worker QA report
-and the three candidate files from the private results commit. It validates
-the report, compares each candidate's actual byte count and SHA-256 with the
-report, certifies delivery safety and improvement-log completeness, records
-the QA report's own byte count/SHA-256 in the evidence manifest, and performs
-its existing evidence-package publication and verifier handoff. It does not
-generate or repair the report. Do not add a separate pre-nonce finalizer,
-poller, or continuation worker.
+The post-nonce GitHub Actions validation job independently checks the worker QA report and three candidate files from the pinned private results commit. It validates the report, compares each candidate's actual byte count and SHA-256 with the report, certifies delivery safety and improvement-log completeness, records the QA report's own byte count/SHA-256 in the evidence manifest, and uploads the evidence package as a seven-day Actions artifact. A distinct downstream finalizer Actions job downloads that artifact, rechecks its manifest and metadata, confirms the private branch still matches the validated commit, independently revalidates the live assignment and lock, and completes the fenced job. The worker does not create, upload, or manage the artifact and does not inspect or trigger downstream Actions.
 
 The worker report may record PASS only when it records
 all required checks passing. PARTIAL is accepted when delivery safety passes
@@ -460,11 +453,11 @@ queue completion state, promote, deploy, or perform the `content-post` handoff.
 
 ## Completion gate
 
-The queue delivery task reaches the nonce stage only when all three candidate files and the worker-generated native-qa.json are committed together, the HTML candidates pass exact byte/read-back verification, and the report passes semantic JSON read-back verification. The existing post-nonce validator independently certifies the four-file publication, and the existing verifier must still confirm final job completion. Any post-publication candidate edit invalidates affected digests and requires a new four-file checkpoint commit. Quality findings remain recorded for follow-up; they do not prevent PARTIAL delivery. Missing image pixels do not block delivery; record image_content_status as UNVERIFIED and do not claim image approval.
+The queue delivery task reaches the nonce stage only when all three candidate files and the worker-generated native-qa.json are committed together, the HTML candidates pass exact byte/read-back verification, and the report passes semantic JSON read-back verification. The post-nonce validator Actions job independently certifies the four-file publication and uploads the evidence artifact; a separate finalizer Actions job downloads it and revalidates the live lock before completion. The existing verifier must still confirm final job completion. Any post-publication candidate edit invalidates affected digests and requires a new four-file checkpoint commit. Quality findings remain recorded for follow-up; they do not prevent PARTIAL delivery. Missing image pixels do not block delivery; record image_content_status as UNVERIFIED and do not claim image approval.
 
 ## Safe output rule
 
-Standalone runs create local POC files only unless the user separately requests a repository write. A queue-worker invocation is authorized to publish the three candidate HTML files and native-qa.json together to the private results path assigned to its current job and live lock_id, using the scheduled worker's GitHub integration. It must not publish screenshots or evidence-package files. The validator Action owns the evidence path/package. This publication does not deploy or overwrite a business website.
+Standalone runs create local POC files only unless the user separately requests a repository write. A queue-worker invocation is authorized to publish the three candidate HTML files and native-qa.json together to the private results path assigned to its current job and live lock_id, using the scheduled worker's GitHub integration. It must not publish screenshots or evidence-package files. The validator Actions job owns the evidence package and artifact upload; the separate finalizer Actions job owns completion. The worker cannot create or upload Actions artifacts. This publication does not deploy or overwrite a business website.
 ## Queue ownership
 
 Use the single global lock procedure in
