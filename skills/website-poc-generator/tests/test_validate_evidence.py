@@ -114,7 +114,7 @@ def make_package(root: Path) -> None:
         for filename, tool in (("static-qa.json", "static"), ("browser-qa.json", "browser")):
             qa = {
                 "record_type": "qa_result", "html_path": relative_html,
-                "html_sha256": digest, "status": "PASS", "tool": tool,
+                "html_sha256": digest, "status": "PASS", "delivery_status": "VERIFIED", "tool": tool,
                 "checks": ([
                     {"id": "ids_unique", "status": "PASS", "blocking": True, "summary": "IDs are unique.", "evidence_paths": []},
                     {"id": "fragment_links_resolve", "status": "PASS", "blocking": True, "summary": "Fragments resolve.", "evidence_paths": []},
