@@ -38,10 +38,11 @@ pointers or high-level sequence elsewhere.
 5. Generate Forty, Landed, and Story using the generator skill.
 6. Pass the minimum candidate gate and publish the candidate checkpoint using
    the evidence contract.
-7. Complete native QA and any safe, bounded repairs. QA applies to the exact
-   final candidate bytes.
-8. Publish the final QA report beside the candidates, then authorize the public
-   nonce only as specified by the evidence contract. The GitHub Action creates
+7. Run available native QA and make only safe, bounded delivery-safety or
+   obvious low-risk repairs. Preserve all quality findings against exact final
+   candidate bytes; unresolved findings produce PARTIAL, not a delivery stop.
+8. Publish the final PASS or PARTIAL QA report beside the candidates, then
+   authorize the public nonce only as specified by the evidence contract. The GitHub Action creates
    and publishes the retention manifest and evidence package.
 9. Stop after the nonce update. The public verifier owns job completion,
    matching lock/inbox cleanup, and dispatch of the next assignment.
