@@ -1399,11 +1399,11 @@
                 "forms_and_submission_behavior": {"$ref": "#/$defs/quality_indicator"}
               },
               "required": ["navigation_and_links", "ctas_and_interactions", "responsive_accessibility", "forms_and_submission_behavior"],
-              "additionalProperties": false
+              "unevaluatedProperties": false
             }
           },
           "required": ["indicators"],
-          "additionalProperties": false
+          "unevaluatedProperties": false
         }
       ]
     },
@@ -1423,11 +1423,11 @@
                 "visual_relevance_and_template_identity": {"$ref": "#/$defs/quality_indicator"}
               },
               "required": ["hierarchy_and_scanability", "typography_and_spacing", "color_and_contrast", "composition_and_finish", "visual_relevance_and_template_identity"],
-              "additionalProperties": false
+              "unevaluatedProperties": false
             }
           },
           "required": ["indicators"],
-          "additionalProperties": false
+          "unevaluatedProperties": false
         }
       ]
     },
@@ -1447,11 +1447,11 @@
                 "motion_and_interaction_restraint": {"$ref": "#/$defs/quality_indicator"}
               },
               "required": ["orientation_and_next_steps", "content_flow", "affordance_and_feedback", "responsive_continuity", "motion_and_interaction_restraint"],
-              "additionalProperties": false
+              "unevaluatedProperties": false
             }
           },
           "required": ["indicators"],
-          "additionalProperties": false
+          "unevaluatedProperties": false
         }
       ]
     },
