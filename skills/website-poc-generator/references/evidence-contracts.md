@@ -370,7 +370,8 @@ Set `image_content_status` to `UNVERIFIED` with a short reason when image
 pixels were unavailable. This is informational: it does not block otherwise
 passing layout and interaction QA. State source limitations in `index.md`.
 Only report files and checks that were actually completed. A required failed
-or unrun check prevents `native_qa_status: PASS`.
+or unrun quality check prevents `native_qa_status: PASS`, but does not prevent
+a verified PARTIAL delivery. A failed delivery-safety check blocks the nonce.
 
 After QA, read each final HTML file as bytes and confirm the reported size and
 SHA-256. Any edit invalidates affected QA until rerun. Publish exactly the
