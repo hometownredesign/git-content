@@ -279,7 +279,7 @@ an actual service quota or reset message. A persistent runtime failure requires
 the bounded recovery in the runtime matrix to have been used.
 `NO_PRIOR_ARTIFACTS` is not a stop code; it requires `recovery_mode: FRESH`.
 
-Record `publication_capability`, `recovery_mode`,
+Record `publication_capability`, `qa_finalizer_capability`, `recovery_mode`,
 `candidate_generation_status`, `first_candidate_saved`, and `stop_code` in the
 run checkpoint. If preflight passed, the lock is still current, a supported
 publication route is available, and `candidate_generation_status` is
@@ -288,8 +288,8 @@ returning a terminal status. Once the minimum candidate gate passes, publish
 the candidate checkpoint before full browser QA, using the exact ordering,
 capability gate, per-file transfer procedure, retry rules, and failure
 classification in [the evidence contract](references/evidence-contracts.md).
-Do not proceed to QA or another phase while a returned complete payload is
-awaiting its required GitHub blob call.
+Do not attempt worker-side QA-report payload preparation or upload. The
+GitHub Actions QA finalizer owns report generation and publication.
 
 Treat the workflow as independently checkpointed phases, not one all-or-nothing
 attempt. For each operational failure, follow that step's authoritative
@@ -377,62 +377,100 @@ delivery-safety defects or obvious, inexpensive defects that can be fixed
 without risking delivery. Do not enter long repair loops for cosmetic or
 experience improvements.
 
-Record the four per-candidate delivery checks required by the evidence
-contract: truthful source-grounded content, safe core contact actions, no
-unsafe forms/file uploads, and standalone HTML document integrity. Each must
-be PASS before the final QA report and nonce can be published. Publish all
-three candidates immediately after this gate; do not wait for full browser QA.
+Record the four per-candidate delivery attestations for the finalizer:
+truthful source-grounded content, safe core contact actions, no unsafe
+forms/file uploads, and standalone HTML document integrity. Each must be
+supported by the worker's captured evidence. Publish all three candidates
+immediately after this gate; do not wait for full browser QA.
 
-For queue publication, follow the exact ordering and transfer procedure in
-[the evidence contract](references/evidence-contracts.md). That contract owns
-upload, digest, retry, report, and nonce mechanics.
+For queue publication, follow the candidate-only ordering and transfer
+procedure in [the evidence contract](references/evidence-contracts.md).
+The worker commits exactly the three candidate HTML files. The GitHub Actions
+QA finalizer creates the report later.
 
 ### 4. Full native QA, review, and repair
 
-Apply [QA requirements](references/qa-requirements.md) to each candidate and exact final bytes. Run checks in bounded units and save concise results. A failure or timeout must not erase completed results. Record whether it was a candidate finding, harness error, or interrupted tool call, with candidate digest and viewport. Repair delivery-safety defects and obvious, low-risk defects; do not require repairing every visual, experience, or cosmetic finding. Avoid repeated or expensive repair loops. Record any repair and before/after digest, update the candidate publication under the current lock, and rerun checks affected by changed bytes. Unresolved quality findings are valid PARTIAL outcomes and must remain accurately reported. For every worker run, compile a structured top-level `improvement_log` array in `native-qa.json`: include each failed, blocked, unverified, or otherwise unmet quality check, not just a generic summary. Each entry must identify the candidate slot, category, severity, exact check, observed finding, status, and a concrete recommended adjustment. Include harness/runtime limitations separately from candidate defects so follow-up work does not "fix" a healthy candidate for an unavailable tool. Use an empty array only when no shortcomings remain (normally PASS).
+Apply [QA requirements](references/qa-requirements.md) to each candidate and
+exact final bytes for in-session feedback and safe repair decisions. Run
+checks in bounded units and save concise local results. A failure or timeout
+must not erase completed results. Record whether it was a candidate finding,
+harness error, or interrupted tool call, with candidate digest and viewport.
+Repair delivery-safety defects and obvious, low-risk defects; do not require
+repairing every visual, experience, or cosmetic finding. Avoid repeated or
+expensive repair loops. Record any repair and before/after digest, update the
+candidate checkpoint under the current lock, and rerun checks affected by
+changed bytes.
 
-Run only the native static and Chromium checks in [QA requirements](references/qa-requirements.md), against the exact final candidate bytes. Do not retrieve or execute the official workflow runner or produce a separate image-review request. Use canonical Wix original URLs in production HTML and retain discovered renditions as provenance. Do not replace unavailable remote images with unrelated or guessed assets. If they do not load, mark remote images as unavailable under the known runtime limitation and classify screenshots as layout-only; continue geometry, contrast, navigation, interaction, and static checks. If the harness throws, capture its exception type, concise message, candidate digest, viewport, check group, and last successful checkpoint. A harness failure is an incomplete check, not a candidate failure or PASS. Make at most one bounded corrected rerun when practical; otherwise preserve the finding as PARTIAL and continue delivery.
+Worker-local QA is advisory and remains local-only. Screenshots and local
+checkpoints are never uploaded. Do not construct a final `native-qa.json`
+or attempt to transfer QA results from Python to a GitHub connector. The
+authoritative final report is generated by the GitHub Actions QA finalizer
+from the exact candidate blobs and the checks it executes in its own runner.
 
-### 5. Publish the QA report and signal the verifier
+Run only the native static and Chromium checks in
+[QA requirements](references/qa-requirements.md), against the exact final
+candidate bytes. Do not retrieve or execute the official workflow runner or
+produce a separate image-review request. Use canonical Wix original URLs in
+production HTML and retain discovered renditions as provenance. Do not
+replace unavailable remote images with unrelated or guessed assets. If they
+do not load, mark remote images as unavailable under the known runtime
+limitation and classify screenshots as layout-only; continue geometry,
+contrast, navigation, interaction, and static checks. If the harness throws,
+capture its exception type, concise message, candidate digest, viewport,
+check group, and last successful checkpoint. A harness failure is an
+incomplete check, not a candidate failure or PASS. Make at most one bounded
+corrected rerun when practical; otherwise preserve the finding locally and
+continue delivery.
+
+### 5. Wait for Action-owned QA publication and signal the verifier
 
 Use [the evidence contract](references/evidence-contracts.md) as the sole
-authority for the worker's candidate and QA-report publication, QA integrity
-gate, exact-byte transfer, retry behavior, and nonce conditions. The worker
-publishes only the three candidate HTML files and final `native-qa.json` to
-the private results branch. The validator GitHub Action independently validates
-those committed files, creates the manifest, and publishes the seven-day
-evidence package. The worker must not upload screenshots, create sidecar
-evidence files, assemble an archive, or publish anything to the evidence
-package/`temp` path. The validator Action copies the complete QA report,
-including `improvement_log`, into the private seven-day evidence package. Do not change the QA wire format locally.
+authority for candidate publication, QA-finalizer requirements, report
+integrity, and nonce authorization.
 
-Report the actual ChatGPT-native QA scope. `native_qa_status: PASS` means
-all required quality checks passed. Use `PARTIAL` whenever the three candidates
-pass delivery safety but any visual, experience, functional-quality, browser,
-or other quality check fails, is blocked, or remains unverified. A PARTIAL
-report is publishable and must trigger the validator after exact candidate
-bytes and the final report are committed. Use `BLOCKED` only when candidate
-delivery safety or exact-byte publication cannot be verified; do not use
-BLOCKED merely because a quality check is unavailable.
+The worker publishes only the three candidate HTML files. The dedicated
+GitHub Actions QA finalizer independently retrieves those exact committed
+blobs, verifies their byte counts and digests, runs authoritative parser and
+browser QA, generates `native-qa.json`, and commits it beside the candidates.
+The worker must not create, upload, serialize, reconstruct, or commit the
+report. The separate post-nonce validator creates the manifest and publishes
+the seven-day evidence package. The worker must not upload screenshots,
+create sidecar evidence files, assemble an archive, or publish anything to
+the evidence-package/`temp` path.
+
+Wait for the finalizer run associated with the candidate checkpoint commit.
+Confirm the exact run, report path, report commit/blob IDs, and successful
+read-back verification through supported read-only GitHub interfaces. A
+workflow run marked successful without those checks is insufficient. Send
+the nonce only after the finalizer has committed and independently verified
+the report alongside all three candidates.
+
+The Action reports PASS only when every required check passes. Use PARTIAL
+when delivery safety passes but one or more quality checks fail, are blocked,
+or remain unverified. The Action must preserve actual findings in
+`improvement_log`; do not turn failed or unrun checks into PASS. Use FAIL
+for an executed delivery-safety failure and BLOCKED for invalid ownership or
+unverifiable exact bytes. A PARTIAL report is publishable and proceeds to
+the nonce only after its publication and integrity checks pass.
 
 ### 6. Save and report
 
 Save the three standalone HTML candidates and local run checkpoint in the run
 output directory. Preserve the live assignment's job ID and current lock ID.
-Never select or claim another job. For queue work, the evidence contract owns
-the publication sequence and the public signal; the public verifier owns job
-completion and lock/inbox cleanup. Stop after the signal update. Report the
-actual QA result, published paths, local-only deliverables, and exact blockers.
-Do not inspect Actions, update queue completion state, promote, deploy, or
-perform the `content-post` handoff.
+Never select or claim another job. For queue work, verify the QA finalizer's
+report publication before sending the nonce. After nonce publication, do not
+inspect or manipulate downstream Actions; the public verifier owns job
+completion and lock/inbox cleanup. Report the actual Action QA result,
+published paths, local-only deliverables, and exact blockers. Do not update
+queue completion state, promote, deploy, or perform the `content-post` handoff.
 
 ## Completion gate
 
-The delivery task is complete when all three named files pass the delivery-safety gate, are committed with exact verified bytes, and a finalized PASS or PARTIAL QA report is committed and signaled. Any post-publication edit invalidates affected digests and requires updated publication metadata. Quality findings remain recorded for follow-up; they do not prevent PARTIAL delivery. Missing image pixels do not block delivery; record `image_content_status: UNVERIFIED` and do not claim image approval. Do not report or imply workflow/official-suite QA.
+The queue delivery task reaches the nonce stage only when all three named candidate files pass the delivery-safety gate and are committed with exact verified bytes, and the GitHub Actions QA finalizer has committed and independently verified a PASS or PARTIAL `native-qa.json` beside them. The existing verifier must still confirm final job completion. Any post-publication candidate edit invalidates affected digests and requires a new candidate checkpoint and finalizer run. Quality findings remain recorded for follow-up; they do not prevent PARTIAL delivery. Missing image pixels do not block delivery; record `image_content_status: UNVERIFIED` and do not claim image approval.
 
 ## Safe output rule
 
-Standalone runs create local POC files only unless the user separately requests a repository write. A queue-worker invocation is authorized to publish only the three candidate HTML files and final `native-qa.json` to the private results path assigned to its current job and live `lock_id`, using the scheduled worker's GitHub integration. It must not publish screenshots or evidence-package files. The validator Action owns the evidence path/package. This publication does not deploy or overwrite a business website.
+Standalone runs create local POC files only unless the user separately requests a repository write. A queue-worker invocation is authorized to publish only the three candidate HTML files to the private results path assigned to its current job and live `lock_id`, using the scheduled worker's GitHub integration. The dedicated GitHub Actions QA finalizer owns creation and publication of `native-qa.json` in that same directory. It must not publish screenshots or evidence-package files. The validator Action owns the evidence path/package. This publication does not deploy or overwrite a business website.
 ## Queue ownership
 
 Use the single global lock procedure in
@@ -444,4 +482,4 @@ removes the current lock after verified completion. Workers never clear or
 extend a lock.
 
 
-Exact-byte upload, retry, and response handling are defined in [the evidence contract](references/evidence-contracts.md); transient handoff recovery is defined in [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). Worker runs must not pause, disable, or reschedule the recurring automation.
+Candidate exact-byte upload, retry, and response handling are defined in [the evidence contract](references/evidence-contracts.md); Action-owned QA finalization and runtime recovery are defined in the evidence contract and [runtime matrix](references/chatgpt-runtime-capability-matrix.md). Worker runs must not pause, disable, or reschedule the recurring automation.
