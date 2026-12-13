@@ -103,7 +103,7 @@ For each of the four final files, compute raw byte count and SHA-256, verify str
 
 If blob creation, tree creation, commit creation, ref update, or read-back fails, classify the actual failing stage and preserve all successful Git object IDs. Resume from the last verified object; do not regenerate verified candidates or publish the report separately. A local call-construction error is not a GitHub API rejection. Use one bounded corrected attempt only when the actual exception identifies a correctable argument/construction issue; do not repeat an unchanged failed call.
 
-The existing post-nonce validator independently certifies the four committed files, including byte counts, SHA-256 values, Git blob identities, report schema, candidate digest references, delivery-safety attestations, and improvement-log completeness. It then continues its existing manifest/evidence-package publication and verifier handoff. Do not create a separate pre-nonce QA finalizer, polling workflow, or continuation worker.
+The existing post-nonce validator independently checks the worker QA report and three candidate files from the private results commit. It verifies the report byte count and SHA-256, candidate byte counts and SHA-256 against report metadata, HTML5 structure, report schema, delivery-safety attestations, and improvement-log completeness, then continues its existing manifest/evidence-package publication and verifier handoff. The worker verifies Git blob IDs and exact read-back before nonce delivery. Do not create a separate pre-nonce QA finalizer, polling workflow, or continuation worker.
 
 ## Known Wix image limitation
 
