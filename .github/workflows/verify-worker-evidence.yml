@@ -191,37 +191,3 @@ jobs:
           export GIT_CONFIG_VALUE_0="$auth_header"
           unset auth_header
           python worker-code/chatgpt_worker/scripts/finalize_verified_job.py --private-root private-worker --evidence-root private-evidence --job-id "$JOB_ID" --lock-id "$LOCK_ID" --expected-manifest-sha256 "$MANIFEST_SHA256" --artifact-name "$EVIDENCE_ARTIFACT_NAME" --artifact-id "$EVIDENCE_ARTIFACT_ID" --artifact-url "$EVIDENCE_ARTIFACT_URL" --artifact-created-at "$EVIDENCE_ARTIFACT_CREATED_AT" --artifact-expires-at "$EVIDENCE_ARTIFACT_EXPIRES_AT"
-\\t' read -r artifact_id artifact_created_at artifact_expires_at <<< "$artifact_rows"
-          if [[ -z "$artifact_id" ]]; then
-            echo "The expected, unexpired evidence artifact was not found for this run."
-            exit 1
-          fi
-          manifest="private-evidence/evidence/$JOB_ID/lock-$LOCK_ID/manifest.json"
-          test -s "$manifest"
-          manifest_sha256="$(sha256sum "$manifest" | awk '{print $1}')"
-          artifact_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$artifact_id"
-          echo "artifact_id=$artifact_id" >> "$GITHUB_OUTPUT"
-          echo "artifact_url=$artifact_url" >> "$GITHUB_OUTPUT"
-          echo "manifest_sha256=$manifest_sha256" >> "$GITHUB_OUTPUT"
-      - name: Revalidate live assignment and lock, then finalize
-        env:
-          PYTHONPATH: worker-code
-          JOB_ID: ${{ matrix.job_id }}
-          LOCK_ID: ${{ matrix.lock_id }}
-          MANIFEST_SHA256: ${{ steps.artifact.outputs.manifest_sha256 }}
-          EVIDENCE_ARTIFACT_NAME: worker-evidence-${{ matrix.job_id }}-${{ matrix.lock_id }}
-          EVIDENCE_ARTIFACT_ID: ${{ steps.artifact.outputs.artifact_id }}
-          EVIDENCE_ARTIFACT_URL: ${{ steps.artifact.outputs.artifact_url }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          auth_header="$(git -C private-worker config --local --get http.https://github.com/.extraheader)"
-          if [[ -z "$auth_header" ]]; then
-            echo "Private queue checkout did not provide Git credentials for finalization."
-            exit 1
-          fi
-          export GIT_CONFIG_COUNT=1
-          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
-          export GIT_CONFIG_VALUE_0="$auth_header"
-          unset auth_header
-          python worker-code/chatgpt_worker/scripts/finalize_verified_job.py --private-root private-worker --evidence-root private-evidence --job-id "$JOB_ID" --lock-id "$LOCK_ID" --expected-manifest-sha256 "$MANIFEST_SHA256" --artifact-name "$EVIDENCE_ARTIFACT_NAME" --artifact-id "$EVIDENCE_ARTIFACT_ID" --artifact-url "$EVIDENCE_ARTIFACT_URL"
