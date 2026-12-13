@@ -93,6 +93,115 @@ Distinguish **continue-work limitations** from **hard stops**. An optional sourc
 
 ### A failed step does not end the run
 
+### Durable failure events and notification ordering
+
+For every worker failure that will cause a terminal `PARTIAL`, `BLOCKED`, or
+`FAIL` outcome, or trigger a failure/partial-completion notification email,
+write a durable, append-only JSON event to the private
+`hometownredesignsites/git-content-private` repository on branch
+`chatgpt-worker` **before sending the email and before the worker stops**.
+This is the machine-readable operational record; email is only a notification
+channel. Do not wait for email delivery or mailbox access to record the event.
+
+Use this path convention:
+
+`private_automation/queue/generation/failure-events/<job-id>/<occurred-at>-<event-id>.json`
+
+Use a UTC timestamp in a filesystem-safe form and a fresh UUID for
+`event_id`. Never overwrite an earlier event. A retry or a second distinct
+failure creates a new event, retaining the same `job_id` and adding
+`related_event_id` or `retry_of_event_id` when applicable. Do not commit
+routine successful lifecycle events under this failure-only path.
+
+Each event must be valid UTF-8 JSON with at least this schema:
+
+```json
+{
+  "schema_version": 1,
+  "event_id": "<uuid>",
+  "event_type": "worker_failure",
+  "occurred_at_utc": "<ISO-8601 UTC timestamp>",
+  "provider": "chatgpt-worker",
+  "job_id": "<live-job-id>",
+  "lock_id": "<current-lock-id-or-null>",
+  "customer": "<assigned customer name>",
+  "result_slug": "<result slug or null>",
+  "outcome": "PARTIAL",
+  "stage": "<specific failed phase>",
+  "stop_code": "<specific stop code or null>",
+  "error": {
+    "type": "<exception or failure category>",
+    "message": "<concise sanitized explanation>"
+  },
+  "last_successful_phase": "<phase or null>",
+  "artifacts": {
+    "run_id": "<run id or null>",
+    "result_path": "<private result path or null>"
+  },
+  "notification": {
+    "channel": "email",
+    "attempted": false,
+    "sent": false
+  },
+  "source": {
+    "repository": "hometownredesignsites/git-content",
+    "branch": "chatgpt-worker",
+    "commit": "<worker instruction/source commit when known>"
+  }
+}
+```
+
+Set `outcome` to the actual terminal classification (`PARTIAL`,
+`BLOCKED`, or `FAIL`); do not label an incomplete or awaiting-publication
+job as a hard failure unless the underlying event is genuinely a failure.
+Use `stage` values that identify the real phase (for example
+`source_research`, `candidate_generation`, `candidate_publication`,
+`native_qa`, `evidence_publication`, `handoff`, or
+`runtime_preflight`). Include the exact observed exception or tool response
+in a sanitized form, attempt count, and next safe action when available.
+Never include credentials, access tokens, private keys, authentication
+headers, or unnecessary personal/customer data. Preserve enough detail to
+correlate the event with the job and diagnose the failed stage.
+
+Commit the event to the existing private `chatgpt-worker` branch using the
+authorized GitHub write route. Read the current branch head immediately
+before the write and use the repository's normal non-forced update/CAS
+behavior; if the branch advances, reread and retry against the new head
+without overwriting unrelated commits. Do not create a new branch, amend or
+rewrite history, modify the assignment/lock/job status, or publish failure
+details to the public repository. The event commit must be independent of
+candidate/evidence publication and must not change worker ownership or extend
+the lock.
+
+After the event commit succeeds, update the event's notification metadata in
+a subsequent append-only notification event or notification-result record;
+do not rewrite the original failure event. Then attempt the existing email
+notification. If email succeeds, record `attempted: true` and `sent: true`
+in that separate notification result; if it fails, record the exact sanitized
+delivery error and `sent: false`. Do not delay stopping/recovery indefinitely
+for email retries.
+
+If the failure-event commit itself fails, do not suppress the original
+failure and do not misclassify it as a worker success. Capture the exact
+write error, branch/head and attempt details in the local run checkpoint,
+then still attempt the notification email when the existing workflow calls
+for one. A failure to persist the event must never prevent safe cleanup,
+lock-fencing behavior, or reporting of the original worker outcome. Do not
+claim that an event was committed unless the GitHub write returned success
+and a commit SHA.
+
+For a partial result, write the event only after the worker has determined
+the accurate partial outcome and last successful phase, but before its
+partial-completion email and terminal response. For an unrecoverable failure,
+write the event as soon as the failure is classified and before its failure
+email or terminal response. Continue all other safe, independent work that
+the current lock and skill authorize; recording a failure is not permission
+to abandon remaining candidate, QA, or publication work.
+
+The observability workflow can later ingest these JSON records by
+`job_id` and event timestamp. Do not make worker execution depend on that
+dashboard, its schedule, mailbox access, or successful report generation.
+
 ### Post-lock progress gate
 
 In queue mode, once the fresh output preflight passes and this invocation owns
