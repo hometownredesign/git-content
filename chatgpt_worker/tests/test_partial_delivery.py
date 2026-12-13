@@ -68,6 +68,15 @@ def make_report(root: Path, status: str = "PARTIAL") -> dict:
         "source_url": "https://example.test",
         "delivery_status": "VERIFIED",
         "native_qa_status": status,
+        "improvement_log": ([{
+            "candidate_slot": slot,
+            "category": "browser_qa",
+            "severity": "medium",
+            "status": "BLOCKED",
+            "check": "browser_viewport_and_interaction_matrix",
+            "finding": "Mobile browser review was unavailable.",
+            "recommended_adjustment": "Restore browser QA availability and rerun the mobile interaction checks."
+        } for slot in SLOTS] if status == "PARTIAL" else []),
         "candidate_results": records,
     }
 
@@ -79,6 +88,27 @@ class PartialEvidenceValidationTests(unittest.TestCase):
             report = make_report(root, "PARTIAL")
             _validate_qa(report, report["job_id"], report["lock_id"],
                          "https://example.test/", root)
+
+    def test_partial_report_rejects_missing_improvement_log(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PARTIAL")
+            report["improvement_log"] = []
+            with self.assertRaises(EvidenceError):
+                _validate_qa(report, report["job_id"], report["lock_id"],
+                             "https://example.test/", root)
+
+    def test_partial_report_rejects_candidate_shortcoming_without_log_entry(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PARTIAL")
+            report["improvement_log"] = [
+                item for item in report["improvement_log"]
+                if item["candidate_slot"] != "story"
+            ]
+            with self.assertRaises(EvidenceError):
+                _validate_qa(report, report["job_id"], report["lock_id"],
+                             "https://example.test/", root)
 
     def test_partial_report_rejects_missing_delivery_safety_check(self):
         with tempfile.TemporaryDirectory() as temp:
