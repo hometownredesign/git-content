@@ -186,12 +186,12 @@ cleanup/recovery and report the original outcome. Do not claim that an event
 was committed unless the create call returned success and a commit SHA; do not
 seek a separate confirmation.
 
-For a partial result, capture the accurate partial outcome and last successful
-phase before attempting the failure-event write. For an unrecoverable failure,
-capture the classified failure. In both cases, telemetry attempts must not
-interrupt remaining safe, independent work authorized by the current
-assignment and lock. Recording a failure is not permission to abandon
-remaining candidate, QA, or publication work.
+For a PARTIAL result, record the accurate delivery and quality outcome in
+`native-qa.json` and the local checkpoint; do not create a failure event
+solely for incomplete quality checks. For an unrecoverable BLOCKED or FAIL
+delivery outcome, capture the classified failure before the best-effort
+failure-event write. Telemetry must never interrupt remaining safe,
+independent work authorized by the current assignment and lock.
 
 The observability workflow can later ingest these JSON records by `job_id`
 and event timestamp. Worker execution must never depend on the dashboard,
