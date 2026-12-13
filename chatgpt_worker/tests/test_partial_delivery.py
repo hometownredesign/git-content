@@ -1,0 +1,113 @@
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+import tempfile
+import unittest
+
+from chatgpt_worker.scripts.publish_temp_evidence import (
+    DELIVERY_SAFETY_CHECKS,
+    EvidenceError,
+    _validate_qa,
+)
+
+
+SLOTS = {
+    "forty": ("Forty", "candidate-forty.html"),
+    "landed": ("Landed", "candidate-landed.html"),
+    "story": ("Story", "candidate-story.html"),
+}
+
+
+def make_report(root: Path, status: str = "PARTIAL") -> dict:
+    records = []
+    for slot, (template, filename) in SLOTS.items():
+        payload = (
+            f"<!doctype html><html lang='en'><head><title>{template}</title></head>"
+            f"<body><main><h1>{template}</h1></main></body></html>"
+        ).encode()
+        (root / filename).write_bytes(payload)
+        records.append({
+            "slot_id": slot,
+            "template": template,
+            "filename": filename,
+            "delivery_status": "VERIFIED",
+            "delivery_checks": [
+                {"name": name, "status": "PASS", "finding": "Verified for delivery."}
+                for name in sorted(DELIVERY_SAFETY_CHECKS)
+            ],
+            "status": "PARTIAL" if status == "PARTIAL" else "PASS",
+            "static_check_status": "PARTIAL" if status == "PARTIAL" else "PASS",
+            "failures": ["Visual review incomplete."] if status == "PARTIAL" else [],
+            "static_errors": [],
+            "byte_count": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "viewports": [
+                {"name": "desktop", "status": "PASS", "errors": []},
+                {"name": "mobile", "status": "BLOCKED", "errors": ["Browser unavailable."]},
+            ] if status == "PARTIAL" else [
+                {"name": name, "status": "PASS", "errors": []}
+                for name in ("desktop", "tablet", "mobile")
+            ],
+            "checks": [
+                {"name": "exact_saved_bytes_and_static_requirements", "status": "PASS"},
+                {"name": "browser_viewport_and_interaction_matrix",
+                 "status": "BLOCKED" if status == "PARTIAL" else "PASS"},
+                {"name": "rendered_template_credits_absent", "status": "PASS"},
+            ],
+        })
+    return {
+        "schema_version": 1,
+        "finished_checks": True,
+        "job_id": "00000000-0000-4000-8000-000000000001",
+        "lock_id": "00000000-0000-4000-8000-000000000002",
+        "source_url": "https://example.test",
+        "delivery_status": "VERIFIED",
+        "native_qa_status": status,
+        "candidate_results": records,
+    }
+
+
+class PartialEvidenceValidationTests(unittest.TestCase):
+    def test_partial_report_passes_delivery_gate_with_incomplete_quality_qa(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PARTIAL")
+            _validate_qa(report, report["job_id"], report["lock_id"],
+                         "https://example.test/", root)
+
+    def test_partial_report_rejects_missing_delivery_safety_check(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PARTIAL")
+            report["candidate_results"][0]["delivery_checks"] = [
+                check for check in report["candidate_results"][0]["delivery_checks"]
+                if check["name"] != "core_contact_actions_safe"
+            ]
+            with self.assertRaises(EvidenceError):
+                _validate_qa(report, report["job_id"], report["lock_id"],
+                             "https://example.test/", root)
+
+    def test_partial_report_rejects_candidate_digest_mismatch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PARTIAL")
+            report["candidate_results"][1]["sha256"] = "0" * 64
+            with self.assertRaises(EvidenceError):
+                _validate_qa(report, report["job_id"], report["lock_id"],
+                             "https://example.test/", root)
+
+    def test_pass_still_requires_all_viewports_and_required_quality_checks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PASS")
+            report["candidate_results"][0]["viewports"] = [
+                {"name": "desktop", "status": "PASS", "errors": []}
+            ]
+            with self.assertRaises(EvidenceError):
+                _validate_qa(report, report["job_id"], report["lock_id"],
+                             "https://example.test/", root)
+
+
+if __name__ == "__main__":
+    unittest.main()
