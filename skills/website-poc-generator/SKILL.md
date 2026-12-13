@@ -211,51 +211,39 @@ either have attempted candidate generation or record one of these concrete
 stop codes with the observed evidence and last successful phase:
 `ASSIGNMENT_CHANGED`, `LOCK_LOST_OR_EXPIRED`, `OUTPUT_STORAGE_FAILED`,
 `EXPLICIT_SERVICE_QUOTA`, `INSUFFICIENT_VERIFIED_FACTS`, or
-`PERSISTENT_RUNTIME_FAILURE`, or `PUBLICATION_TOOL_UNAVAILABLE`. The last code
-is permitted only when the current tool inventory/schema was inspected and
-neither a `create_blob` content field nor an already-authorized file-backed
-bridge exists; it must never stand in for an unattempted call when a supported
-route exists. A quota code requires an actual service quota or reset message.
-A persistent runtime failure requires the bounded recovery in the runtime
-matrix to have been used. `NO_PRIOR_ARTIFACTS` is not a stop code; it requires
-`recovery_mode: FRESH`.
+`PERSISTENT_RUNTIME_FAILURE`, or `PUBLICATION_TOOL_UNAVAILABLE`. Use the evidence contract for the `PUBLICATION_TOOL_UNAVAILABLE`
+capability test and publication-specific stop evidence. A quota code requires
+an actual service quota or reset message. A persistent runtime failure requires
+the bounded recovery in the runtime matrix to have been used.
+`NO_PRIOR_ARTIFACTS` is not a stop code; it requires `recovery_mode: FRESH`.
 
 Record `publication_capability`, `recovery_mode`,
 `candidate_generation_status`, `first_candidate_saved`, and `stop_code` in the
 run checkpoint. If preflight passed, the lock is still current, a supported
 publication route is available, and `candidate_generation_status` is
 `NOT_RUN`, the finalization gate fails: continue the fresh run instead of
-returning a terminal status. Once the minimum candidate gate passes, candidate publication is the next
-required phase, before full browser QA. For every saved candidate, while the
-live assignment and lock still authorize writes and the inspected `create_blob`
-schema accepts base64 `content`, perform the per-file raw-byte read and
-base64-payload preparation in the evidence contract. Verify the file's byte
-count and SHA-256 from those same bytes. When the complete payload is returned,
-the very next operation must be the actual `create_blob` call using that exact
-string as `content` and `encoding: base64`; do not pause for QA, packaging,
-status reporting, or another operation. Process all three candidates and
-record each returned blob SHA and response before proceeding.
+returning a terminal status. Once the minimum candidate gate passes, publish
+the candidate checkpoint before full browser QA, using the exact ordering,
+capability gate, per-file transfer procedure, retry rules, and failure
+classification in [the evidence contract](references/evidence-contracts.md).
+Do not proceed to QA or another phase while a returned complete payload is
+awaiting its required GitHub blob call.
 
-If a local Python/JavaScript/tool-wrapper syntax or argument-construction error occurs before the GitHub action is invoked, classify it as `CALL_CONSTRUCTION_ERROR`, not a GitHub API failure. Correct the construction and immediately issue the actual call with the same complete payload; do not stop the run or skip the remaining candidates. If the payload was lost, regenerate it from the exact saved raw bytes, then call GitHub immediately. A construction error does not consume the GitHub API retry for an actual API error. After one corrected construction attempt still fails, record both exact errors and mark only that file blocked; continue every remaining safe candidate and QA operation.
+Treat the workflow as independently checkpointed phases, not one all-or-nothing
+attempt. For each operational failure, follow that step's authoritative
+recovery procedure. If the corrected retry also fails, mark only that step
+`BLOCKED`, preserve the exact tool response and artifacts already completed,
+and continue every remaining safe, independent task. Record the operation and
+tool, whether a call was made, the exact response or exception, attempt count,
+expected/returned identifiers when applicable, last successful checkpoint,
+and next safe action. Do not describe an unissued call as a GitHub rejection.
+Do not return a generic blocked report while QA, evidence preparation,
+candidate delivery, or other authorized work remains possible.
 
-A missing payload does not excuse an unissued blob call: the worker must first
-attempt the per-file payload-preparation operation and use its bounded recovery
-if it errors or returns incomplete output. A terminal report marking a
-candidate `NOT ATTEMPTED` fails the publication gate whenever its saved file
-exists, the assignment and lock authorize writes, and the supported
-`create_blob` content field is available—even if payload preparation was
-never attempted. Only an observed per-file preparation failure after the
-required recovery, or a concrete hard stop that prevents writes (such as a
-changed assignment, lost/expired lock, output-storage failure, persistent
-runtime failure after bounded recovery, or explicit service quota), can justify
-an unissued call. Record the exact operation, tool response, attempts, last
-successful phase, and next safe action. A generic claim that no file bridge is
-available does not satisfy the gate. Never bypass truthfulness, QA, lock,
-quota, or publication requirements to satisfy this progress gate.
-
-Treat the workflow as independently checkpointed phases, not one all-or-nothing attempt. For each operational failure, follow that step's bounded retry rule. If the corrected retry also fails, mark only that step `BLOCKED`, preserve the exact tool response and artifacts already completed, and continue every remaining safe, independent task. A blocked status must be backed by an observed failure: record the operation and tool, whether a call was made, the exact response or exception, attempt count, expected/returned identifiers when applicable, last successful checkpoint, and next safe action. If the call could not be formed or invoked, mark it `NOT ATTEMPTED` only with the exact observed interface response or capability evidence; a missing shared path is not enough when `content` is available. Do not describe an unissued call as a GitHub rejection. Generic statements such as “transfer failed,” “tool unavailable,” or “could not publish” are not sufficient. Do not return a generic “blocked” report while QA, evidence preparation, candidate delivery, or other authorized work remains possible.
-
-For candidate/evidence blob handling, per-file retry limits, branch-update recovery, and independent completion of safe publication stages, follow [the evidence contract](references/evidence-contracts.md). Do not duplicate its upload state machine here.
+If a lock expires, changes, or is replaced, stop production GitHub writes
+immediately. Continue only local checks, packaging, and reporting on
+already-created files when the output directory remains available; do not
+acquire another customer's job or use an obsolete lock.
 
 If a lock expires, changes, or is replaced, stop production GitHub writes immediately. Continue only local checks, packaging, and reporting on already-created files when the output directory remains available; do not acquire another customer's job or use an obsolete lock.
 - A required safety gate is not skippable: before the output canary passes, on an explicit account-quota/reset message, without the current assigned job and owned lock, or when source facts cannot support truthful content, do not generate or write production artifacts. Continue allowed read-only work and deliver the resulting status/research; do not bypass the gate with another worker or executor.
