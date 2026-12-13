@@ -41,10 +41,11 @@ pointers or high-level sequence elsewhere.
 7. Run available native QA and make only safe, bounded delivery-safety or
    obvious low-risk repairs. Preserve all quality findings against exact final
    candidate bytes; unresolved findings produce PARTIAL, not a delivery stop.
-8. Publish the final PASS or PARTIAL QA report beside the candidates,
-   verify all four required files, and authorize the public nonce only as
-   specified by the evidence contract. The GitHub Action creates and publishes
-   the retention manifest and evidence package.
+8. Wait for the dedicated GitHub Actions QA finalizer to generate, commit,
+   and independently verify the final PASS/PARTIAL QA report beside the three
+   candidates. Confirm its exact workflow run and report read-back before
+   authorizing the public nonce. The separate post-nonce validator creates
+   and publishes the retention manifest and evidence package.
 9. After nonce publication, use bounded read-only checks of the authoritative
    private job record (when available) to distinguish `NONCE_SENT`,
    `AWAITING_VERIFIER`, and `VERIFIER_COMPLETED`. The public verifier owns
@@ -80,16 +81,17 @@ to production results/evidence refs, or send the public nonce.
 
 Candidate publication is not completion. A job is complete only when the
 existing verifier/finalizer has confirmed the authoritative job record as
-completed. The worker must publish and verify the final `native-qa.json`,
-then send the nonce; a PARTIAL QA classification does not waive either step.
+completed. The dedicated GitHub Actions QA finalizer must generate, publish, and verify
+`native-qa.json` beside the three candidates. The worker must confirm that
+finalizer result before sending the nonce; a PARTIAL QA classification does
+not waive either step.
 
-Every required publication operation is checkpointed independently: blob
+Candidate publication operations are checkpointed independently: blob
 creation, tree creation, commit creation, and branch-ref update. Preserve
-successful returned SHAs and resume from the last verified object. Recover
-local call-construction errors by rebuilding arguments from saved bytes and
-making the corrected call; distinguish these from actual API rejections.
-Apply the same recovery to the QA report. Do not regenerate or re-upload
-verified candidates because a later publication phase failed.
+successful returned SHAs and resume from the last verified object. The QA
+finalizer owns report generation, byte/hash calculation, report commit, and
+read-back verification; the worker must not upload or reconstruct the report.
+Do not regenerate or re-upload verified candidates because finalization failed.
 
 While the current assignment and lock remain valid, do not return a terminal
 blocked outcome while any required safe operation or supported recovery
