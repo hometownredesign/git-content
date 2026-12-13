@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from uuid import uuid4
 
-from chatgpt_worker.queue import QueueConflict, complete
+from chatgpt_worker.queue import QueueConflict, complete, reserve_handoff
 from chatgpt_worker.scripts.purge_temp_evidence import PurgeError, purge
 from chatgpt_worker.scripts.discover_temp_evidence import discover
 from chatgpt_worker.scripts.verify_temp_evidence import verify
@@ -24,8 +24,9 @@ class TempEvidenceRetentionTests(unittest.TestCase):
         result = {
             "lock_id": lock_id,
             "qa_status": "PASS",
+            "delivery_status": "VERIFIED",
             "candidates": {
-                slot: {"filename": filename, "qa_status": "PASS", "bytes": 1,
+                slot: {"filename": filename, "qa_status": "PASS", "delivery_status": "VERIFIED", "bytes": 1,
                        "sha256": hashlib.sha256(slot.encode()).hexdigest()}
                 for slot, filename in {
                     "forty": "candidate-forty.html",
@@ -40,6 +41,44 @@ class TempEvidenceRetentionTests(unittest.TestCase):
         completed = complete(job, lock, now, result, allow_expired_lock=True)
         self.assertEqual(completed["status"], "completed")
         self.assertEqual(completed["handoff"]["status"], "pending")
+
+    def test_partial_delivery_completes_but_cannot_enter_content_post(self):
+        now = datetime(2026, 12, 7, tzinfo=timezone.utc)
+        job_id, lock_id = str(uuid4()), str(uuid4())
+        lock = {"job_id": job_id, "lock_id": lock_id,
+                "expires_at_utc": "2026-12-08T00:00:00Z"}
+        result = {
+            "lock_id": lock_id, "qa_status": "PARTIAL", "delivery_status": "VERIFIED",
+            "candidates": {
+                slot: {"filename": filename, "qa_status": "PARTIAL",
+                       "delivery_status": "VERIFIED", "bytes": 1,
+                       "sha256": hashlib.sha256(slot.encode()).hexdigest()}
+                for slot, filename in {
+                    "forty": "candidate-forty.html",
+                    "landed": "candidate-landed.html",
+                    "story": "candidate-story.html",
+                }.items()
+            },
+        }
+        job = {"job_id": job_id, "status": "assigned",
+               "handoff": {"status": "not_ready", "content_post_batch_id": None}}
+        delivered = complete(job, lock, now, result)
+        self.assertEqual(delivered["status"], "completed")
+        self.assertEqual(delivered["result"]["qa_status"], "PARTIAL")
+        self.assertEqual(delivered["handoff"]["status"], "not_ready")
+        with self.assertRaises(QueueConflict):
+            reserve_handoff(delivered, "2026-1207", now)
+
+    def test_partial_delivery_requires_verified_delivery_metadata(self):
+        now = datetime(2026, 12, 7, tzinfo=timezone.utc)
+        job_id, lock_id = str(uuid4()), str(uuid4())
+        lock = {"job_id": job_id, "lock_id": lock_id,
+                "expires_at_utc": "2026-12-08T00:00:00Z"}
+        result = {"lock_id": lock_id, "qa_status": "PARTIAL", "delivery_status": "UNVERIFIED",
+                  "candidates": {}}
+        job = {"job_id": job_id, "status": "assigned", "handoff": {"status": "not_ready"}}
+        with self.assertRaises(QueueConflict):
+            complete(job, lock, now, result)
 
     def test_verify_requires_current_lock_and_exact_evidence_digests(self):
         with tempfile.TemporaryDirectory(prefix="temp-evidence-verify-") as temp:
