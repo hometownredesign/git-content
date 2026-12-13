@@ -1,108 +1,94 @@
 # Single in-progress lock
 
+This document is the sole authority for assignment ownership and the generation
+lock lifecycle. It does not define candidate generation, publication, evidence,
+or nonce mechanics; those belong to the [generator skill](../SKILL.md) and
+[ evidence contract](evidence-contracts.md).
+
+## Queue and lock
+
 The private queue has one inbox and one global lock:
 
 - Inbox: `private_automation/queue/generation/current-todo/assignment.json`
 - Lock: `private_automation/queue/generation/current-todo/in-progress.json`
 
-The public GitHub dispatcher chooses the next queued customer and writes the
-inbox. A worker handles only that assignment. The first worker that commits an
-`in-progress.json` lock to the existing private `chatgpt-worker` branch owns the
-job; competing non-forced updates lose and must stand down.
+The public dispatcher chooses the next queued customer and writes the inbox.
+A worker handles only that assignment. The first worker that commits the lock
+to the existing private `chatgpt-worker` branch owns the job; competing
+non-forced updates lose and must stand down.
 
-The lock contains `job_id`, `customer_key`, customer name, `worker_id`, worker
-display name and email, a random UUID `lock_id`, `started_at_utc`, and a fixed
-`expires_at_utc`. `worker_id` is the UUID of the worker invocation that
-acquires this lock; it is not a stable runtime, account, or GitHub user ID.
-Generate a fresh UUID for `worker_id` and a separate fresh UUID for `lock_id`
-when creating or reclaiming a lock. Do not block if the runtime exposes no
-stable account identifier. Store account display name and email separately,
-using `null` for either value the runtime does not expose; never guess them.
-Save the invocation UUID and lock UUID in `evidence/run-state.json` before
-generation. A retry by the same account may resume its unexpired lock when its
-email matches, or when email is unavailable and its display name matches.
-Resume using the existing lock unchanged, including its original `worker_id`
-and `lock_id`; do not mint replacements for an active lock. Never rewrite or
-remove a live lock, and never start overlapping work in the same account.
-Other accounts stand down while the lock is unexpired.
+The lock contains `job_id`, `customer_key`, customer name, `worker_id`,
+worker display name and email, a random UUID `lock_id`, `started_at_utc`,
+and a fixed `expires_at_utc`. `worker_id` is a fresh UUID for the invocation
+that acquires or reclaims the lock; it is not a stable runtime, account, or
+GitHub user ID. Generate a separate fresh UUID for `lock_id`. Store account
+display name and email separately, using `null` for values the runtime does
+not expose; never guess them. Do not block lock acquisition when no stable
+account identifier is available.
 
-There are no claim epochs, heartbeats, lease-renewal files, or per-customer
-locks. The lock expires 90 minutes after it starts. This is a hard processing
-limit, not proof the old process stopped. If it is expired and the live
-assignment and job record still identify that same job as `assigned`, any
-worker may reclaim it by replacing the lock with a fresh UUID and a new
-90-minute expiry. Commit the replacement to the existing private branch using
-a non-forced update. That branch update is the atomic winner selection: if
-another worker or the dispatcher advances the branch first, reread the live
-assignment and lock, then continue only if the new lock matches this worker;
-otherwise stand down. Never reuse or manually delete an expired lock. Once the
-replacement is committed, the old lock ID immediately loses publication and
-completion authority. Do not wait for operator confirmation that the prior
-process stopped: successful lock replacement is the fencing event, and the
-prior invocation must stop publishing. The dispatcher leaves an expired lock
-and assignment in place so a worker can reclaim directly. A worker must stop
-publishing as soon as its own lock is no longer current.
+## Acquire, resume, and reclaim
 
-## Worker steps
+1. Read the live assignment and job record. If there is no `assigned` job,
+   do nothing. Never choose from the full queue.
+2. Read `in-progress.json`.
+   - If an unexpired lock matches this job and the worker email matches this
+     account (or the display name matches when email is unavailable), resume
+     with that exact `worker_id` and `lock_id`. Do not rewrite the lock or
+     start overlapping work in this account.
+   - If another account owns an unexpired lock, stand down.
+   - If no lock exists, create one with fresh UUIDs for `worker_id` and
+     `lock_id`.
+   - If an expired lock exists, first verify that the live assignment and job
+     record still identify that same job as `assigned`. Replace it with a
+     lock containing fresh UUIDs and a new 90-minute expiry.
+3. Commit a new or replacement lock to the existing private branch using a
+   non-forced update. That compare-and-swap is the acquisition/reclaim point.
+   If the update conflicts, reread the live assignment and lock. If another
+   unexpired lock won, stand down. If the same expired lock remains for the
+   same assigned job, rebuild against the latest branch head with a fresh
+   lock ID and retry; never replay a stale commit.
+4. Save the live job ID, lock ID, output directory, candidate digests, and
+   completed phases in the local `evidence/run-state.json` checkpoint before
+   production work.
 
-1. Read the live assignment and job record. If there is no `assigned` job, do
-   nothing. Do not choose from the full queue.
-2. Read `in-progress.json`. If an unexpired lock matches this job and the
-   worker email matches this account (or the display name matches when email is
-   unavailable), resume with that exact `lock_id`. Do not rewrite it or start
-   overlapping work in this account. If another account owns an unexpired
-   lock, stand down. If an expired lock exists, verify that it names this same
-   still-assigned job, create a replacement with fresh UUIDs for both
-   `worker_id` (this invocation) and `lock_id` (different from the expired
-   lock ID), and commit it with a non-forced update. If no lock exists, create
-   the initial lock with fresh UUIDs for `worker_id` and `lock_id`. Never
-   derive `worker_id` from an unavailable account identifier. In either case,
-   the successful compare-and-swap is the acquisition point. If the update conflicts, reread
-   the inbox and lock. If another unexpired lock won, stand down. If the same
-   expired lock remains for the same assigned job, rebuild the commit from the
-   latest branch head with a fresh lock ID and retry; never replay a stale
-   commit unchanged.
-4. Generate all three candidates, save and re-read their exact bytes, then run
-   the minimum pre-upload gate defined in the skill. Upload the three HTML
-   candidates to `results/<result_slug>/run-<job-id>-lock-<lock-id>/` as soon
-   as that gate passes; full browser QA is the next phase. This provisional
-   checkpoint preserves useful HTML if a later QA, evidence, or tool call is
-   interrupted. It is not a passing QA result. Continue full QA from saved
-   bytes, checkpointing each candidate and viewport/check group. Before each
-   publication stage and the public nonce, confirm that the live assignment
-   and unexpired lock still contain this exact job ID and lock ID. If the lock
-   has expired or changed, stop publishing.
-5. Publish the complete seven-day evidence manifest and files to the existing
-   private `temp` branch under `evidence/<job-id>/lock-<lock-id>/`.
-6. After both private commits succeed, update only the public
-   `worker-evidence-ready/signal.json` with a fresh random nonce. Then stop.
-   Do not inspect Actions, complete the job, remove the lock, or perform slot
-   handoff.
+## Lease and fencing rules
 
-For Git Data API uploads, follow [the evidence contract's file-to-blob procedure](evidence-contracts.md). Base64-encode the saved bytes and call `create_blob` with `encoding: base64`. Use the usable blob SHA returned by GitHub as the tree entry; an expected-versus-returned SHA difference is diagnostic only and does not trigger a retry or block publication. Retry once only for an explicit API error or missing/unusable SHA. If no usable SHA is returned after retry, block only that file and continue remaining safe work without committing an incomplete required set. The public verifier uses manifest paths for evidence retention and certifies candidate files by parsing them as valid HTML5. Never put customer data in public commits or logs.
+The lock expires 90 minutes after it starts. There are no claim epochs,
+heartbeats, renewal files, periodic renewals, or per-customer locks. Expiry is
+a hard processing limit and permits reclaim; it is not proof the old process
+stopped.
 
-## Dispatcher and verifier
+Never extend, manually delete, or reuse an expired lock. A successful
+replacement immediately fences the old `lock_id`: the old invocation must
+stop publishing. A worker must stop production writes as soon as its own lock
+is no longer current. The public dispatcher leaves an expired lock and its
+assignment in place so a worker can reclaim directly.
 
-The hourly public dispatcher first checks `in-progress.json`. Any lock keeps
-the current inbox unchanged. If the lock is expired, the dispatcher reports it
-as reclaimable and leaves the lock, assignment, and assigned job unchanged; a
-worker can replace it directly. If no lock and no assignment exist, the
-dispatcher assigns one job. A pending assignment remains in the inbox until a
-worker acquires or reclaims the global lock.
+Lock expiry alone does not invalidate already-published work. The verifier
+may accept evidence when its `job_id` and `lock_id` still match the current
+assigned job and current lock, even if the lease has expired. Once a worker
+replaces the lock, the old lock ID no longer matches and its evidence is
+rejected.
 
-The public evidence verifier accepts a manifest when its `job_id` and `lock_id`
-match the current assigned job and the exact lock still in the inbox. Lock
-expiry alone does not block verification: expiry controls worker overlap and
-reclaim, while the verifier validates already-published work. If a worker has
-replaced the lock, the old lock ID no longer matches and its package is rejected.
-The verifier checks the lock-scoped manifest and evidence paths, then checks
-all three delivered candidates for UTF-8, an HTML5 doctype, and an HTML
-document root using normal HTML5 parser recovery. Browser-recoverable markup
-errors do not fail certification. It does not gate certification on worker QA
-fields or payload digests. It then marks the job complete and removes the matching lock
-and assignment in one non-forced private-branch update. That ref update races
-safely with lock reclaim: whichever update reaches the branch first determines
-the current state, and the loser rereads before retrying. Successful
-verification triggers the dispatcher to publish the next assignment. The
-content-post batch Action stages the three verified candidates together on
-`content-post/main` and maintains the shared `todo-current` inbox.
+## Continuation and downstream ownership
+
+A retry by the same account may resume its unexpired lock when its email
+matches, or when email is unavailable and its display name matches. Reuse the
+exact lock identity and continue from saved work. If the lock has expired,
+reclaim only through the replacement procedure above; never adopt the old
+identity or require a runtime account ID.
+
+After ownership is established, follow the [generation worker contract](../../../chatgpt_worker/GENERATION_WORKER_CONTRACT.md)
+for the ordered workflow. The [evidence contract](evidence-contracts.md) owns
+candidate checkpoint publication, evidence commits, digest semantics, upload
+retries, manifest retention, and nonce authorization. Do not copy those
+procedures here.
+
+The verifier owns successful completion and cleanup. It validates the
+lock-scoped evidence paths and delivered candidate HTML, then completes the
+job and removes the matching lock and inbox assignment in one non-forced
+private-branch update. That update races safely with reclaim: whichever update
+reaches the branch first determines the current state, and the loser rereads
+before retrying. Successful verification triggers the dispatcher to publish
+the next assignment. The content-post batch Action stages the three verified
+candidates together on `content-post/main` and maintains its shared inbox.
