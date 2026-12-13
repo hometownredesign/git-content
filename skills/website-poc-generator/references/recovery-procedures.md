@@ -60,7 +60,7 @@ A candidate counts as passing only when its latest final QA/status record is PAS
 **Slot assignment and retaining successes**
 
 - Slots are fixed: 1 = Forty, 2 = Landed, 3 = Story. Assign each new attempt to a currently missing slot. Among missing slots, prefer the least-attempted slot; break ties in stable slot order, rotating the tie-break start by global attempt number. Do not retry a slot already filled by a retained passing candidate unless that candidate is later invalidated or its evidence is found inconsistent.
-- Retain every passing candidate and its complete evidence package across continuation. Do not regenerate or overwrite a passing candidate just to keep attempt numbering sequential. The final set must contain exactly one retained passing candidate from each slot.
+- Retain every passing candidate and its associated local QA and repair records across continuation. The validator Action creates and publishes the final evidence package; the worker does not assemble or retain a worker-generated package. Do not regenerate or overwrite a passing candidate just to keep attempt numbering sequential. The final set must contain exactly one retained passing candidate from each slot.
 - Feed the next attempt the previous attempt's concrete failure summary and relevant evidence: failed check IDs, measured defect/viewport, attempted repair and result, and unresolved issue. Preserve source facts, assigned template slot, and approved asset/contact constraints. Change the candidate only to address those findings; do not switch slots or weaken QA criteria to manufacture a pass.
 - After any repair, apply the automated-repair retest rules in §6.4.1. A failed retest keeps the attempt nonpassing and informs the next generation attempt.
 
