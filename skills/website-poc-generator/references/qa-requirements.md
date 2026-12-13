@@ -19,28 +19,10 @@ overall PASS. If it cannot be meaningfully assessed, it is not a PASS.
   destinations, or unsupported form/submission behavior. The static and
   browser checks below provide supporting evidence; do not substitute a
   source-code-only assertion for a behavior check when the browser can test it.
-- **Visual quality:** Assess whether the finished page has a clear hierarchy,
-  deliberate typography and spacing, coherent color use, readable contrast,
-  strong section composition, and compelling, relevant visuals. Confirm that
-  an unavailable image has been replaced by an intentional CSS/color/
-  typographic treatment rather than unrelated or weak imagery. Confirm the
-  template identity is clear and the three candidates are meaningfully
-  distinct. Use available rendered evidence; disclose image-pixel limitations
-  and do not claim unseen image content was reviewed.
-- **Experience quality:** Assess the full page journey for clear content flow,
-  useful feedback and affordances, cohesive transitions, and purposeful
-  interaction or motion where it improves comprehension, orientation, or
-  delight. Choose techniques for the business and content rather than
-  mandating identical effects. Scroll reveals, animation, hover states,
-  micro-interactions, video, and WebGL are valid options, not universal
-  requirements. A calm or static experience can pass when it is clearly
-  intentional and still polished and engaging; a flat, awkward, or unfinished
-  experience does not. Any motion must respect reduced-motion preferences
-  and must not impair accessibility, performance, readability, or usability.
+- **Visual quality:** Apply every indicator in the [visual-quality rubric](design-system.md#visual-quality): hierarchy/scanability, typography/spacing, color/contrast, composition/finish, and visual relevance/template identity. Record a concrete observation for each (for example, where the primary message and CTA appear, whether spacing/type are consistent, and whether any section is clipped or visually disconnected). PASS requires all indicators to be satisfied. FAIL examples include a buried primary message, inconsistent type/spacing, low-contrast actions, accidental gaps/clipping, unrelated imagery, or three candidates with effectively identical structure. If image pixels are unavailable, assess only the rendered layout and CSS treatment actually visible; keep image-content judgments UNVERIFIED rather than inventing approval.
+- **Experience quality:** Apply every indicator in the [experience-quality rubric](design-system.md#experience-quality): orientation/next steps, content flow, affordance/feedback, responsive continuity, and motion/interaction restraint. Record an observable example for each. PASS examples include an obvious route to contact, a logical progression from offer to supporting details, controls whose appearance and behavior agree, and a mobile layout that preserves essential actions. FAIL examples include buried contact paths, abrupt or duplicated content, inert or ambiguous controls, hidden key content, cramped mobile interactions, or distracting motion. A calm/static page can pass when its journey is complete; animation, scroll effects, video, and WebGL are optional and do not earn credit by themselves.
 
-These are quality requirements, not a requirement to use a fixed visual style
-or a particular effect. Review each dimension independently for all three
-candidates and preserve the evidence in the QA report.
+These rubric indicators are acceptance criteria, not a fixed visual style or implementation recipe. Review each dimension independently for all three candidates. Record indicator-level observations and any repair in the QA report; if an indicator fails, repair and reassess before assigning PASS.
 
 ## Exact-byte static checks
 
