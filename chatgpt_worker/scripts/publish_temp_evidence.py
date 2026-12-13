@@ -131,6 +131,14 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
         if candidate_path.is_symlink() or not candidate_path.is_file():
             raise EvidenceError(f"candidate file is missing or unsafe: {candidate_path}")
         payload = candidate_path.read_bytes()
+        try:
+            html_source = payload.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise EvidenceError(f"{slot} candidate is not valid UTF-8") from error
+        if not re.match(r"<!doctype\\s+html\\s*>", html_source.lstrip("\\ufeff \\t\\r\\n"), re.IGNORECASE):
+            raise EvidenceError(f"{slot} candidate is missing the HTML5 doctype")
+        if not re.search(r"<html(?:\\s|>)", html_source, re.IGNORECASE):
+            raise EvidenceError(f"{slot} candidate has no HTML document root")
         if isinstance(record.get("byte_count"), bool) or record.get("byte_count") != len(payload):
             raise EvidenceError(f"{slot} byte_count does not match its published HTML bytes")
         if record.get("sha256") != hashlib.sha256(payload).hexdigest():
@@ -164,6 +172,13 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                 raise EvidenceError(f"{slot} PASS report contains a failed viewport")
             if not REQUIRED_CHECKS.issubset(passed_checks):
                 raise EvidenceError(f"{slot} checks are missing required passing check names")
+            dimensions = record.get("quality_dimensions")
+            if not isinstance(dimensions, dict) or any(
+                not isinstance(dimensions.get(name), dict)
+                or dimensions[name].get("status") != "PASS"
+                for name in ("functional", "visual", "experience")
+            ):
+                raise EvidenceError(f"{slot} overall PASS requires all three quality dimensions to pass")
     if seen != set(FINAL_FILES):
         raise EvidenceError("candidate_results must contain Forty, Landed, and Story exactly once")
     if qa_status == "PASS" and any(record.get("status") != "PASS" for record in records):
