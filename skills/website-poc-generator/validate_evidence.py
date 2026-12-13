@@ -681,6 +681,9 @@ class Audit:
                 if observed != expected:
                     self.error(f"{self.rel(ledger_path)}: skill attempt limits must be 3+3 (max 6); found {observed}")
                 attempts = ledger.get("attempts", [])
+                for attempt in attempts:
+                    if isinstance(attempt, dict) and attempt.get("delivery_status") not in {"VERIFIED", "UNVERIFIED"}:
+                        self.error(f"{self.rel(ledger_path)}: each skill attempt requires a delivery_status")
                 batch_counts = [
                     sum(1 for item in attempts if isinstance(item, dict) and item.get("batch_number") == batch)
                     for batch in (1, 2)
