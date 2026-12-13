@@ -334,6 +334,7 @@ class ValidateEvidenceTests(unittest.TestCase):
             run = json.loads(run_path.read_text(encoding="utf-8"))
             run["status"] = "PARTIAL"
             run["delivery_status"] = "VERIFIED"
+            run["deliverables"]["candidate-story.html"]["package_status"] = "PARTIAL"
             run_path.write_text(json.dumps(run), encoding="utf-8")
 
             self.assertEqual([], self.run_audit(root).errors)
@@ -613,7 +614,7 @@ class ValidateEvidenceTests(unittest.TestCase):
             "deliverables": {
                 f"candidate-{slug}.html": {
                     "path": f"candidate-{slug}.html", "bytes": 1, "sha256": digest,
-                    "qa_html_sha256": digest, "package_status": "PASS",
+                    "qa_html_sha256": digest, "package_status": "PASS", "delivery_status": "VERIFIED",
                     "candidate_id": f"{slug}-attempt-1",
                 }
                 for slug in ("forty", "landed", "story")
