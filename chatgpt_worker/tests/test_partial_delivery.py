@@ -104,7 +104,7 @@ class Utf8BlobPayloadTests(unittest.TestCase):
                     for check_name in ("copy_tone", "typography")
                 ],
             }
-            expected_bytes = (json.dumps(report, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+            expected_bytes = (json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
             path.write_bytes(expected_bytes)
             content, metadata = prepare_utf8_blob_payload(path)
             self.assertEqual(content, expected_bytes.decode("utf-8"))
