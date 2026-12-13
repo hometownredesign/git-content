@@ -747,6 +747,13 @@ class Audit:
                 if set(quality_incomplete) != expected_incomplete:
                     self.error(f"{self.rel(ledger_path)}: quality_incomplete_slots must match delivered slots without quality PASS")
 
+        if run.get("status") in {"PASS", "PARTIAL"} and run.get("execution_mode") == "skill":
+            expected_package_statuses = {"PASS"} if run.get("status") == "PASS" else {"PASS", "PARTIAL"}
+            for filename, item in deliverables.items():
+                if not isinstance(item, dict) or item.get("delivery_status") != "VERIFIED":
+                    self.error(f"run {run.get('status')} requires verified delivery metadata for {filename}")
+                elif item.get("package_status") not in expected_package_statuses:
+                    self.error(f"run {run.get('status')} has inconsistent package_status for {filename}")
         if run.get("status") == "PASS":
             if run.get("delivery_status") != "VERIFIED":
                 self.error("run PASS requires delivery_status VERIFIED")
