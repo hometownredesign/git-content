@@ -320,8 +320,7 @@
         "evidence_index",
         "tool_availability",
         "failure_summary",
-        "status",
-        "delivery_status"
+        "status"
       ],
       "allOf": [
         {
@@ -982,8 +981,7 @@
         "checks",
         "blocking_failures",
         "advisories",
-        "quality_dimensions",
-        "delivery_status"
+        "quality_dimensions"
       ],
       "additionalProperties": true
     },
@@ -1083,7 +1081,8 @@
             "FAIL",
             "BLOCKED",
             "UNVERIFIED",
-            "NOT_REQUIRED"
+            "NOT_REQUIRED",
+            "PARTIAL"
           ]
         }
       },
@@ -1129,7 +1128,8 @@
             "FAIL",
             "BLOCKED",
             "UNVERIFIED",
-            "NOT_REQUIRED"
+            "NOT_REQUIRED",
+            "PARTIAL"
           ]
         },
         "images": {
@@ -1301,7 +1301,8 @@
             "FAIL",
             "BLOCKED",
             "UNVERIFIED",
-            "NOT_REQUIRED"
+            "NOT_REQUIRED",
+            "PARTIAL"
           ]
         },
         "checks": {
@@ -1624,7 +1625,8 @@
             "FAIL",
             "BLOCKED",
             "UNVERIFIED",
-            "NOT_REQUIRED"
+            "NOT_REQUIRED",
+            "PARTIAL"
           ]
         },
         "browser_qa_status": {
@@ -1634,7 +1636,8 @@
             "FAIL",
             "BLOCKED",
             "UNVERIFIED",
-            "NOT_REQUIRED"
+            "NOT_REQUIRED",
+            "PARTIAL"
           ]
         },
         "repair_status": {
@@ -1644,7 +1647,8 @@
             "FAIL",
             "BLOCKED",
             "UNVERIFIED",
-            "NOT_REQUIRED"
+            "NOT_REQUIRED",
+            "PARTIAL"
           ]
         },
         "image_review_status": {
@@ -1654,7 +1658,8 @@
             "FAIL",
             "BLOCKED",
             "UNVERIFIED",
-            "NOT_REQUIRED"
+            "NOT_REQUIRED",
+            "PARTIAL"
           ]
         },
         "visual_review_status": {
@@ -1664,7 +1669,8 @@
             "FAIL",
             "BLOCKED",
             "UNVERIFIED",
-            "NOT_REQUIRED"
+            "NOT_REQUIRED",
+            "PARTIAL"
           ]
         },
         "blocking_failures": {
@@ -1721,8 +1727,7 @@
         "html_bytes",
         "html_sha256",
         "final_status",
-        "finalized_at",
-        "delivery_status"
+        "finalized_at"
       ],
       "additionalProperties": true
     },
@@ -2325,11 +2330,7 @@
         "missing_slots",
         "continuation",
         "terminal_status",
-        "attempts",
-        "delivery_status",
-        "delivered_count",
-        "delivered_slots",
-        "quality_incomplete_slots"
+        "attempts"
       ],
       "allOf": [
         {
@@ -2399,7 +2400,13 @@
                   }
                 }
               }
-            }
+            },
+            "required": [
+              "delivery_status",
+              "delivered_count",
+              "delivered_slots",
+              "quality_incomplete_slots"
+            ]
           }
         }
       ],
