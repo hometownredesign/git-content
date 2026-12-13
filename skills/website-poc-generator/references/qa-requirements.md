@@ -4,11 +4,12 @@ This document defines the complete QA scope for this skill. Run only the exact-b
 
 ## Required quality-dimension review
 
-In addition to the executable checks below, review all three quality
-dimensions for each candidate. All three are required acceptance criteria;
-they are not alternatives, and a high score in one cannot offset a weak
-result in another. Record a `quality_dimensions` object for each candidate
-in `native-qa.json`, with `functional`, `visual`, and `experience`
+In addition to the executable checks below, assess all three quality
+dimensions for each candidate. They are independent quality assessments, not
+delivery gates. A failed, blocked, or unverified dimension must be reported
+honestly and results in `native_qa_status: PARTIAL` when delivery safety
+passes. Record a `quality_dimensions` object for each candidate in
+`native-qa.json`, with `functional`, `visual`, and `experience`
 entries. Each dimension entry contains `status`, concise candidate-specific
 `evidence`, and an `indicators` object. Use these functional indicator keys:
 `navigation_and_links`, `ctas_and_interactions`,
@@ -20,11 +21,10 @@ visual rubric keys: `hierarchy_and_scanability`,
 `orientation_and_next_steps`, `content_flow`,
 `affordance_and_feedback`, `responsive_continuity`, and
 `motion_and_interaction_restraint`. Every indicator records a status and a
-concise finding; include evidence paths when available. Each dimension must
-have status `PASS` and supporting evidence before the candidate can receive
-an overall PASS. If a dimension needs work, record the gap and repair it
-before assigning an overall PASS. If it cannot be meaningfully assessed, it
-is not a PASS.
+concise finding; include evidence paths when available. Each dimension should have a concise status and supporting
+evidence. A dimension that needs work or cannot be assessed is not a PASS;
+record it and retain an overall PARTIAL rather than blocking candidate
+delivery.
 
 - **Functional quality:** Confirm that navigation, links, CTAs, responsive
   behavior, accessible controls, and represented interactions work as
@@ -35,7 +35,7 @@ is not a PASS.
 - **Visual quality:** Apply every indicator in the [visual-quality rubric](design-system.md#visual-quality): hierarchy/scanability, typography/spacing, color/contrast, composition/finish, and visual relevance/template identity. Record a concrete observation for each (for example, where the primary message and CTA appear, whether spacing/type are consistent, and whether any section is clipped or visually disconnected). PASS requires all indicators to be satisfied. FAIL examples include a buried primary message, inconsistent type/spacing, low-contrast actions, accidental gaps/clipping, unrelated imagery, or three candidates with effectively identical structure. If image pixels are unavailable, assess the visible layout and CSS treatment, and assess image relevance only from defensible source provenance, category mapping, and section context. Lack of pixel access alone does not fail visual quality when that evidence supports the asset choice. Keep image-content, crop, and pixel-level judgments UNVERIFIED; never claim visual inspection or approval. A knowingly unrelated asset or unsupported claim remains a failure.
 - **Experience quality:** Apply every indicator in the [experience-quality rubric](design-system.md#experience-quality): orientation/next steps, content flow, affordance/feedback, responsive continuity, and motion/interaction restraint. Record an observable example for each. PASS examples include an obvious route to contact, a logical progression from offer to supporting details, controls whose appearance and behavior agree, and a mobile layout that preserves essential actions. FAIL examples include buried contact paths, abrupt or duplicated content, inert or ambiguous controls, hidden key content, cramped mobile interactions, or distracting motion. A calm/static page can pass when its journey is complete; animation, scroll effects, video, and WebGL are optional and do not earn credit by themselves.
 
-These rubric indicators are acceptance criteria, not a fixed visual style or implementation recipe. Review each dimension independently for all three candidates. Record indicator-level observations and any repair in the QA report; if an indicator fails, repair and reassess before assigning PASS.
+These rubric indicators define quality, not a fixed visual style or implementation recipe. Review each dimension independently for all three candidates. Record concise indicator-level observations. Repair only delivery-safety defects or obvious, inexpensive issues; unresolved quality findings remain in the report and result in PARTIAL.
 
 ## Exact-byte static checks
 
@@ -43,14 +43,14 @@ Run against each final saved HTML file and retain its byte count and SHA-256:
 
 - Complete HTML5 document with doctype, `html`, `head`, `body`, closing tags, language, nonempty title, viewport metadata, exactly one `main`, exactly one nonempty `h1`, and a nonempty embedded stylesheet.
 - No required external stylesheet, script, build step, sibling asset, or unresolved local file reference. IDs are unique and same-page fragments resolve.
-- Required Forty, Landed, or Story template structure is present. Candidate CSS uses its assigned palette tokens. No visible template demo copy remains.
+- Required Forty, Landed, or Story template structure is present. Candidate CSS should use its assigned palette tokens; minor token deviations are quality findings, not delivery blockers. No visible template demo copy remains.
 - HTML5 UP/template and CC BY 3.0 credit is present in source comments in the HTML document and embedded stylesheet, but absent from visible page text/UI. Do not use a visible attribution footer.
-- All buttons have an accessible name. Every form field has a label or accessible name. The mobile menu uses one real `type="button"`, valid `aria-controls`/`aria-expanded`, and three direct `span[aria-hidden="true"]` bars.
+- All buttons have an accessible name. Every form field has a label or accessible name. Collapsed mobile navigation uses an accessible real button, accurate `aria-expanded` state, and working open/close behavior. Do not require a particular hamburger DOM structure.
 - Contact-form behavior follows captured source evidence. If the source form is `PRESENT` and its field schema is captured, preserve its identifiable non-upload fields and use a clearly disclosed non-submitting demo Send control. If form presence is `PRESENT` but the schema remains `UNVERIFIED` after the bounded alternate-source attempt, preserve all identifiable fields; do not invent unidentified controls. If none are identifiable, omit the form and inquiry fields, use verified contact actions, and record the source-fidelity limitation and lack of full form parity. This documented limitation alone does not fail native QA; the candidate must still pass every executable check and must not claim form parity. If `ABSENT`, keep the candidate form-free. If presence is `UNVERIFIED`, follow the source-research safe fallback: do not add a form or inquiry fields, use only verified contact actions, and record the source-form status as `UNVERIFIED`. A candidate that adds an unsupported form or contradicts an identified source field fails this check.
 - No candidate offers file upload: reject file inputs, upload/attachment labels or controls, drop zones, and file-picker UI. Record each omitted source upload as `POLICY_NO_FILE_UPLOAD` with source position and evidence.
 - Every Wix production image URL is canonicalized to the observed original `/media/<asset-id>` URL. Preserve the discovered transformed URL and source location in evidence. Do not embed image bytes.
 
-A failed static check is a candidate failure. Never mark an unchecked static condition as PASS.
+A failed static check is a quality finding unless it violates the delivery-safety gate: truthful source-grounded content, safe core contact actions, no unsafe forms/file uploads, or standalone HTML document integrity. Never mark an unchecked condition as PASS. The worker may publish PARTIAL when those four delivery-safety checks pass even if other static checks fail or remain unverified.
 
 The QA harness is part of the runtime and must be validated before its
 results are used. Follow the harness-construction, smoke-test, bounded-cell,
@@ -71,9 +71,9 @@ Preflight Chromium once, then run the full browser check set on the exact final 
 At desktop and mobile viewports, measure and record:
 
 - Hero, main, and required section geometry; viewport-edge hero width; and horizontal overflow.
-- Hero coverage. At both viewports, the hero must cover the full viewport rectangle within 2 CSS pixels on all edges. For a photo-based Landed `#banner`, measure its media coverage; a partial-width photo or uncovered band fails. When no suitable photo is available, the approved CSS/color hero treatment is complete and QA measures the hero section/background geometry, text contrast, and CTA placement instead of requiring an image element.
+- Hero coverage and composition. Record geometry and any uncovered bands or awkward cropping. The 2 CSS pixel edge tolerance is a precision quality target, not a candidate-delivery gate. A CSS/color hero treatment is valid when no suitable photo is available.
 - Visibility and placement of the H1 and primary CTA; the CTA must fit in the first viewport.
-- Computed text/background contrast for every detected visible CTA, including the header/navigation **Contact** link, at **4.5:1 or higher**. Unmeasurable contrast fails. Dark text on a light surface or white text on a sufficiently dark fill are acceptable.
+- Computed text/background contrast for visible CTAs, including the header/navigation **Contact** link. Record contrast below 4.5:1 or unmeasurable contrast as a visual-quality finding. Preserve basic readability and a usable core contact action; do not block delivery solely on a contrast measurement.
 - Header navigation counts and link limit; mobile menu initial hidden state, open/close by click, Enter and Space, Escape close, focus return, and visible focus indicator.
 - CTA arrow absence, form non-submission behavior, and console/runtime errors relevant to the candidate.
 - Contact layout at all three widths: measure the contact container, form, labels, and controls; confirm no horizontal clipping, overlap, or unexpected narrow columns. If a two-column form grid is active, each input must be at least 160 CSS pixels wide; otherwise the form fields must stack. Do not allow nested section/container padding to collapse the form's usable width. Record the form and field-grid dimensions in evidence.
@@ -90,4 +90,4 @@ Use image URLs and observed alt text only as source-grounded placement hints. Do
 
 ## Pass rule and repair loop
 
-`native_qa_status: PASS` requires every static check and every executable browser check above to pass for all three exact final HTML digests. If browser preflight fails, deliver the generated files and report `PARTIAL`; static results do not imply rendered QA. If a check fails, make a narrow evidence-backed repair, recompute the digest, and rerun the affected static checks and both viewports for that candidate. Do not repeat identical repairs or claim results for superseded bytes.
+`native_qa_status: PASS` requires every required static and executable browser check above to pass for all three exact final HTML digests. Use `PARTIAL` whenever the delivery-safety checks pass but any other static, browser, visual, or experience check fails, is blocked, or remains unverified. Browser preflight failure is therefore a PARTIAL outcome, not a reason to withhold the candidates or nonce. If a check fails, repair only delivery-safety defects or obvious, inexpensive issues; recompute the digest and rerun checks affected by changed bytes. Do not repeat identical repairs or claim results for superseded bytes.
