@@ -62,6 +62,20 @@ def prepare_utf8_blob_payload(path: Path) -> tuple[str, dict[str, object]]:
     return content, metadata
 
 
+def verify_utf8_blob_readback(content: str, expected_raw_bytes: bytes) -> dict[str, object]:
+    """Verify fetch_blob text against the exact original source bytes."""
+    if not isinstance(content, str):
+        raise EvidenceError("GitHub blob read-back did not return UTF-8 text")
+    actual_bytes = content.encode("utf-8", errors="strict")
+    if actual_bytes != expected_raw_bytes:
+        raise EvidenceError("GitHub blob read-back differs from the exact source bytes")
+    return {
+        "byte_count": len(actual_bytes),
+        "sha256": hashlib.sha256(actual_bytes).hexdigest(),
+        "verified": True,
+    }
+
+
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     value: dict[str, object] = {}
     for key, item in pairs:
