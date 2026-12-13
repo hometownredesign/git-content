@@ -41,8 +41,10 @@ Do not execute the source-research or generation cells unless `output_storage_ok
 4. Can the selected Chromium accept the exact HTML using `page.set_content()`, set 1440×900 and 390×844 viewports for the full check set, measure contact layout at 768×900, and save local QA screenshots? Screenshots remain local-only; the worker never uploads them.
 5. Can this exact worker invocation publish raw-byte payloads to the assigned
    private repository? Inspect the actual GitHub tool inventory and the full
-   schema for the blob-creation action. Confirm that the exposed action accepts
-   the target repository, a string `content`, and `encoding: "utf-8"`.
+   schema for the blob-creation action. Confirm that the exposed `create_blob` action accepts the target
+   repository, a string `content`, and `encoding: "utf-8"`. Also inspect the
+   `fetch_blob` action and confirm it accepts the repository plus a returned
+   blob SHA and returns UTF-8 text for exact read-back verification.
    Record the exact observed tool name, availability, required/optional
    argument names, content type, supported encoding values, and any exposed
    schema/version metadata in `evidence/run-state.json` under
