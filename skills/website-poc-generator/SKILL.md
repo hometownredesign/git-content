@@ -270,6 +270,18 @@ Follow [source research and contact rules](references/source-research.md) and [i
 
 ### 2. Assign design directions and generate
 
+All three quality dimensions are required for every candidate: **functional
+quality**, **visual quality**, and **experience quality**. Treat them as
+independent acceptance dimensions, not as a menu of optional enhancements.
+The required outcome is a polished, usable, engaging website; the specific
+design and implementation techniques remain context-sensitive. Do not impose
+the same animation, scroll effect, layout pattern, or interaction on every
+business. Follow [the design system](references/design-system.md) for how to
+meet these dimensions and [QA requirements](references/qa-requirements.md)
+for the per-candidate quality review.
+
+### 2. Assign design directions and generate
+
 Create exactly one candidate per fixed slot in order: Forty, Landed, Story. Read [template specifications](references/template-specifications.md) and [candidate design/generation guidance](references/design-system.md). Preserve each template's signature, use complete bundled assets as references, and do not carry demo filler into business output.
 
 ### Mobile navigation control
