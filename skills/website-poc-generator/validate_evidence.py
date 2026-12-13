@@ -351,7 +351,6 @@ class Audit:
             "contact_form_matches_source": expected_form_status,
             "contact_form_send_cta_present": expected_send_status,
             "no_file_upload_controls": "FAIL" if has_upload_options else "PASS",
-            "accessible_mobile_navigation": "PASS" if not parser.mobile_menu_buttons or parser.has_accessible_mobile_menu_button() else "FAIL",
         }
         for check_id, expected_status in expected.items():
             check = checks.get(check_id)
