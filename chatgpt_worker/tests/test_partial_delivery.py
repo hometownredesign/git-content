@@ -145,6 +145,22 @@ class PartialEvidenceValidationTests(unittest.TestCase):
             _validate_qa(report, report["job_id"], report["lock_id"],
                          "https://example.test/", root)
 
+    def test_complete_pass_report_is_accepted(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PASS")
+            _validate_qa(report, report["job_id"], report["lock_id"],
+                         "https://example.test/", root)
+
+    def test_report_rejects_non_deliverable_blocked_status(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PARTIAL")
+            report["native_qa_status"] = "BLOCKED"
+            with self.assertRaises(EvidenceError):
+                _validate_qa(report, report["job_id"], report["lock_id"],
+                             "https://example.test/", root)
+
     def test_partial_report_rejects_missing_improvement_log(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

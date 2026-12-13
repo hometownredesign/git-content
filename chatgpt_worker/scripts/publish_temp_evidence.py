@@ -142,6 +142,17 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                  website_url: str, run_path: Path) -> None:
     if qa.get("schema_version") != 1:
         raise EvidenceError("native-qa.json schema_version must be 1")
+    for field in ("run_id", "created_at"):
+        if not isinstance(qa.get(field), str) or not qa[field].strip():
+            raise EvidenceError(f"native-qa.json {field} must be a non-empty string")
+    if qa.get("runtime_profile") != "chatgpt_native":
+        raise EvidenceError('native-qa.json runtime_profile must be "chatgpt_native"')
+    try:
+        created_at = datetime.fromisoformat(qa["created_at"].replace("Z", "+00:00"))
+    except ValueError as error:
+        raise EvidenceError("native-qa.json created_at must be an ISO-8601 timestamp") from error
+    if created_at.tzinfo is None:
+        raise EvidenceError("native-qa.json created_at must include a timezone")
     # finished_checks means the report is finalized, not that every quality
     # check passed. Candidate delivery has its own explicit safety gate.
     if qa.get("finished_checks") is not True:
