@@ -133,7 +133,7 @@ The existing post-nonce GitHub validator independently retrieves and
 certifies the four committed files. It verifies byte counts, SHA-256 values,
 Git blob identities, report schema, job/lock identity, candidate digest
 references, delivery-safety attestations, and improvement-log completeness.
-It then performs its existing manifest/evidence-package publication and
+It then generates the manifest, uploads the evidence package as a seven-day GitHub Actions artifact, and completes the
 verifier handoff. The validator does not generate or repair native-qa.json.
 
 While ownership is valid, keep working through safe, required phases. If the
@@ -428,8 +428,7 @@ SHA-256 values, delivery-safety checks, and improvement_log. It publishes
 candidate-forty.html, candidate-landed.html, candidate-story.html, and
 native-qa.json together in one tree/commit in the assigned private results
 directory on `hometownredesignsites/git-content-private:chatgpt-worker`.
-Never publish these worker deliverables to the private `temp` branch; that
-branch is reserved for the validator-generated evidence package and manifest.
+Never publish worker deliverables or verifier evidence to a private `temp` branch. The verifier keeps its evidence package in the Actions workspace and uploads it as a seven-day GitHub Actions artifact.
 Verify all four returned blob IDs; require exact read-back bytes for the three
 HTML files and semantic JSON read-back for `native-qa.json` before sending the nonce.
 
