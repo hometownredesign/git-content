@@ -20,7 +20,7 @@ logic, or interruption-recovery steps.
 | Scheduled invocation and instruction refresh | [Staggered worker task](STAGGERED_DAILY_WORKER_TASK.md) |
 | Candidate generation, design requirements, static/browser QA | [Website POC generator skill](../skills/website-poc-generator/SKILL.md) |
 | Assignment ownership, lock schema, 90-minute lease, resume, reclaim, fencing, concurrency | [Single-lock protocol](../skills/website-poc-generator/references/worker-lock-protocol.md) |
-| Candidate checkpoint, QA report publication, SHA-256, Git blob SHA, upload ordering, retry rules, server-generated manifest, nonce authorization | [Evidence contract](../skills/website-poc-generator/references/evidence-contracts.md) |
+| Candidate checkpoint, worker QA report publication, SHA-256, Git blob SHA, upload ordering, retry rules, and nonce authorization | [Evidence contract](../skills/website-poc-generator/references/evidence-contracts.md) |
 | Candidate repair, retest, and bounded regeneration | [Recovery procedures](../skills/website-poc-generator/references/recovery-procedures.md) |
 | Output/Python/browser preflight, tool capability, transient runtime recovery | [Runtime capability matrix](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md) |
 
@@ -44,16 +44,20 @@ pointers or high-level sequence elsewhere.
    then publish all three candidate HTML files and native-qa.json together in
    one tree/commit using the evidence contract. Read back and verify all four
    files before authorizing the public nonce.
-8. Send the nonce once after the four-file commit and exact read-back pass.
-   The existing post-nonce GitHub validator independently certifies the four
-   files, publishes the manifest/evidence package, and proceeds to the
-   existing verifier.
-9. After nonce publication, use bounded read-only checks of the authoritative
-   private job record (when available) to distinguish `NONCE_SENT`,
-   `AWAITING_VERIFIER`, and `VERIFIER_COMPLETED`. The public verifier owns
-   job completion, matching lock/inbox cleanup, and dispatch of the next
-   assignment. Never mutate queue state or inspect/manipulate downstream
-   Actions. Report success only after the verifier confirms completion.
+8. Send the authorized nonce once after the four-file commit and exact
+   read-back pass. The nonce is consumed by the GitHub Actions verification
+   workflow; the worker does not trigger or operate that workflow.
+9. GitHub Actions independently validates the four-file commit and worker QA
+   report, creates the manifest/evidence package in its own workspace, and
+   uploads that package as a seven-day Actions artifact. A distinct finalizer
+   Actions job downloads that artifact, revalidates the live assignment and
+   lock, and completes the fenced job. The verifier owns job completion,
+   matching lock/inbox cleanup, and dispatch of the next assignment.
+10. After nonce publication, use bounded read-only checks of the authoritative
+    private job record (when available) to distinguish `NONCE_SENT`,
+    `AWAITING_VERIFIER`, and `VERIFIER_COMPLETED`. Never mutate queue state or
+    inspect/manipulate downstream Actions. Report success only after the
+    verifier confirms completion.
 
 The sequence is ordered. Do not skip a gate or infer success from a local file,
 a prepared payload, or an attempted API call.
@@ -64,7 +68,9 @@ a prepared payload, or an attempted API call.
 - Work only on the current assigned job and its lock-scoped output paths.
 - Do not modify the queue, assignment, job completion state, or dispatcher.
 - Do not extend or manually clear a lock, or publish after ownership is lost.
-- Do not create branches or expose customer data in public commits/signals.
+- Do not create branches, create/upload Actions artifacts, call the Actions
+  artifact API, trigger workflows, or expose customer data in public
+  commits/signals. The worker has no artifact-publication responsibility.
 - Do not inspect downstream Actions, complete jobs, promote candidates,
   deploy sites, or perform the `content-post` handoff.
 - Never claim a QA, publication, verification, or completion result that did
@@ -87,14 +93,16 @@ worker verifies exact bytes, byte counts, SHA-256 values, Git blob IDs, report
 schema, job/lock identity, candidate references, and improvement-log
 completeness for all four files before sending the nonce.
 
-The existing post-nonce GitHub validator independently certifies the exact
-four-file publication. It validates the committed candidate bytes and the
-worker-authored QA report, confirms the report's candidate digests match the
-committed HTML, checks delivery-safety attestations and improvement-log
-completeness, and then performs its existing manifest/evidence-package
-publication and verifier handoff. It does not generate or repair
-native-qa.json. No separate pre-nonce QA finalizer, poller, or continuation
-worker is required.
+The worker's responsibility ends at the authorized nonce handoff. GitHub
+Actions—not the worker—independently certifies the exact four-file publication,
+validates the worker-authored QA report, and confirms the report's candidate
+digests match the committed HTML. The validator creates the manifest and
+evidence package in its own workspace and uploads that package as a seven-day
+GitHub Actions artifact. A separate finalizer Actions job downloads the
+artifact, independently revalidates the live assignment and lock immediately
+before completion, and completes the fenced job. The validator does not
+generate or repair native-qa.json. The worker must never create, upload, or
+manage Actions artifacts.
 
 Candidate publication operations are checkpointed independently: blob
 creation, tree creation, commit creation, and branch-ref update. Preserve
