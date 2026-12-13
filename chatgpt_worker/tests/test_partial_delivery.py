@@ -65,6 +65,9 @@ def make_report(root: Path, status: str = "PARTIAL") -> dict:
         })
     return {
         "schema_version": 1,
+        "run_id": "fixture-run",
+        "created_at": "2026-12-13T00:00:00Z",
+        "runtime_profile": "chatgpt_native",
         "finished_checks": True,
         "job_id": "00000000-0000-4000-8000-000000000001",
         "lock_id": "00000000-0000-4000-8000-000000000002",
@@ -194,6 +197,68 @@ class PartialEvidenceValidationTests(unittest.TestCase):
             with self.assertRaises(EvidenceError):
                 _validate_qa(report, report["job_id"], report["lock_id"],
                              "https://example.test/", root)
+
+
+
+
+class RequiredFailureModeTests(unittest.TestCase):
+    JOB_ID = "00000000-0000-4000-8000-000000000001"
+    LOCK_ID = "00000000-0000-4000-8000-000000000002"
+
+    def test_malformed_report_rejects_duplicate_json_keys(self):
+        from chatgpt_worker.scripts.publish_temp_evidence import _read_json
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "native-qa.json"
+            path.write_text('{"schema_version":1,"schema_version":1}', encoding="utf-8")
+            with self.assertRaises(EvidenceError):
+                _read_json(path, "worker native-qa.json")
+
+    def test_missing_candidate_blocks_report_validation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PARTIAL")
+            (root / "candidate-story.html").unlink()
+            with self.assertRaises(EvidenceError):
+                _validate_qa(report, report["job_id"], report["lock_id"],
+                             "https://example.test/", root)
+
+    def test_expired_live_lock_is_rejected_before_publication(self):
+        from datetime import datetime, timezone
+        from chatgpt_worker.scripts.publish_temp_evidence import _live_context
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            inbox = root / "private_automation/queue/generation/current-todo"
+            jobs = root / "private_automation/queue/generation/jobs"
+            inbox.mkdir(parents=True)
+            jobs.mkdir(parents=True)
+            (inbox / "assignment.json").write_text(json.dumps({
+                "status": "assigned", "job_id": self.JOB_ID
+            }), encoding="utf-8")
+            (inbox / "in-progress.json").write_text(json.dumps({
+                "job_id": self.JOB_ID, "lock_id": self.LOCK_ID,
+                "expires_at_utc": "2026-12-12T00:00:00Z"
+            }), encoding="utf-8")
+            (jobs / f"{self.JOB_ID}.json").write_text(json.dumps({
+                "job_id": self.JOB_ID, "status": "assigned",
+                "row": {"website": "https://example.test"}
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(EvidenceError, "expired"):
+                _live_context(root, self.JOB_ID, self.LOCK_ID,
+                              now=datetime(2026, 12, 13, tzinfo=timezone.utc))
+
+    def test_interrupted_blob_preparation_is_resumable_without_rewriting_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "candidate-forty.html"
+            original = "<!doctype html><html><body>café</body></html>\n".encode("utf-8")
+            path.write_bytes(original)
+            first_content, first_meta = prepare_utf8_blob_payload(path)
+            # Simulate interruption after blob creation but before tree/commit.
+            # A resumed worker reuses the same saved bytes and deterministic Git object ID.
+            second_content, second_meta = prepare_utf8_blob_payload(path)
+            self.assertEqual(second_content, first_content)
+            self.assertEqual(second_meta, first_meta)
+            self.assertEqual(path.read_bytes(), original)
+            self.assertTrue(verify_utf8_blob_readback(second_content, original)["verified"])
 
 
 if __name__ == "__main__":

@@ -99,7 +99,12 @@ def _read_json(path: Path, label: str) -> tuple[bytes, dict[str, object]]:
     return raw, value
 
 
-def _live_context(private_root: Path, job_id: str, lock_id: str) -> tuple[dict[str, object], str]:
+def _live_context(
+    private_root: Path,
+    job_id: str,
+    lock_id: str,
+    now: datetime | None = None,
+) -> tuple[dict[str, object], str]:
     inbox = private_root / "private_automation/queue/generation/current-todo"
     assignment_raw, assignment = _read_json(inbox / "assignment.json", "assignment")
     lock_raw, lock = _read_json(inbox / "in-progress.json", "in-progress lock")
@@ -108,6 +113,15 @@ def _live_context(private_root: Path, job_id: str, lock_id: str) -> tuple[dict[s
         raise EvidenceError("live assignment does not match the requested job")
     if lock.get("job_id") != job_id or lock.get("lock_id") != lock_id:
         raise EvidenceError("live lock does not match the requested job and lock")
+    try:
+        expires_at = datetime.fromisoformat(str(lock.get("expires_at_utc", "")).replace("Z", "+00:00"))
+    except ValueError as error:
+        raise EvidenceError("live lock has an invalid expires_at_utc timestamp") from error
+    if expires_at.tzinfo is None:
+        raise EvidenceError("live lock expires_at_utc must include a timezone")
+    current_time = now or datetime.now(timezone.utc)
+    if expires_at <= current_time:
+        raise EvidenceError("live lock has expired; publication is fenced")
     job_path = private_root / "private_automation/queue/generation/jobs" / f"{job_id}.json"
     _, job = _read_json(job_path, "job record")
     if job.get("job_id") != job_id or job.get("status") != "assigned":
