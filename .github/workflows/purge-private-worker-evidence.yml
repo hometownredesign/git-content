@@ -100,7 +100,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: worker-evidence-${{ matrix.job_id }}-${{ matrix.lock_id }}
-          path: private-evidence/evidence/${{ matrix.job_id }}/lock-${{ matrix.lock_id }}/
+          path: private-evidence/
           if-no-files-found: error
           retention-days: 7
           compression-level: 6
