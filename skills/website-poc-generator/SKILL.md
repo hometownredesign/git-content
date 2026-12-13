@@ -261,12 +261,7 @@ Follow [source research and contact rules](references/source-research.md) and [i
 All three quality dimensions are required for every candidate: **functional
 quality**, **visual quality**, and **experience quality**. Treat them as
 independent acceptance dimensions, not as a menu of optional enhancements.
-The required outcome is a polished, usable, engaging website; the specific
-design and implementation techniques remain context-sensitive. Do not impose
-the same animation, scroll effect, layout pattern, or interaction on every
-business. Follow [the design system](references/design-system.md) for how to
-meet these dimensions and [QA requirements](references/qa-requirements.md)
-for the per-candidate quality review.
+The required outcome is a usable, visually coherent, easy-to-follow website; design and implementation techniques remain context-sensitive. Do not impose the same animation, scroll effect, layout pattern, or interaction on every business. Follow [the observable visual and experience rubrics](references/design-system.md#visual-quality) and [QA requirements](references/qa-requirements.md) for per-candidate acceptance and evidence.
 
 ### 2. Assign design directions and generate
 
