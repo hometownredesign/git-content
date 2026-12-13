@@ -100,11 +100,6 @@ part of the production success/failure gate and must never block, delay,
 reverse, or otherwise influence the worker's primary workflow. The original
 job outcome and original failure always remain authoritative.
 
-Email notifications are handled by the account/runtime independently of this
-worker. The worker must not send, retry, gate, or verify those emails, and must
-not create notification-result records. Do not make any worker action
-conditional on email delivery or email telemetry.
-
 For a terminal `PARTIAL`, `BLOCKED`, or `FAIL` outcome, make one bounded,
 best-effort attempt to write a failure-event JSON record to the private
 `hometownredesignsites/git-content-private` repository on branch
@@ -183,10 +178,9 @@ tokens, private keys, authentication headers, or unnecessary personal data.
   succeeded or failed.
 
 If failure-event persistence fails, the worker must still finish safe
-cleanup/recovery and report the original outcome. If account/runtime email
-notifications occur, they remain independent of this worker and of telemetry
-persistence. Do not claim that an event was committed unless the create call
-returned success and a commit SHA; do not seek a separate confirmation.
+cleanup/recovery and report the original outcome. Do not claim that an event
+was committed unless the create call returned success and a commit SHA; do not
+seek a separate confirmation.
 
 For a partial result, capture the accurate partial outcome and last successful
 phase before attempting the failure-event write. For an unrecoverable failure,
@@ -197,8 +191,8 @@ remaining candidate, QA, or publication work.
 
 The observability workflow can later ingest these JSON records by `job_id`
 and event timestamp. Worker execution must never depend on the dashboard,
-its schedule, mailbox access, successful report generation, or successful
-telemetry persistence.
+its schedule, successful report generation, or successful telemetry
+persistence.
 
 ### Post-lock progress gate
 
