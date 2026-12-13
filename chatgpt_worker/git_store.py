@@ -584,7 +584,7 @@ class GitJobStore:
         for slot, candidate in candidates.items():
             if (not isinstance(candidate, dict) or candidate.get("filename") != FINAL_FILES[slot]
                     or candidate.get("delivery_status") != "VERIFIED"
-                    or candidate.get("qa_status") not in {"PASS", "PARTIAL", "FAIL", "BLOCKED", "UNVERIFIED"}):
+                    or candidate.get("qa_status") not in {"PASS", "PARTIAL"}):
                 raise QueueConflict(f"Candidate delivery metadata for {slot} is invalid")
             if result_record.get("qa_status") == "PASS" and candidate.get("qa_status") != "PASS":
                 raise QueueConflict(f"Candidate quality status for {slot} conflicts with overall PASS")
