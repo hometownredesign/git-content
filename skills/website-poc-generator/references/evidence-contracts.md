@@ -19,9 +19,11 @@ publication input and is never uploaded.
 
 ### Four-file checkpoint publication
 
-For queue work, publish the complete delivery set together to the assigned private results path:
+For queue work, publish the complete delivery set together to the assigned private results path in repository `hometownredesignsites/git-content-private`, branch `chatgpt-worker`:
 
-results/<result_slug>/run-<job-id>-lock-<lock-id>/
+`results/<result_slug>/run-<job-id>-lock-<lock-id>/`
+
+**Branch separation is mandatory:** worker-owned candidate HTML and `native-qa.json` are committed only to private branch `chatgpt-worker`. The private `temp` branch is reserved exclusively for the GitHub validator's generated evidence package at `evidence/<job-id>/lock-<lock-id>/` (including its `native-qa.json` copy and `manifest.json`). The worker must never publish candidate files, its source QA report, or a worker-created manifest/evidence package to `temp`. The validator discovers the worker QA report from the lock-scoped `results/...` path on `chatgpt-worker`, then creates the separate evidence package on `temp`.
 
 The publication set is exactly:
 - candidate-forty.html
@@ -33,7 +35,7 @@ The worker generates native-qa.json locally after completing its available QA ag
 
 Before publication, parse native-qa.json with duplicate-key rejection and validate its schema, job/lock identity, source host, exactly three unique candidate slots and filenames, candidate byte counts and SHA-256 values, delivery-safety checks, and improvement-log completeness. Save and parse the report again after writing it. Never silently sanitize ambiguous JSON.
 
-For each HTML candidate, calculate raw byte count and SHA-256 from the final saved bytes. Transfer strict UTF-8 text and require the returned Git blob SHA and read-back bytes to match exactly. For `native-qa.json`, locally validate the complete report, then pass its complete UTF-8 JSON text to `create_blob` as an opaque payload; do not summarize, rewrite, or manually reconstruct report fields. The connector's stored JSON serialization may differ in whitespace or object-key order. Read the created JSON blob back, parse it with duplicate-key rejection, and compare the parsed object semantically with the locally validated report. All keys and scalar values must match; object-key order and insignificant whitespace may differ; array order must not change. Revalidate schema, job/lock identity, source host, candidate filenames/counts/SHA-256 values, delivery-safety attestations, and improvement-log completeness. Calculate and record the committed JSON's actual byte count and SHA-256 from read-back; do not require these to equal the local serialization's raw byte count/hash. Use the actual inspected, authorized GitHub publication interface. Once each blob passes its applicable verification, create one tree and one commit containing all four files. Update the private results branch with the existing non-forced, concurrency-safe ref-update procedure. Do not publish the QA report in a later commit or use a separate report uploader, workflow, or poller.
+For each HTML candidate, calculate raw byte count and SHA-256 from the final saved bytes. Transfer strict UTF-8 text and require the returned Git blob SHA and read-back bytes to match exactly. For `native-qa.json`, locally validate the complete report, then pass its complete UTF-8 JSON text to `create_blob` as an opaque payload; do not summarize, rewrite, or manually reconstruct report fields. The connector's stored JSON serialization may differ in whitespace or object-key order. Read the created JSON blob back, parse it with duplicate-key rejection, and compare the parsed object semantically with the locally validated report. All keys and scalar values must match; object-key order and insignificant whitespace may differ; array order must not change. Revalidate schema, job/lock identity, source host, candidate filenames/counts/SHA-256 values, delivery-safety attestations, and improvement-log completeness. Calculate and record the committed JSON's actual byte count and SHA-256 from read-back; do not require these to equal the local serialization's raw byte count/hash. Use the actual inspected, authorized GitHub publication interface. Once each blob passes its applicable verification, create one tree and one commit containing all four files. Update the private `chatgpt-worker` results branch with the existing non-forced, concurrency-safe ref-update procedure. Do not update or publish to private branch `temp`; that branch is validator-owned. Do not publish the QA report in a later commit or use a separate report uploader, workflow, or poller.
 
 After the commit, read back all four files. For the three HTML candidates, verify exact byte equality, byte counts, SHA-256 values, and Git blob IDs. For `native-qa.json`, verify Git blob identity, duplicate-key-safe JSON parsing, semantic equality with the locally validated report, schema, job/lock identity, candidate references/digests, and improvement-log completeness. Record the committed report's actual byte count and SHA-256 from read-back. Preserve the four blob SHAs, commit SHA, and per-file verification results in the local checkpoint. The four-file commit is the single candidate-and-QA publication checkpoint.
 
@@ -77,7 +79,8 @@ The required delivery chain is:
    safety, available QA is complete or accurately recorded, and the worker
    generates and validates native-qa.json against those exact candidate bytes.
 2. FOUR_FILES_PUBLISHED: all three candidates and native-qa.json are included
-   in one tree/commit under the current lock-scoped path.
+   in one tree/commit under the current lock-scoped path on private
+   `chatgpt-worker` (never `temp`).
 3. FOUR_FILES_VERIFIED: the worker reads back all four files; the three HTML
    candidates pass exact byte, byte-count, SHA-256, and Git blob identity checks;
    `native-qa.json` passes duplicate-key-safe parsing, semantic equality with
