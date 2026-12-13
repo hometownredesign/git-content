@@ -36,16 +36,18 @@ pointers or high-level sequence elsewhere.
    production lock.
 4. Acquire or resume ownership only as defined by the single-lock protocol.
 5. Generate Forty, Landed, and Story using the generator skill.
-6. Pass the minimum candidate gate and publish the candidate checkpoint using
-   the evidence contract.
-7. Run available native QA and make only safe, bounded delivery-safety or
-   obvious low-risk repairs. Preserve all quality findings against exact final
-   candidate bytes; unresolved findings produce PARTIAL, not a delivery stop.
-8. Wait for the dedicated GitHub Actions QA finalizer to generate, commit,
-   and independently verify the final PASS/PARTIAL QA report beside the three
-   candidates. Confirm its exact workflow run and report read-back before
-   authorizing the public nonce. The separate post-nonce validator creates
-   and publishes the retention manifest and evidence package.
+6. Run available native QA and make only safe, bounded delivery-safety or
+   obvious low-risk repairs. Preserve all quality findings against the exact
+   final candidate bytes; unresolved non-safety findings produce PARTIAL, not
+   a delivery stop.
+7. Generate and validate native-qa.json locally from the final candidate bytes,
+   then publish all three candidate HTML files and native-qa.json together in
+   one tree/commit using the evidence contract. Read back and verify all four
+   files before authorizing the public nonce.
+8. Send the nonce once after the four-file commit and exact read-back pass.
+   The existing post-nonce GitHub validator independently certifies the four
+   files, publishes the manifest/evidence package, and proceeds to the
+   existing verifier.
 9. After nonce publication, use bounded read-only checks of the authoritative
    private job record (when available) to distinguish `NONCE_SENT`,
    `AWAITING_VERIFIER`, and `VERIFIER_COMPLETED`. The public verifier owns
@@ -79,19 +81,27 @@ to production results/evidence refs, or send the public nonce.
 
 ## End-to-end completion invariant
 
-Candidate publication is not completion. A job is complete only when the
-existing verifier/finalizer has confirmed the authoritative job record as
-completed. The dedicated GitHub Actions QA finalizer must generate, publish, and verify
-`native-qa.json` beside the three candidates. The worker must confirm that
-finalizer result before sending the nonce; a PARTIAL QA classification does
-not waive either step.
+Candidate publication is not completion. The worker generates native-qa.json
+and publishes it in the same commit as the three candidate HTML files. The
+worker verifies exact bytes, byte counts, SHA-256 values, Git blob IDs, report
+schema, job/lock identity, candidate references, and improvement-log
+completeness for all four files before sending the nonce.
+
+The existing post-nonce GitHub validator independently certifies the exact
+four-file publication. It validates the committed candidate bytes and the
+worker-authored QA report, confirms the report's candidate digests match the
+committed HTML, checks delivery-safety attestations and improvement-log
+completeness, and then performs its existing manifest/evidence-package
+publication and verifier handoff. It does not generate or repair
+native-qa.json. No separate pre-nonce QA finalizer, poller, or continuation
+worker is required.
 
 Candidate publication operations are checkpointed independently: blob
 creation, tree creation, commit creation, and branch-ref update. Preserve
-successful returned SHAs and resume from the last verified object. The QA
-finalizer owns report generation, byte/hash calculation, report commit, and
-read-back verification; the worker must not upload or reconstruct the report.
-Do not regenerate or re-upload verified candidates because finalization failed.
+successful returned SHAs and resume from the last verified object. Publish
+all four files in one tree/commit; do not publish the QA report in a second
+commit or regenerate verified candidates because a later validation step
+failed.
 
 While the current assignment and lock remain valid, do not return a terminal
 blocked outcome while any required safe operation or supported recovery
@@ -103,7 +113,6 @@ storage, or capability condition and the exact last successful phase.
 
 The worker does not manually complete jobs or bypass the verifier. Its
 furthest lifecycle state must be recorded explicitly as
-`CANDIDATES_PUBLISHED`, `QA_PUBLISHED`, `NONCE_SENT`,
-`AWAITING_VERIFIER`, or `VERIFIER_COMPLETED`. Only the last is a completed
-job. A nonce update is a successful handoff to the verifier, not proof that
-the verifier has finished.
+CANDIDATES_AND_QA_PUBLISHED, NONCE_SENT, AWAITING_VERIFIER, or
+VERIFIER_COMPLETED. Only the last is a completed job. A nonce update is a
+successful handoff to the verifier, not proof that the verifier has finished.
