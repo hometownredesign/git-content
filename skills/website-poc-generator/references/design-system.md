@@ -15,33 +15,80 @@ behavior that depends on unavailable services.
 
 ### Visual quality
 
-The site must look intentionally art-directed and professionally finished.
-Require a clear visual hierarchy, deliberate typography and spacing, coherent
-color use, strong section composition, readable contrast, and compelling
-visuals. Use relevant source imagery when suitable; when it is unavailable,
-create an equally intentional CSS, color, or typographic treatment rather
-than inserting unrelated or weak imagery. The three candidates must retain
-their distinct template identities and have meaningful layout/content
-differences—not merely different colors.
+Evaluate the rendered page using the observable rubric below. Each indicator
+must be satisfied; a strong result elsewhere does not offset a visible
+defect.
+
+- **Hierarchy and scanability:** The business identity, primary message, and
+  primary action are immediately distinguishable. Heading levels and section
+  emphasis guide the eye in a logical order. PASS: the hero communicates who
+  the business serves and what to do next. FAIL: several elements compete
+  equally, the main message is buried, or headings look like unrelated styles.
+- **Typography and spacing:** Type sizes, weights, line lengths, and spacing
+  form a consistent system; text is readable without crowding or arbitrary
+  gaps. PASS: related sections share spacing logic and body copy is
+  comfortably readable. FAIL: inconsistent scales, cramped text, awkward
+  line breaks, or large unexplained empty areas.
+- **Color and contrast:** Colors have deliberate roles and text remains
+  legible against its actual surface. Required CTA contrast checks must pass.
+  PASS: accent colors consistently identify actions and supporting surfaces.
+  FAIL: low-contrast text, random accent use, or controls that visually
+  disappear into their backgrounds.
+- **Composition and finish:** Sections have purposeful proportions and
+  alignment, with coherent transitions between backgrounds, images, and
+  content. PASS: sections feel composed as one site and key content aligns
+  consistently. FAIL: accidental gaps, clipped/crowded elements, repetitive
+  blocks without hierarchy, or visibly unfinished sections.
+- **Visual relevance and template identity:** Imagery, when used, supports
+  the business and its message; when suitable imagery is unavailable, CSS,
+  color, and typography form an intentional visual treatment. The three
+  candidates retain recognizable template identities and meaningful
+  structural/content differences. PASS: a considered image or image-free
+  treatment supports the brand. FAIL: unrelated imagery, a stretched
+  thumbnail, or three near-identical layouts with different palettes.
 
 ### Experience quality
 
-The complete journey must feel considered, engaging, and appropriate to the
-business. Require clear content flow, useful feedback and affordances,
-cohesive transitions, and purposeful interaction or motion where they improve
-comprehension, orientation, or delight. Select techniques to suit the brand
-and content: scroll reveals, animation, hover states, micro-interactions,
-video, and WebGL are possible tools, not universal checklist items. A
-deliberately calm or static experience can pass when that is the strongest
-choice and the page still feels polished and engaging; omitting effects by
-default or leaving the experience flat, awkward, or unfinished does not pass.
-All motion must respect reduced-motion preferences and must not impair
-accessibility, performance, readability, or core usability.
+Evaluate the complete journey, not the number of effects. Each indicator
+must be satisfied in the context of the business and the chosen design.
+
+- **Orientation and next steps:** Visitors can tell where they are, what the
+  business offers, and how to take the next useful step. PASS: navigation,
+  section labels, and primary CTA reinforce a clear path. FAIL: visitors must
+  guess where key information or contact actions are.
+- **Content flow:** Information appears in a useful order, with sections
+  answering likely visitor questions and transitions that make the page
+  coherent. PASS: service/value information leads naturally to proof or
+  details and then contact. FAIL: abrupt topic jumps, duplicated content, or
+  important information stranded in an unexpected place.
+- **Affordance and feedback:** Interactive elements look actionable and
+  communicate their state or result; controls do not imply unsupported
+  behavior. PASS: a menu opens/closes accessibly and a CTA clearly navigates
+  to its destination. FAIL: inert buttons, ambiguous click targets, or
+  interactions with no understandable outcome.
+- **Responsive continuity:** The same essential content and actions remain
+  discoverable and comfortable across desktop, tablet, and mobile. PASS:
+  navigation, reading order, and contact actions adapt without clipping or
+  awkward stacking. FAIL: hidden key content, horizontal overflow, cramped
+  controls, or mobile layouts that lose the page's intent.
+- **Motion and interaction restraint:** Any motion or transition serves
+  orientation, comprehension, feedback, or brand expression and remains
+  unobtrusive. A calm/static page passes when its hierarchy and flow are
+  complete. PASS: no motion is needed, or a subtle effect improves feedback
+  without delaying access. FAIL: effects distract, obscure content, slow
+  interaction, or exist only to decorate an otherwise unresolved layout.
+  Motion must respect reduced-motion preferences and must not impair
+  accessibility, performance, readability, or core usability.
+
+Scroll reveals, animation, hover states, micro-interactions, video, and WebGL
+are optional techniques, not acceptance criteria. Do not award a pass merely
+for including them or fail a candidate for omitting them.
 
 A candidate passes only when all three dimensions are independently reviewed
-and meet the quality bar. Record concise evidence and any repair made for
-each dimension in the candidate's QA result. Do not claim PASS when a
-dimension was not meaningfully assessed.
+and meet the quality bar. Record concise, observable evidence for each
+indicator and any repair made in the candidate's QA result. If an indicator
+fails, repair it and reassess the affected dimension. Do not claim PASS when
+a dimension was not meaningfully assessed.
 
 ### 5. Generate candidates
 Create three distinct complete documents from the same verified source brief. Each must include:
