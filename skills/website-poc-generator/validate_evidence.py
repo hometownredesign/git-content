@@ -488,6 +488,7 @@ class Audit:
                             self.error(f"{self.rel(qa_path)}: PASS skill static QA has non-passing blocking check {check.get('id')!r}")
 
         final_passes: dict[str, dict[str, Any]] = {}
+        final_deliveries: dict[str, dict[str, Any]] = {}
         final_files = self.records_of("final_status")
         for path, final in final_files:
             cid = final.get("candidate_id")
@@ -497,6 +498,8 @@ class Audit:
             if fpath is None:
                 continue
             digest = self.digest(fpath)
+            if final.get("delivery_status") == "VERIFIED" and final.get("final_status") in {"PASS", "PARTIAL"}:
+                final_deliveries[cid] = final
             if final.get("html_sha256") != digest:
                 self.error(f"{self.rel(path)}: final HTML digest does not match delivered bytes")
             if final.get("html_bytes") != fpath.stat().st_size:
@@ -683,8 +686,8 @@ class Audit:
             passing_slots = ledger.get("passing_slots", [])
             if ledger.get("passing_count") != len(passing_slots):
                 self.error(f"{self.rel(ledger_path)}: passing_count does not equal passing_slots length")
-            slot_nums = [x.get("slot") for x in passing_slots if isinstance(x, dict)]
-            if len(slot_nums) != len(set(slot_nums)):
+            passing_slot_nums = [x.get("slot") for x in passing_slots if isinstance(x, dict)]
+            if len(passing_slot_nums) != len(set(passing_slot_nums)):
                 self.error(f"{self.rel(ledger_path)}: duplicate passing slots")
             for item in passing_slots:
                 if not isinstance(item, dict):
@@ -696,12 +699,44 @@ class Audit:
                 final = final_passes[cid]
                 if item.get("html_sha256") != final.get("html_sha256") or item.get("html_path") != final.get("html_path"):
                     self.error(f"{self.rel(ledger_path)}: passing slot disagrees with final status for {cid}")
-            if ledger.get("terminal_status") == "PASS" and (len(passing_slots) != 3 or set(slot_nums) != {1, 2, 3}):
-                self.error(f"{self.rel(ledger_path)}: terminal PASS requires three distinct slots (1, 2, 3)")
+
+            delivered_slots = ledger.get("delivered_slots", [])
+            if ledger.get("delivered_count") != len(delivered_slots):
+                self.error(f"{self.rel(ledger_path)}: delivered_count does not equal delivered_slots length")
+            delivered_slot_nums = [x.get("slot") for x in delivered_slots if isinstance(x, dict)]
+            if len(delivered_slot_nums) != len(set(delivered_slot_nums)):
+                self.error(f"{self.rel(ledger_path)}: duplicate delivered slots")
+            for item in delivered_slots:
+                if not isinstance(item, dict):
+                    continue
+                cid = item.get("candidate_id")
+                if item.get("delivery_status") != "VERIFIED" or cid not in final_deliveries:
+                    self.error(f"{self.rel(ledger_path)}: delivered slot {item.get('slot')} has no verified final-status record")
+                    continue
+                final = final_deliveries[cid]
+                if item.get("html_sha256") != final.get("html_sha256") or item.get("html_path") != final.get("html_path"):
+                    self.error(f"{self.rel(ledger_path)}: delivered slot disagrees with final status for {cid}")
+            quality_incomplete = ledger.get("quality_incomplete_slots", [])
+            if len(quality_incomplete) != len(set(quality_incomplete)):
+                self.error(f"{self.rel(ledger_path)}: duplicate quality-incomplete slots")
+            if ledger.get("terminal_status") in {"PASS", "PARTIAL"} and (
+                len(delivered_slots) != 3 or set(delivered_slot_nums) != {1, 2, 3}
+            ):
+                self.error(f"{self.rel(ledger_path)}: terminal {ledger.get('terminal_status')} requires three distinct verified delivery slots")
+            if ledger.get("terminal_status") == "PASS" and (len(passing_slots) != 3 or set(passing_slot_nums) != {1, 2, 3}):
+                self.error(f"{self.rel(ledger_path)}: terminal PASS requires three distinct quality-PASS slots")
             if ledger.get("terminal_status") == "PASS" and run.get("status") != "PASS":
                 self.error(f"{self.rel(ledger_path)}: ledger PASS requires run.json status PASS")
+            if ledger.get("terminal_status") == "PARTIAL" and run.get("status") != "PARTIAL":
+                self.error(f"{self.rel(ledger_path)}: ledger PARTIAL requires run.json status PARTIAL")
+            if ledger.get("terminal_status") == "PARTIAL":
+                expected_incomplete = set(delivered_slot_nums) - set(passing_slot_nums)
+                if set(quality_incomplete) != expected_incomplete:
+                    self.error(f"{self.rel(ledger_path)}: quality_incomplete_slots must match delivered slots without quality PASS")
 
         if run.get("status") == "PASS":
+            if run.get("delivery_status") != "VERIFIED":
+                self.error("run PASS requires delivery_status VERIFIED")
             if run.get("execution_mode") == "skill" and run.get("runtime_profile") != "full_parity":
                 self.error("run PASS in skill mode requires runtime_profile=full_parity")
             if len(final_passes) != 3:
@@ -710,6 +745,13 @@ class Audit:
                 self.error(f"run PASS requires three candidate deliverables; found {len(digest_by_candidate)}")
             if len(deliverables) != 3:
                 self.error(f"run PASS requires exactly three deliverable entries; found {len(deliverables)}")
+        if run.get("status") == "PARTIAL":
+            if run.get("delivery_status") != "VERIFIED":
+                self.error("run PARTIAL requires delivery_status VERIFIED")
+            if len(final_deliveries) != 3 or len(deliverables) != 3:
+                self.error("run PARTIAL requires three verified delivery records and exactly three deliverables")
+            if len(ledger_records) == 1 and ledger_records[0][1].get("terminal_status") != "PARTIAL":
+                self.error("run PARTIAL requires candidate ledger terminal_status PARTIAL")
 
 
 def main(argv: list[str]) -> int:
