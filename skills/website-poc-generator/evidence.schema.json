@@ -294,7 +294,15 @@
             "FAIL",
             "BLOCKED",
             "UNVERIFIED",
-            "NOT_REQUIRED"
+            "NOT_REQUIRED",
+            "PARTIAL"
+          ]
+        },
+        "delivery_status": {
+          "type": "string",
+          "enum": [
+            "VERIFIED",
+            "UNVERIFIED"
           ]
         }
       },
@@ -1686,12 +1694,20 @@
             "FAIL",
             "BLOCKED",
             "UNVERIFIED",
-            "NOT_REQUIRED"
+            "NOT_REQUIRED",
+            "PARTIAL"
           ]
         },
         "finalized_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "delivery_status": {
+          "type": "string",
+          "enum": [
+            "VERIFIED",
+            "UNVERIFIED"
+          ]
         }
       },
       "required": [
@@ -2097,7 +2113,8 @@
             "PASS",
             "INCOMPLETE",
             "BLOCKED",
-            "FAIL"
+            "FAIL",
+            "PARTIAL"
           ]
         },
         "attempts": {
@@ -2215,6 +2232,13 @@
             ],
             "additionalProperties": true
           }
+        },
+        "delivery_status": {
+          "type": "string",
+          "enum": [
+            "VERIFIED",
+            "UNVERIFIED"
+          ]
         }
       },
       "required": [
