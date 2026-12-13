@@ -15,18 +15,11 @@ successful evidence verification. It publishes at most one assigned job in
 `current-todo/assignment.json`.
 
 Workers serialize through one global
-`current-todo/in-progress.json` lock. A worker creates that file with a random
-`lock_id` and a 90-minute expiry using a non-forced update to the existing
-private branch. It also records the customer name and worker account display
-name/email when available. The same account can resume its own live lock using
-that exact `lock_id`; a different account stands down while it is unexpired.
-After expiry, any worker may atomically replace the lock for the same
-still-assigned job, using a new UUID `lock_id` and a non-forced update.
-Concurrent attempts race on the private branch; the first update wins and the
-others reread the winning lock. The dispatcher leaves expired locks and
-assignments in place. No per-customer locks, claim epochs, heartbeat files, or
-periodic renewals exist. A verified completion removes the lock and assignment
-with the completed job update.
+`current-todo/in-progress.json` lock. Its schema, 90-minute lease, compare-and-swap
+acquisition, same-account resume, expired-lock reclaim, and fencing behavior
+are defined only in the
+[worker lock protocol](../skills/website-poc-generator/references/worker-lock-protocol.md).
+Do not maintain a second copy of those rules in this overview.
 
 The record schemas are in the private repository at
 `private_automation/queue/generation/schemas/`. The worker-facing behavior is
@@ -64,15 +57,11 @@ python chatgpt_worker/scripts/queue_manager.py list
 python chatgpt_worker/scripts/queue_manager.py acquire-lock --job-id JOB_UUID --worker-id WORKER_UUID
 ```
 
-The worker publishes the three candidates first to
-`results/<result_slug>/run-<job-id>-lock-<lock-id>/`, then the complete
-seven-day evidence package to `temp` under
-`evidence/<job-id>/lock-<lock-id>/`. The public verifier checks the same
-current lock, the manifest paths, and valid HTML in all three candidate files
-before completing the job. Workers may replace only expired locks using a fresh lock
-ID. Lock expiry does not block verification while the exact lock ID remains
-current; a replacement lock fences the older package. The verifier removes the
-current lock after successful completion.
+Candidate checkpoint ordering, evidence contents, manifest retention,
+exact-byte upload, SHA-256 versus Git blob SHA handling, retries, and nonce
+authorization are defined only in the
+[generator evidence contract](../skills/website-poc-generator/references/evidence-contracts.md).
+The verifier owns successful job completion and lock/inbox cleanup.
 
 The weekly retention Action rewrites only the dedicated `temp` branch to prune
 expired evidence. This removes expired data from reachable branch history;
