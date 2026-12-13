@@ -63,7 +63,7 @@ def main() -> int:
     parser.add_argument("--evidence-root", required=True, type=Path)
     parser.add_argument("--job-id", required=True)
     parser.add_argument("--lock-id", required=True)
-    parser.add_argument("--expected-manifest-sha256", required=True)
+    parser.add_argument("--expected-manifest-sha256", required=True)\n    parser.add_argument("--artifact-name", required=True)\n    parser.add_argument("--artifact-id", required=True)\n    parser.add_argument("--artifact-url", required=True)
     args = parser.parse_args()
     try:
         verify_evidence(args.private_root, args.evidence_root, args.job_id, args.lock_id,
@@ -124,12 +124,16 @@ def main() -> int:
             "lock_id": args.lock_id,
             "qa_status": qa_status,
             "delivery_status": "VERIFIED",
-            "evidence_policy": "private_temp_branch_7d",
+            "evidence_policy": "github_actions_artifact_7d",
             "artifact_commit": commit,
             "qa_evidence": {"filename": "evidence/native-qa.json", "bytes": len(qa_bytes),
                             "sha256": hashlib.sha256(qa_bytes).hexdigest()},
-            "evidence_temp": {
-                "branch": "temp",
+            "evidence_artifact": {
+                "provider": "github_actions",
+                "name": args.artifact_name,
+                "id": args.artifact_id,
+                "url": args.artifact_url,
+                "retention_days": 7,
                 "path": f"evidence/{args.job_id}/lock-{args.lock_id}",
                 "lock_id": args.lock_id,
                 "created_at_utc": created,
@@ -147,7 +151,7 @@ def main() -> int:
                           "handoff": completed["handoff"]["status"]}, sort_keys=True))
         return 0
     except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError,
-            QueueConflict, PurgeError, GitStoreError) as error:
+            QueueConflict, EvidenceArtifactError, GitStoreError) as error:
         print(f"Verified-result finalization failed: {error}", file=sys.stderr)
         return 1
 
