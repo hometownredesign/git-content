@@ -97,6 +97,19 @@ jobs:
           persist-credentials: true
           fetch-depth: 0
 
+      - name: Confirm the discovered private job snapshot is still current
+        env:
+          EXPECTED_PRIVATE_COMMIT: ${{ matrix.private_commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          checked_out="$(git -C private-worker rev-parse HEAD)"
+          current_head="$(git -C private-worker ls-remote origin refs/heads/chatgpt-worker | awk '{print $1}')"
+          if [[ "$checked_out" != "$EXPECTED_PRIVATE_COMMIT" || "$current_head" != "$EXPECTED_PRIVATE_COMMIT" ]]; then
+            echo "Private job branch changed after discovery; rerun discovery against the live assignment and lock."
+            exit 1
+          fi
+
       - name: Validate QA and publish server-generated evidence package
         id: publish-evidence
         if: matrix.protocol == 'worker-qa'
