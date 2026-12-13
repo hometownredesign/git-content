@@ -1,6 +1,6 @@
 # ChatGPT-native candidates and evidence
 
-This contract defines the worker's local QA artifacts and its only two queue-publication deliverables: the three candidate HTML files and final `native-qa.json`. The GitHub Actions verifier owns validation of those commits, local manifest/evidence-package assembly, seven-day Actions artifact upload, and handoff to the existing verifier. The worker never assembles or publishes the final evidence package. Do not require external image review or an unrelated toolchain.
+**This is the authoritative worker-versus-GitHub-Actions boundary.** It defines the worker's local QA artifacts and its only queue-publication deliverables: the three candidate HTML files and final `native-qa.json`. The worker cannot create GitHub Actions artifacts and must not call the Actions artifact API, invoke upload-artifact, or attempt to publish evidence packages. GitHub Actions alone independently validates the worker's four-file commit, creates the manifest/evidence package in the workflow workspace, uploads it as a seven-day Actions artifact, and hands it to a separate finalizer Actions job. The finalizer downloads the artifact and revalidates the live assignment/lock before completing the job. Do not require external image review or an unrelated toolchain.
 
 ## Output files
 
@@ -258,9 +258,9 @@ the JSON again after writing it. Never silently sanitize ambiguous JSON.
 
 ### Existing GitHub validator integrity gate
 
-The existing post-nonce GitHub Actions validator is the independent certification stage for the four-file publication. It does not generate native-qa.json and does not require a separate pre-nonce workflow.
+The post-nonce GitHub Actions validator is the independent certification stage for the four-file publication. It does not generate native-qa.json. Its validation/upload job and the finalizer job must remain separate Actions jobs; the finalizer consumes the uploaded artifact rather than an in-job workspace assumption.
 
-After the worker sends the nonce, the validator retrieves the exact committed files from the current lock-scoped results directory:
+After the authorized nonce is observed, the validator retrieves the exact committed files from the discovered lock-scoped results directory and pins validation to that private commit:
 - candidate-forty.html
 - candidate-landed.html
 - candidate-story.html
@@ -270,7 +270,16 @@ For the QA report, independently calculate and record the committed representati
 
 A report with native_qa_status PASS is accepted only when its required checks and quality dimensions are recorded as passing. PARTIAL is accepted when all delivery-safety checks pass and the improvement_log accounts for every failed, blocked, unverified, or unmet quality finding. FAIL or BLOCKED, missing or mismatched files, invalid ownership, failed delivery-safety checks, invalid JSON, or any byte/digest mismatch prevents certification and verifier completion.
 
-The validator's evidence manifest records the QA report's byte count and SHA-256. The completed job record records each candidate's byte count, SHA-256, delivery status, and QA status, along with the job/lock identity and validation outcome. After successful certification, retain the seven-day Actions artifact and complete the existing verifier handoff. Do not add a new QA-finalizer workflow, polling workflow, or continuation worker.
+The validator's evidence manifest records the QA report's byte count and SHA-256. The validation job uploads the evidence directory using `actions/upload-artifact@v4` with `retention-days: 7`. A distinct downstream finalizer job downloads the named artifact, verifies the manifest digest and contents again, checks the artifact metadata, rechecks the current private branch/assignment/lock, and only then completes the fenced job. The completed job record records each candidate's byte count, SHA-256, delivery status, and QA status, along with job/lock identity and artifact metadata. Do not combine validation/upload and finalization in one job.
 
 The worker's pre-nonce responsibility is to publish and read-back verify all four files, then send the nonce once while ownership is valid. The validator's responsibility is to independently certify those committed bytes and report, package the evidence, and complete the existing verifier handoff. Only the authoritative verifier record establishes job completion.
 
+
+
+## Non-negotiable worker-versus-Actions boundary
+
+The worker's four-file publication set is exactly the three candidate HTML files plus worker-authored `native-qa.json`, committed together to the private `chatgpt-worker` results path. Worker screenshots, run-state files, and diagnostic sidecars remain local-only. The worker does not create manifests or evidence packages, upload Actions artifacts, use the GitHub Actions artifact API, or trigger/inspect/finalize Actions runs. The QA report is a worker deliverable, not an Actions artifact.
+
+GitHub Actions owns the post-nonce workflow: discover and pin the private commit; independently validate the four files and QA report; create the manifest and evidence package locally; upload the package as a seven-day artifact; then pass control to a separate finalizer job. The finalizer downloads the artifact by run-scoped artifact name, verifies the manifest/package and artifact metadata, checks that the private branch still matches the discovered commit, and independently revalidates the live assignment and lock immediately before the fenced completion write. No finalization occurs in the validator/upload job.
+
+The private `temp` branch is not part of the new protocol. Do not create, read, write, or depend on it for new jobs. Historical contents are outside this contract and must not be deleted as part of this migration.
