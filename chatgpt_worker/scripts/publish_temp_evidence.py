@@ -303,6 +303,26 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
         )
         if has_shortcoming and slot not in logged_slots:
             raise EvidenceError(f"{slot} has QA shortcomings but no improvement_log entry")
+        # Every explicitly failed/blocked/unverified named check must have its
+        # own actionable log entry; a different finding for the same slot is
+        # not sufficient evidence that this check was reported.
+        for failed_check in record.get("checks", []):
+            if failed_check.get("status") not in {"PASS", "NOT_REQUIRED"}:
+                check_name = failed_check["name"]
+                if not any(item.get("candidate_slot") == slot
+                           and item.get("check") == check_name
+                           for item in improvement_log):
+                    raise EvidenceError(
+                        f"{slot} failed check {check_name} has no matching improvement_log entry"
+                    )
+        if any(v.get("status") != "PASS" or v.get("errors")
+               for v in record.get("viewports", []) if isinstance(v, dict)):
+            if not any(item.get("candidate_slot") == slot
+                       and item.get("check") == "browser_viewport_and_interaction_matrix"
+                       for item in improvement_log):
+                raise EvidenceError(
+                    f"{slot} has a failed viewport without a browser QA improvement_log entry"
+                )
     if seen != set(FINAL_FILES):
         raise EvidenceError("candidate_results must contain Forty, Landed, and Story exactly once")
     if qa_status == "PASS" and any(record.get("status") != "PASS" for record in records):

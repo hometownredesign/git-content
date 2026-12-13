@@ -182,6 +182,36 @@ class PartialEvidenceValidationTests(unittest.TestCase):
                 _validate_qa(report, report["job_id"], report["lock_id"],
                              "https://example.test/", root)
 
+    def test_every_failed_check_requires_its_own_improvement_entry(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PARTIAL")
+            report["candidate_results"][0]["checks"].append({
+                "name": "color_contrast", "status": "FAIL"
+            })
+            with self.assertRaisesRegex(EvidenceError, "color_contrast"):
+                _validate_qa(report, report["job_id"], report["lock_id"],
+                             "https://example.test/", root)
+
+    def test_failed_check_passes_when_its_own_improvement_entry_is_present(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = make_report(root, "PARTIAL")
+            report["candidate_results"][0]["checks"].append({
+                "name": "color_contrast", "status": "FAIL"
+            })
+            report["improvement_log"].append({
+                "candidate_slot": "forty",
+                "category": "visual",
+                "severity": "medium",
+                "status": "FAIL",
+                "check": "color_contrast",
+                "finding": "Color contrast is below the required threshold.",
+                "recommended_adjustment": "Adjust foreground and background colors and retest contrast.",
+            })
+            _validate_qa(report, report["job_id"], report["lock_id"],
+                         "https://example.test/", root)
+
     def test_partial_report_rejects_missing_delivery_safety_check(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
