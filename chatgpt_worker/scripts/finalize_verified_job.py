@@ -131,7 +131,7 @@ def main() -> int:
             "delivery_status": "VERIFIED",
             "evidence_policy": "github_actions_artifact_7d",
             "artifact_commit": commit,
-            "qa_evidence": {"filename": "evidence/native-qa.json", "bytes": len(qa_bytes),
+            "qa_evidence": {"filename": f"evidence/{args.job_id}/lock-{args.lock_id}/native-qa.json", "bytes": len(qa_bytes),
                             "sha256": hashlib.sha256(qa_bytes).hexdigest()},
             "evidence_artifact": {
                 "provider": "github_actions",
