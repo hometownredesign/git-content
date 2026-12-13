@@ -124,14 +124,31 @@ Record `publication_capability`, `recovery_mode`,
 run checkpoint. If preflight passed, the lock is still current, a supported
 publication route is available, and `candidate_generation_status` is
 `NOT_RUN`, the finalization gate fails: continue the fresh run instead of
-returning a terminal status. Once generation has been attempted, finish all
-independent candidate, QA, evidence, and publication work allowed by the
-current capabilities and lock. A terminal report with required files marked
-`NOT ATTEMPTED` fails its publication gate whenever the schema has `content`,
-the complete payload was returned, and the lock still authorizes writes; issue
-the actual blob calls first. A generic claim that no file bridge is available
-does not satisfy the gate. Never bypass truthfulness, QA, lock, quota, or
-publication requirements to satisfy this progress gate.
+returning a terminal status. Once the minimum candidate gate passes, candidate publication is the next
+required phase, before full browser QA. For every saved candidate, while the
+live assignment and lock still authorize writes and the inspected `create_blob`
+schema accepts base64 `content`, perform the per-file raw-byte read and
+base64-payload preparation in the evidence contract. Verify the file's byte
+count and SHA-256 from those same bytes. When the complete payload is returned,
+the very next operation must be the actual `create_blob` call using that exact
+string as `content` and `encoding: base64`; do not pause for QA, packaging,
+status reporting, or another operation. Process all three candidates and
+record each returned blob SHA and response before proceeding.
+
+A missing payload does not excuse an unissued blob call: the worker must first
+attempt the per-file payload-preparation operation and use its bounded recovery
+if it errors or returns incomplete output. A terminal report marking a
+candidate `NOT ATTEMPTED` fails the publication gate whenever its saved file
+exists, the assignment and lock authorize writes, and the supported
+`create_blob` content field is available—even if payload preparation was
+never attempted. Only an observed per-file preparation failure after the
+required recovery, or a concrete hard stop that prevents writes (such as a
+changed assignment, lost/expired lock, output-storage failure, persistent
+runtime failure after bounded recovery, or explicit service quota), can justify
+an unissued call. Record the exact operation, tool response, attempts, last
+successful phase, and next safe action. A generic claim that no file bridge is
+available does not satisfy the gate. Never bypass truthfulness, QA, lock,
+quota, or publication requirements to satisfy this progress gate.
 
 Treat the workflow as independently checkpointed phases, not one all-or-nothing attempt. For each operational failure, follow that step's bounded retry rule. If the corrected retry also fails, mark only that step `BLOCKED`, preserve the exact tool response and artifacts already completed, and continue every remaining safe, independent task. A blocked status must be backed by an observed failure: record the operation and tool, whether a call was made, the exact response or exception, attempt count, expected/returned identifiers when applicable, last successful checkpoint, and next safe action. If the call could not be formed or invoked, mark it `NOT ATTEMPTED` only with the exact observed interface response or capability evidence; a missing shared path is not enough when `content` is available. Do not describe an unissued call as a GitHub rejection. Generic statements such as “transfer failed,” “tool unavailable,” or “could not publish” are not sufficient. Do not return a generic “blocked” report while QA, evidence preparation, candidate delivery, or other authorized work remains possible.
 
