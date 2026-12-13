@@ -98,6 +98,40 @@ payload, `evidence/<job-id>/lock-<lock-id>/native-qa.json`; it excludes itself
 and all local-only files and screenshots. A ZIP or other packaging step is
 unnecessary.
 
+### Publication capability and failure classification
+
+Use `PUBLICATION_TOOL_UNAVAILABLE` only after inspecting the current GitHub
+tool inventory and schema and confirming that neither a supported
+`create_blob` action with a base64 `content` field nor an already-authorized
+file-backed bridge can accept the exact saved bytes. The mere absence of a
+local-path argument, a separate Python/GitHub runtime, a shortened tool
+preview, or an untried payload-preparation step is not evidence that
+publication is unavailable.
+
+For each required candidate or QA-report file, distinguish these outcomes:
+
+- `CALL_CONSTRUCTION_ERROR`: local Python/JavaScript/wrapper syntax,
+  argument-construction, or payload-length failure before GitHub was invoked.
+  Apply the one corrected construction attempt defined above; this is not a
+  GitHub API rejection and does not consume the API retry.
+- `NOT ATTEMPTED`: no GitHub blob call was issued. Record the concrete
+  observed reason. This is allowed only after required raw-byte/payload
+  preparation and its bounded recovery fail, or a hard stop prevents the
+  write.
+- `BLOCKED`: a required operation remains incomplete after its applicable
+  bounded recovery. Preserve the exact operation, response/exception,
+  attempts, last successful phase, and next safe action.
+- GitHub API failure: use this classification only when an actual GitHub call
+  returned an error or no usable blob SHA. Apply the single API retry specified
+  in the transfer procedure.
+
+A publication stop must be scoped to the affected file or commit. Continue
+other safe independent candidate, QA, and evidence work. Never use a generic
+"tool unavailable" or "transfer failed" statement in place of the observed
+capability or tool response. The worker must not send the nonce until all
+required candidate and QA-report commits are confirmed on the private results
+branch.
+
 ### Exact file-to-blob transfer
 
 Use this same per-file gate for candidates and the final QA report. Process **one file at a time** and update the checkpoint before moving on:
