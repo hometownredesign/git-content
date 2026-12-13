@@ -2,6 +2,9 @@ name: Refresh private Git Content worker dashboard
 run-name: Refresh Git Content worker dashboard
 
 on:
+  push:
+    paths:
+      - ".github/workflows/chatgpt-observability.yml"
   schedule:
     - cron: "23 */2 * * *"
   workflow_dispatch:
