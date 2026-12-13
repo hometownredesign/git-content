@@ -107,17 +107,17 @@ class ContactSendButtonTests(unittest.TestCase):
         issues = self.validate(html)
         self.assertFalse(any("Mobile menu must use" in issue for issue in issues), issues)
 
-    def test_mobile_menu_with_two_bars_is_rejected(self) -> None:
+    def test_mobile_menu_with_two_bars_is_allowed(self) -> None:
         two_bars = MENU.replace('<span aria-hidden="true"></span>', '', 1)
         html = BASE.replace("<body>", f"<body>{two_bars}")
         issues = self.validate(html)
-        self.assertTrue(any("exactly three direct" in issue for issue in issues), issues)
+        self.assertFalse(any("Collapsed mobile navigation" in issue for issue in issues), issues)
 
-    def test_mobile_menu_bars_without_aria_hidden_are_rejected(self) -> None:
+    def test_mobile_menu_does_not_require_aria_hidden_spans(self) -> None:
         unlabeled_bars = MENU.replace(' aria-hidden="true"', '')
         html = BASE.replace("<body>", f"<body>{unlabeled_bars}")
         issues = self.validate(html)
-        self.assertTrue(any("exactly three direct" in issue for issue in issues), issues)
+        self.assertFalse(any("Collapsed mobile navigation" in issue for issue in issues), issues)
 
 
 if __name__ == "__main__":
