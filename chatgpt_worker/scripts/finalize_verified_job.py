@@ -66,7 +66,7 @@ def main() -> int:
     parser.add_argument("--expected-manifest-sha256", required=True)
     parser.add_argument("--artifact-name", required=True)
     parser.add_argument("--artifact-id", required=True)
-    parser.add_argument("--artifact-url", required=True)\n    parser.add_argument("--artifact-name", required=True)\n    parser.add_argument("--artifact-id", required=True)\n    parser.add_argument("--artifact-url", required=True)
+    parser.add_argument("--artifact-url", required=True)
     args = parser.parse_args()
     try:
         if not args.artifact_name.strip() or not args.artifact_id.strip() or not args.artifact_url.strip():
