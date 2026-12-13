@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - worker-evidence-ready
+    paths:
+      - signal.json
   workflow_dispatch:
 
 permissions:
