@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the temp evidence reference against the live assignment and lock."""
+"""Verify the local evidence artifact against the live assignment and lock."""
 
 from __future__ import annotations
 
@@ -12,7 +12,20 @@ import re
 import sys
 from uuid import UUID
 
-from chatgpt_worker.scripts.purge_temp_evidence import PurgeError, parse_utc
+class EvidenceArtifactError(ValueError):
+    pass
+
+
+def parse_utc(value: object) -> datetime:
+    if not isinstance(value, str):
+        raise EvidenceArtifactError("Evidence artifact timestamp is missing.")
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise EvidenceArtifactError("Evidence artifact timestamp is invalid.") from error
+    if stamp.tzinfo is None:
+        raise EvidenceArtifactError("Evidence artifact timestamp must include a timezone.")
+    return stamp.astimezone(timezone.utc)
 
 
 def verify(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
@@ -25,7 +38,7 @@ def verify(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
         assignment = json.loads((inbox / "assignment.json").read_text(encoding="utf-8"))
         lock = json.loads((inbox / "in-progress.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
-        raise PurgeError("The current assignment or in-progress lock is missing or invalid.") from error
+        raise EvidenceArtifactError("The current assignment or in-progress lock is missing or invalid.") from error
     if (assignment.get("status") != "assigned" or assignment.get("job_id") != job_id
             or lock.get("job_id") != job_id or lock.get("lock_id") != lock_id):
         raise PurgeError("Evidence does not match the current assignment and in-progress lock.")
@@ -39,12 +52,12 @@ def verify(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
     base = evidence_root / "evidence" / job_id / f"lock-{lock_id}"
     manifest_path = base / "manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file():
-        raise PurgeError("Temp evidence manifest is missing or unsafe.")
+        raise PurgeError("Evidence artifact manifest is missing or unsafe.")
     try:
         manifest_bytes = manifest_path.read_bytes()
         manifest = json.loads(manifest_bytes)
     except (OSError, json.JSONDecodeError) as error:
-        raise PurgeError("Temp evidence manifest is missing or invalid.") from error
+        raise PurgeError("Evidence artifact manifest is missing or invalid.") from error
     if not isinstance(manifest, dict):
         raise PurgeError("Temp evidence manifest must be an object.")
     if expected_manifest_sha256 and hashlib.sha256(manifest_bytes).hexdigest() != expected_manifest_sha256:
@@ -91,9 +104,9 @@ def main() -> int:
         verify(args.private_root, args.evidence_root, args.job_id, args.lock_id,
                expected_manifest_sha256=args.expected_manifest_sha256)
     except (PurgeError, OSError, ValueError, TypeError, KeyError) as error:
-        print(f"Evidence verification failed: {error}", file=sys.stderr)
+        print(f"Evidence artifact verification failed: {error}", file=sys.stderr)
         return 1
-    print("Evidence reference matches the live assignment and lock.")
+    print("Evidence artifact matches the live assignment and lock.")
     return 0
 
 
