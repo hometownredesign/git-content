@@ -104,7 +104,7 @@ Use this same per-file gate for candidates and required evidence. Process **one 
 
 For each candidate after the minimum gate, and for each required evidence file after its integrity gate, actively attempt the raw-byte read and payload preparation whenever the current lock authorizes writes and the GitHub schema supports base64 `content`. Do not wait for a payload to appear or classify an untried preparation step as blocked. If the read/encoding operation errors or produces incomplete output, follow the bounded runtime recovery and record the exact per-file outcome. As soon as a complete payload is returned, the next operation must be the actual GitHub `create_blob` call with that unchanged string as `content` and `encoding: base64`.
 
-If Python, JavaScript, or a local tool wrapper raises a syntax or argument-construction error before GitHub is invoked, record `CALL_CONSTRUCTION_ERROR`; this is not a GitHub rejection and does not consume the API-error retry. Correct the call construction and immediately invoke the actual `create_blob` operation with the same complete payload. If the payload is no longer available, regenerate it from the exact saved raw bytes and make the call immediately after it is returned. Allow one corrected construction attempt per file. If construction still fails, preserve both exact errors, mark only that file blocked, and continue every remaining candidate/evidence upload and safe QA work. Do not stop the run solely because the first tool-call expression was malformed.
+If Python, JavaScript, or a local tool wrapper raises a syntax, argument-construction, or payload-length error before GitHub is invoked, record `CALL_CONSTRUCTION_ERROR`; this is not a GitHub rejection and does not consume the API-error retry. A length mismatch must be checked against `4 * ceil(raw_byte_count / 3)` and corrected by regenerating from the saved bytes, not by trimming or padding the payload. Pass the corrected complete string through a structured value or retained variable—never by manual transcription. Immediately invoke the actual `create_blob` operation. If the payload is no longer available, regenerate it from the exact saved raw bytes, verify its expected length and round-trip equality, and make the call immediately after it is returned. Allow one corrected construction attempt per file. If construction still fails, preserve both exact errors, mark only that file blocked, and continue every remaining candidate/evidence upload and safe QA work. Do not stop the run solely because the first tool-call expression was malformed.
 
 Read each finalized file as raw bytes. Compute its byte count and local SHA-256 for QA/manifest records, and optionally compute the expected Git blob SHA for diagnostics. Base64-encode that byte buffer. Do not reserialize JSON, normalize line endings, or reconstruct content from a report or preview. The GitHub response's usable blob SHA is the tree pointer. A local-versus-returned Git blob SHA difference is diagnostic only; it does not block publication or cause a retry. The server verifier uses the manifest to locate lock-scoped evidence files and certifies candidates by parsing the delivered HTML.
 
@@ -113,14 +113,23 @@ import base64
 import hashlib
 
 raw = path.read_bytes()
-payload = base64.b64encode(raw).decode("ascii")
+payload_bytes = base64.b64encode(raw)
+expected_payload_length = 4 * ((len(raw) + 2) // 3)
+if len(payload_bytes) != expected_payload_length:
+    raise ValueError(
+        f"base64 length mismatch: got {len(payload_bytes)}, "
+        f"expected {expected_payload_length}"
+    )
+if base64.b64decode(payload_bytes, validate=True) != raw:
+    raise ValueError("base64 round-trip did not reproduce the exact raw bytes")
+payload = payload_bytes.decode("ascii")
 expected_blob_sha = hashlib.sha1(
     b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw
 ).hexdigest()
 payload  # Return this complete value in the intermediate tool result.
 ```
 
-Python reads the file; the GitHub connector receives the payload. Separate filesystem access is expected, and a local-path argument is unnecessary when `create_blob` accepts `content` with base64 encoding. After Python returns the complete payload, immediately pass that exact value unchanged as `create_blob.content` with `encoding: base64`. This string argument is the actual file transfer through the GitHub API. Passing it unchanged is the intended tool-value handoff; no other bridge is needed. Use the returned blob SHA to construct the tree; do not read successful blobs back or block publication on a local-versus-returned SHA difference. Do not include the payload in user-facing status or final text.
+Python reads the file; the GitHub connector receives the payload. Separate filesystem access is expected, and a local-path argument is unnecessary when `create_blob` accepts `content` with base64 encoding. After Python returns the complete payload, immediately pass that exact value unchanged as `create_blob.content` with `encoding: base64`. This string argument is the actual file transfer through the GitHub API. Pass it as a structured tool value or retained runtime variable; never manually retype it, paste it into a newly constructed source-code string, concatenate fragments, or reconstruct it from a preview. The base64 length must equal `4 * ceil(raw_byte_count / 3)`, and strict base64 decoding must reproduce the exact raw bytes before handoff. If a local call-construction or payload-length error occurs before GitHub is invoked, regenerate and revalidate the payload from the saved raw bytes, then immediately make one corrected call construction. Do not count a call-construction failure as a GitHub API attempt. Use the returned blob SHA to construct the tree; do not read successful blobs back or block publication on a local-versus-returned SHA difference. Do not include the payload in user-facing status or final text.
 
 For every file, checkpoint: path, byte count, SHA-256 when applicable, optional expected blob SHA, whether the complete payload appeared in the Python result, whether `create_blob` was called, attempt number, exact tool response, returned blob SHA, and status. A complete payload in the Python result requires an immediate blob call; do not stop between these steps or treat separate runtimes, an unavailable path argument, or a shortened preview as blockers.
 
