@@ -87,11 +87,13 @@ def complete(job: dict[str, Any], lock: dict[str, Any], now: datetime,
              result_record: dict[str, Any], *, allow_expired_lock: bool = False) -> dict[str, Any]:
     if job.get("job_id") != lock.get("job_id") or job.get("status") != "assigned":
         raise QueueConflict("Job is not the active assigned job")
+    if not isinstance(result_record, dict):
+        raise QueueConflict("Result record must be an object")
     if result_record.get("lock_id") != lock.get("lock_id"):
         raise QueueConflict("Result does not match the current lock ID")
     if not allow_expired_lock and parse_time(lock.get("expires_at_utc")) <= now:
         raise QueueConflict("In-progress lock has expired")
-    if not isinstance(result_record, dict) or result_record.get("qa_status") not in {"PASS", "PARTIAL"}:
+    if result_record.get("qa_status") not in {"PASS", "PARTIAL"}:
         raise QueueConflict("Only a verified PASS or PARTIAL delivery can finish a generation job")
     if result_record.get("delivery_status") != "VERIFIED":
         raise QueueConflict("Candidate delivery integrity has not been verified")
@@ -141,6 +143,9 @@ def reserve_handoff(job: dict[str, Any], batch_id: str, now: datetime) -> dict[s
 
 
 def mark_handed_off(job: dict[str, Any], batch_id: str, now: datetime) -> dict[str, Any]:
+    result_data = job.get("result")
+    if not isinstance(result_data, dict) or result_data.get("qa_status") != "PASS":
+        raise QueueConflict("Only a completed PASS job can be marked handed off")
     if job.get("status") != "completed" or job.get("handoff", {}).get("content_post_batch_id") != batch_id:
         raise QueueConflict("Completed job or reserved batch does not match handoff")
     if job["handoff"].get("status") == "handed_off":
