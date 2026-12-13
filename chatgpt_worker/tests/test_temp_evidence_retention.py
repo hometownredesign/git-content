@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from uuid import uuid4
 
-from chatgpt_worker.queue import QueueConflict, complete, reserve_handoff
+from chatgpt_worker.queue import QueueConflict, complete, mark_handed_off, reserve_handoff
 from chatgpt_worker.scripts.purge_temp_evidence import PurgeError, purge
 from chatgpt_worker.scripts.discover_temp_evidence import discover
 from chatgpt_worker.scripts.verify_temp_evidence import verify
@@ -68,6 +68,8 @@ class TempEvidenceRetentionTests(unittest.TestCase):
         self.assertEqual(delivered["handoff"]["status"], "not_ready")
         with self.assertRaises(QueueConflict):
             reserve_handoff(delivered, "2026-1207", now)
+        with self.assertRaises(QueueConflict):
+            mark_handed_off(delivered, "2026-1207", now)
 
     def test_partial_delivery_requires_verified_delivery_metadata(self):
         now = datetime(2026, 12, 7, tzinfo=timezone.utc)
