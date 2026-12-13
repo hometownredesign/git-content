@@ -74,15 +74,22 @@ Mark an inaccessible prior local run `INCOMPLETE / NOT RESUMABLE`; after acquiri
 - Once Python is available, verify the checkpoint and re-hash saved candidates/screenshots before resuming. Resume the first incomplete phase and only the interrupted or digest-invalid QA units; keep completed, digest-matched evidence. Do not repeat source research, regenerate a candidate, or rerun a completed viewport check unless its input digest changed or the saved result is missing/invalid.
 - If the one recovery probe also fails or the service remains unavailable, stop only the Python-dependent work that cannot proceed. Continue every remaining task supported by the available tools, including source notes, GitHub reads/writes already authorized, packaging of saved files, and reporting. Deliver every existing verified file; do not claim a missing or unverified artifact. Report the exact last completed phase, the same run directory, complete versus interrupted artifacts/checks, and the next resumable phase. Do not loop retries or use another executor to bypass an explicit account cap. A completed check that actually reports Python/Playwright/Chromium unavailable follows the normal degraded-capability rules below, not this transient-recovery path.
 
-If a separate packaging, archive, or file-preparation tool is unavailable, this does not block a required upload: use the existing saved files and the direct per-file raw-byte-to-`create_blob` procedure in [the evidence contract](evidence-contracts.md). Do not wait for a bundle-building tool or ask the user to send another request. If the Python/data-analysis service itself is unavailable, follow the bounded recovery above; do not claim that an unattempted upload failed.
+A missing packaging/archive helper does not block publication. Use the
+per-file transfer and failure rules in [the evidence contract](evidence-contracts.md).
+If Python/data-analysis is unavailable, use the bounded runtime recovery above;
+do not classify an unattempted upload as a GitHub failure.
 
 For resilience to cell timeouts, separate generation, static validation, and browser QA into bounded batches. Generate and save one candidate at a time, then verify its saved bytes before proceeding. Prefer one candidate and one viewport/check group per cell; never combine all candidates, all viewports, repairs, and evidence packaging into one long cell. Save each check result and screenshot immediately and checkpoint before the next unit. Use `try/finally` for browser closure and checkpoint only after the associated output has been verified. A failure in one unit must not discard results already saved for other candidates or viewports.
 
 ### GitHub publication recovery
 
-Use the single per-file upload gate in [the evidence contract](evidence-contracts.md) for all candidate and required evidence blobs. Do not duplicate its byte-transfer procedure here. Track each file through `READ_VERIFIED → PAYLOAD_RETURNED → BLOB_CALL_ISSUED → BLOB_ID_RETURNED`; call GitHub immediately when the complete payload is returned, and record the actual result before moving to the next file. A missing path parameter, separate Python/GitHub runtimes, or an abbreviated preview is not a failure. `NOT ATTEMPTED` requires concrete evidence that no call could be issued, and a GitHub rejection requires an actual GitHub error response.
-
-If a payload is demonstrably omitted or truncated, use the bounded per-file recovery in the evidence contract and record the observed output limitation. A returned SHA difference from the locally computed Git blob SHA is diagnostic only; use the returned SHA in the tree and do not retry for that reason. Retry once only for an API error or missing/unusable SHA, then continue remaining independent files. Keep QA, evidence preparation, and other safe work moving after an upload failure. Do not create a partial required tree; commit only after all required files have usable returned blob IDs. Recheck the live lock before each private ref update and withhold the nonce until both private commits succeed.
+The [evidence contract](evidence-contracts.md) is the sole authority for
+candidate/evidence publication stages, payload preparation, immediate blob
+calls, retry limits, failure classification, branch-ref conflict recovery,
+and nonce authorization. Follow it without reproducing its upload state
+machine here. This runtime matrix governs runtime capability discovery,
+transient Python/tool-service recovery, and safe continuation when those
+capabilities are interrupted.
 
 ## Native QA implementation
 
