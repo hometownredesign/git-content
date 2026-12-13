@@ -668,9 +668,16 @@ class GitJobStore:
                 expires = datetime.fromisoformat(str(artifact["expires_at_utc"]).replace("Z", "+00:00"))
             except (KeyError, ValueError) as error:
                 raise QueueConflict("GitHub Actions artifact retention timestamps are invalid") from error
-            if (created.tzinfo is None or expires.tzinfo is None
-                    or expires.astimezone(timezone.utc) != created.astimezone(timezone.utc) + timedelta(days=7)):
-                raise QueueConflict("GitHub Actions artifact must expire exactly seven days after creation")
+            if created.tzinfo is None or expires.tzinfo is None:
+                raise QueueConflict("GitHub Actions artifact timestamps must include timezones")
+            actual_retention = expires.astimezone(timezone.utc) - created.astimezone(timezone.utc)
+            # GitHub owns the authoritative expiry timestamp. Validate that
+            # it is consistent with a seven-day retention setting without
+            # requiring exact timestamp arithmetic.
+            if actual_retention.total_seconds() <= 0 or not (
+                timedelta(days=6) <= actual_retention <= timedelta(days=8)
+            ):
+                raise QueueConflict("GitHub Actions artifact expiry is inconsistent with seven-day retention")
         elif evidence is not None:
             if not isinstance(evidence, dict):
                 raise QueueConflict("QA evidence metadata must be an object")
