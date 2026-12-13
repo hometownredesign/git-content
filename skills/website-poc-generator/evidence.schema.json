@@ -1370,7 +1370,7 @@
       "required": ["status", "finding"],
       "additionalProperties": false
     },
-    "quality_dimension": {
+    "quality_dimension_base": {
       "type": "object",
       "properties": {
         "status": {
@@ -1380,22 +1380,87 @@
         "evidence": {
           "type": "string",
           "minLength": 1
-        },
-        "indicators": {
-          "type": "object",
-          "minProperties": 1,
-          "additionalProperties": {"$ref": "#/$defs/quality_indicator"}
         }
       },
-      "required": ["status", "evidence", "indicators"],
-      "additionalProperties": false
+      "required": ["status", "evidence"]
+    },
+    "functional_quality_dimension": {
+      "allOf": [
+        {"$ref": "#/$defs/quality_dimension_base"},
+        {
+          "type": "object",
+          "properties": {
+            "indicators": {
+              "type": "object",
+              "properties": {
+                "navigation_and_links": {"$ref": "#/$defs/quality_indicator"},
+                "ctas_and_interactions": {"$ref": "#/$defs/quality_indicator"},
+                "responsive_accessibility": {"$ref": "#/$defs/quality_indicator"},
+                "forms_and_submission_behavior": {"$ref": "#/$defs/quality_indicator"}
+              },
+              "required": ["navigation_and_links", "ctas_and_interactions", "responsive_accessibility", "forms_and_submission_behavior"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["indicators"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "visual_quality_dimension": {
+      "allOf": [
+        {"$ref": "#/$defs/quality_dimension_base"},
+        {
+          "type": "object",
+          "properties": {
+            "indicators": {
+              "type": "object",
+              "properties": {
+                "hierarchy_and_scanability": {"$ref": "#/$defs/quality_indicator"},
+                "typography_and_spacing": {"$ref": "#/$defs/quality_indicator"},
+                "color_and_contrast": {"$ref": "#/$defs/quality_indicator"},
+                "composition_and_finish": {"$ref": "#/$defs/quality_indicator"},
+                "visual_relevance_and_template_identity": {"$ref": "#/$defs/quality_indicator"}
+              },
+              "required": ["hierarchy_and_scanability", "typography_and_spacing", "color_and_contrast", "composition_and_finish", "visual_relevance_and_template_identity"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["indicators"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "experience_quality_dimension": {
+      "allOf": [
+        {"$ref": "#/$defs/quality_dimension_base"},
+        {
+          "type": "object",
+          "properties": {
+            "indicators": {
+              "type": "object",
+              "properties": {
+                "orientation_and_next_steps": {"$ref": "#/$defs/quality_indicator"},
+                "content_flow": {"$ref": "#/$defs/quality_indicator"},
+                "affordance_and_feedback": {"$ref": "#/$defs/quality_indicator"},
+                "responsive_continuity": {"$ref": "#/$defs/quality_indicator"},
+                "motion_and_interaction_restraint": {"$ref": "#/$defs/quality_indicator"}
+              },
+              "required": ["orientation_and_next_steps", "content_flow", "affordance_and_feedback", "responsive_continuity", "motion_and_interaction_restraint"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["indicators"],
+          "additionalProperties": false
+        }
+      ]
     },
     "quality_dimensions": {
       "type": "object",
       "properties": {
-        "functional": {"$ref": "#/$defs/quality_dimension"},
-        "visual": {"$ref": "#/$defs/quality_dimension"},
-        "experience": {"$ref": "#/$defs/quality_dimension"}
+        "functional": {"$ref": "#/$defs/functional_quality_dimension"},
+        "visual": {"$ref": "#/$defs/visual_quality_dimension"},
+        "experience": {"$ref": "#/$defs/experience_quality_dimension"}
       },
       "required": ["functional", "visual", "experience"],
       "additionalProperties": false
