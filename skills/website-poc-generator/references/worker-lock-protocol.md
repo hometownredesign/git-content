@@ -3,7 +3,7 @@
 This document is the sole authority for assignment ownership and the generation
 lock lifecycle. It does not define candidate generation, publication, evidence,
 or nonce mechanics; those belong to the [generator skill](../SKILL.md) and
-[ evidence contract](evidence-contracts.md).
+[evidence contract](evidence-contracts.md).
 
 ## Queue and lock
 
