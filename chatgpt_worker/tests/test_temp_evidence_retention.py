@@ -93,7 +93,7 @@ class TempEvidenceRetentionTests(unittest.TestCase):
             }), encoding="utf-8")
             jobs = root / "private_automation/queue/generation/jobs"
             jobs.mkdir(parents=True)
-            (jobs / f"{job_id}.json").write_text(json.dumps({"job_id": job_id, "status": "assigned"}), encoding="utf-8")
+            (jobs / f"{job_id}.json").write_text(json.dumps({"job_id": job_id, "status": "assigned", "result_slug": "fixture-customer"}), encoding="utf-8")
             evidence = root / "evidence" / job_id / f"lock-{lock_id}"
             evidence.mkdir(parents=True)
             qa = json.dumps({"job_id": job_id, "lock_id": lock_id,
@@ -103,7 +103,7 @@ class TempEvidenceRetentionTests(unittest.TestCase):
                 "schema_version": 1, "job_id": job_id, "lock_id": lock_id,
                 "created_at_utc": "2026-11-27T00:00:00Z", "expires_at_utc": "2026-12-04T00:00:00Z",
                 "files": [{"path": f"evidence/{job_id}/lock-{lock_id}/native-qa.json",
-                           "bytes": len(qa), "sha256": hashlib.sha256(qa).hexdigest()}],
+                           "byte_count": len(qa), "sha256": hashlib.sha256(qa).hexdigest()}],
             }
             (evidence / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
             # Expiry is a worker-overlap boundary. The verifier can still
