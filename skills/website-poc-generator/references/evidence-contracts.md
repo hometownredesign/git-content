@@ -248,6 +248,17 @@ Record `schema_version`, `run_id`, `created_at`, `source_url`,
 finalized and accurately describes the checks attempted; it does not mean all
 quality checks passed.
 
+Include a top-level `improvement_log` array in every report. It is empty only
+when there are no shortcomings. For PARTIAL, it must contain actionable,
+machine-readable entries for every observed failed, blocked, unverified, or
+otherwise unmet quality check. Each entry identifies `candidate_slot`
+(`forty`, `landed`, or `story`), `category`, `severity`, `status`,
+`check`, `finding`, and `recommended_adjustment`. Distinguish candidate
+defects from runtime/harness limitations; recommend fixing the tool path rather
+than the candidate when the check could not run. The validator rejects a
+PARTIAL report with an empty log or a candidate with recorded shortcomings
+but no corresponding log entry.
+
 Keep one result for each template with final filename, byte count, SHA-256,
 candidate `delivery_status: "VERIFIED"`, the four required delivery-safety
 checks, static/browser checks when available, desktop/tablet/mobile results,
@@ -296,6 +307,17 @@ The wire format is:
   "source_url": "<queued-website-url>",
   "delivery_status": "VERIFIED",
   "native_qa_status": "PARTIAL",
+  "improvement_log": [
+    {
+      "candidate_slot": "forty",
+      "category": "browser_qa",
+      "severity": "medium",
+      "status": "BLOCKED",
+      "check": "browser_viewport_and_interaction_matrix",
+      "finding": "Mobile browser review could not run because the browser harness was unavailable.",
+      "recommended_adjustment": "Restore browser QA availability and rerun the mobile interaction checks."
+    }
+  ],
   "candidate_results": [
     {
       "slot_id": "forty",
@@ -360,7 +382,10 @@ viewport/check/quality-dimension PASS requirements only when the report claims
 overall PASS. For PARTIAL, preserve failed and incomplete quality findings
 without blocking evidence packaging. The Action repeats delivery validation
 from the committed private branch and constructs the manifest from the exact
-QA bytes. Never re-serialize the QA report during publication. If a delivery
+QA bytes. Because the complete QA report is copied unchanged, the structured
+improvement log is retained in both the private results repository and the
+validator-owned seven-day `temp` evidence package. This is the durable
+per-run record used to prioritize future worker/skill adjustments. Never re-serialize the QA report during publication. If a delivery
 integrity or safety assertion fails, withhold the nonce and record the exact
 failed assertion and last successful phase.
 A 22,620-character base64 payload is not itself a failure; call the GitHub
