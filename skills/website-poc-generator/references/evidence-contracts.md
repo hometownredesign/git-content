@@ -23,7 +23,7 @@ For queue work, publish the complete delivery set together to the assigned priva
 
 `results/<result_slug>/run-<job-id>-lock-<lock-id>/`
 
-**Storage separation is mandatory:** worker-owned candidate HTML and `native-qa.json` are committed only to private branch `chatgpt-worker`. The GitHub Actions verifier discovers the worker QA report from the lock-scoped `results/...` path, validates it, then creates a separate evidence package in its local workflow workspace. It uploads that package as a GitHub Actions artifact with seven-day retention and uses the same local files for finalization. Do not create, check out, push, or depend on the private `temp` branch for verifier evidence.
+**Storage separation is mandatory:** worker-owned candidate HTML and `native-qa.json` are committed only to private branch `chatgpt-worker`. The GitHub Actions verifier discovers the worker QA report from the lock-scoped `results/...` path, validates it, then creates a separate evidence package in its local workflow workspace. It uploads that package as a GitHub Actions artifact with seven-day retention. The separate finalizer job downloads the artifact and verifies it independently; it does not rely on the validator job's workspace. Do not create, check out, push, or depend on the private `temp` branch for verifier evidence.
 
 The publication set is exactly:
 - candidate-forty.html
