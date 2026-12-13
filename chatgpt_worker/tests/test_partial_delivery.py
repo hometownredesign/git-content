@@ -40,6 +40,10 @@ def make_report(root: Path, status: str = "PARTIAL") -> dict:
             "static_check_status": "PARTIAL" if status == "PARTIAL" else "PASS",
             "failures": ["Visual review incomplete."] if status == "PARTIAL" else [],
             "static_errors": [],
+            "quality_dimensions": {
+                name: {"status": "PASS" if status == "PASS" else "PARTIAL", "evidence": "Fixture assessment."}
+                for name in ("functional", "visual", "experience")
+            },
             "byte_count": len(payload),
             "sha256": hashlib.sha256(payload).hexdigest(),
             "viewports": [
