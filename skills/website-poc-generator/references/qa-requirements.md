@@ -7,11 +7,24 @@ This document defines the complete QA scope for this skill. Run only the exact-b
 In addition to the executable checks below, review all three quality
 dimensions for each candidate. All three are required acceptance criteria;
 they are not alternatives, and a high score in one cannot offset a weak
-result in another. Record a quality_dimensions object for each candidate in
-native-qa.json, with functional, visual, and experience entries. Each entry
-must include status: PASS and concise evidence tied to the actual candidate.
-If a dimension needs work, record the gap and repair it before assigning an
-overall PASS. If it cannot be meaningfully assessed, it is not a PASS.
+result in another. Record a `quality_dimensions` object for each candidate
+in `native-qa.json`, with `functional`, `visual`, and `experience`
+entries. Each dimension entry contains `status`, concise candidate-specific
+`evidence`, and an `indicators` object. Use these functional indicator keys:
+`navigation_and_links`, `ctas_and_interactions`,
+`responsive_accessibility`, and `forms_and_submission_behavior`. Use the
+visual rubric keys: `hierarchy_and_scanability`,
+`typography_and_spacing`, `color_and_contrast`,
+`composition_and_finish`, and
+`visual_relevance_and_template_identity`. Use the experience rubric keys:
+`orientation_and_next_steps`, `content_flow`,
+`affordance_and_feedback`, `responsive_continuity`, and
+`motion_and_interaction_restraint`. Every indicator records a status and a
+concise finding; include evidence paths when available. Each dimension must
+have status `PASS` and supporting evidence before the candidate can receive
+an overall PASS. If a dimension needs work, record the gap and repair it
+before assigning an overall PASS. If it cannot be meaningfully assessed, it
+is not a PASS.
 
 - **Functional quality:** Confirm that navigation, links, CTAs, responsive
   behavior, accessible controls, and represented interactions work as
