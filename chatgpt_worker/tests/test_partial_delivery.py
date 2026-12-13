@@ -11,6 +11,7 @@ from chatgpt_worker.scripts.publish_temp_evidence import (
     EvidenceError,
     _validate_qa,
     prepare_utf8_blob_payload,
+    verify_utf8_blob_readback,
 )
 
 
@@ -84,7 +85,7 @@ def make_report(root: Path, status: str = "PARTIAL") -> dict:
 
 
 class Utf8BlobPayloadTests(unittest.TestCase):
-    def test_utf8_payload_preserves_unicode_and_reports_byte_length(self):
+    def test_utf8_payload_preserves_unicode_and_six_improvement_entries(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "native-qa.json"
             report = {
@@ -95,18 +96,17 @@ class Utf8BlobPayloadTests(unittest.TestCase):
                         "category": "content",
                         "severity": "medium",
                         "status": "BLOCKED",
-                        "check": "unicode_copy_review",
-                        "finding": f"Reviewed café, naïve copy, and “smart quotes” for {slot}.",
+                        "check": check_name,
+                        "finding": f"Reviewed café, naïve copy, and “smart quotes” for {slot} ({check_name}).",
                         "recommended_adjustment": "Retain the verified UTF-8 wording — do not normalize or replace characters.",
                     }
                     for slot in SLOTS
+                    for check_name in ("copy_tone", "typography")
                 ],
             }
             expected_bytes = (json.dumps(report, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
             path.write_bytes(expected_bytes)
-
             content, metadata = prepare_utf8_blob_payload(path)
-
             self.assertEqual(content, expected_bytes.decode("utf-8"))
             self.assertEqual(content.encode("utf-8"), expected_bytes)
             self.assertEqual(metadata["byte_count"], len(expected_bytes))
@@ -114,7 +114,15 @@ class Utf8BlobPayloadTests(unittest.TestCase):
             self.assertNotEqual(metadata["character_count"], metadata["byte_count"])
             self.assertEqual(metadata["sha256"], hashlib.sha256(expected_bytes).hexdigest())
             self.assertEqual(metadata["encoding"], "utf-8")
-            self.assertEqual(len(report["improvement_log"]), 3)
+            self.assertEqual(len(report["improvement_log"]), 6)
+            readback = verify_utf8_blob_readback(content, expected_bytes)
+            self.assertTrue(readback["verified"])
+            self.assertEqual(readback["byte_count"], len(expected_bytes))
+            self.assertEqual(readback["sha256"], hashlib.sha256(expected_bytes).hexdigest())
+
+    def test_utf8_blob_readback_rejects_changed_text(self):
+        with self.assertRaises(EvidenceError):
+            verify_utf8_blob_readback("different", "original café".encode("utf-8"))
 
     def test_utf8_payload_rejects_invalid_bytes_without_replacement(self):
         with tempfile.TemporaryDirectory() as temp:
