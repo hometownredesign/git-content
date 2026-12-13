@@ -39,6 +39,22 @@ Do not execute the source-research or generation cells unless `output_storage_ok
 2. Is Python Run available, and can it read the exact saved bytes and calculate SHA-256?
 3. Is Playwright importable, and can it drive the worker's native Chromium executable? Playwright is the automation client; its managed browser download is not the browser for this worker. Locate only a browser installed in the worker environment, preferring an explicitly configured `CHROMIUM_PATH`, then `shutil.which()` for `chromium`, `chromium-browser`, `google-chrome`, `google-chrome-stable`, or `chrome`, then the platform's standard system-browser locations. Resolve the path, verify it exists and is executable, and reject paths inside a Playwright package or browser cache. Launch only that exact path with async Playwright, for example `await p.chromium.launch(headless=True, executable_path=native_chromium_path)`. Never call `p.chromium.launch()` without `executable_path`, and never fall back to Playwright's managed browser. Do not install or download a browser. Read `browser.version` and smoke-test with `page.set_content()`; do not use local HTTP navigation for this check. Record the resolved executable path and browser version. If no worker-installed executable is found or it fails to launch, record the discovery result and exact launch error, continue all independent static and delivery-safety checks, and mark browser-dependent checks BLOCKED. When all three candidates pass delivery safety and their exact bytes plus finalized QA report are committed, publish a PARTIAL report and send the nonce. Do not report browser PASS or overall QA PASS.
 4. Can the selected Chromium accept the exact HTML using `page.set_content()`, set 1440×900 and 390×844 viewports for the full check set, measure contact layout at 768×900, and save local QA screenshots? Screenshots remain local-only; the worker never uploads them.
+5. Can this exact worker invocation publish raw-byte payloads to the assigned
+   private repository? Inspect the actual GitHub tool inventory and the full
+   schema for the blob-creation action. Confirm that the exposed action accepts
+   the target repository, a string `content`, and `encoding: "base64"`.
+   Record the exact observed tool name, availability, required/optional
+   argument names, content type, supported encoding values, and any exposed
+   schema/version metadata in `evidence/run-state.json` under
+   `publication_capability`; carry the same observation into
+   `native-qa.json` `run_state_snapshot`. Sanitize the record: never include
+   credentials, tokens, headers, or unrelated account data. Do not infer
+   capability from a prior invocation or from the fact that GitHub is
+   connected. The evidence contract owns the exact inspection criteria and
+   publication flow. If the actual tool is present and schema-compatible,
+   proceed; do not require a local-path argument or a separate file bridge.
+   If inventory/schema inspection is unavailable, record the precise
+   limitation rather than declaring the tool absent.
 
 Use the active notebook event loop correctly: `await main()` when it is already running; do not call `asyncio.run()` in a running loop. Prefer `async with async_playwright() as p:` so the Playwright manager is cleaned up by its context manager. Close the browser in a `finally` block, but do not additionally call `p.stop()` from that pattern. Read `browser.version` as the documented string property, without calling or awaiting it. Do not wait for network idle. Record the observed capabilities once in `evidence/native-qa.json`; do not repeat an executed capability preflight during the same run.
 
