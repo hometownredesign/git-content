@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from chatgpt_worker.scripts.publish_temp_evidence import (
+from chatgpt_worker.scripts.build_evidence_artifact import (
     DELIVERY_SAFETY_CHECKS,
     EvidenceError,
     _validate_qa,
@@ -252,7 +252,7 @@ class RequiredFailureModeTests(unittest.TestCase):
     LOCK_ID = "00000000-0000-4000-8000-000000000002"
 
     def test_malformed_report_rejects_duplicate_json_keys(self):
-        from chatgpt_worker.scripts.publish_temp_evidence import _read_json
+        from chatgpt_worker.scripts.build_evidence_artifact import _read_json
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "native-qa.json"
             path.write_text('{"schema_version":1,"schema_version":1}', encoding="utf-8")
@@ -270,7 +270,7 @@ class RequiredFailureModeTests(unittest.TestCase):
 
     def test_expired_live_lock_is_rejected_before_publication(self):
         from datetime import datetime, timezone
-        from chatgpt_worker.scripts.publish_temp_evidence import _live_context
+        from chatgpt_worker.scripts.build_evidence_artifact import _live_context
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             inbox = root / "private_automation/queue/generation/current-todo"
