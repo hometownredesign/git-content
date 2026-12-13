@@ -8,6 +8,7 @@ on:
       - "chatgpt_worker/**"
       - "skills/website-poc-generator/**"
       - ".github/workflows/website-poc-partial-delivery-tests.yml"
+      - ".github/workflows/verify-worker-evidence.yml"
   workflow_dispatch:
 
 permissions:
