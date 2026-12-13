@@ -604,7 +604,8 @@ class GitJobStore:
             if hashlib.sha256(content).hexdigest() != candidate["sha256"]:
                 raise QueueConflict(f"Candidate SHA-256 for {slot} does not match the private file")
         evidence = result_record.get("qa_evidence")
-        if result_record.get("evidence_policy") == "private_temp_branch_7d":
+        evidence_policy = result_record.get("evidence_policy")
+        if evidence_policy == "private_temp_branch_7d":
             temp = result_record.get("evidence_temp")
             if not isinstance(evidence, dict) or evidence.get("filename") != "evidence/native-qa.json":
                 raise QueueConflict("Temporary evidence metadata must identify native-qa.json")
@@ -632,6 +633,44 @@ class GitJobStore:
             if (created.tzinfo is None or expires.tzinfo is None
                     or expires.astimezone(timezone.utc) != created.astimezone(timezone.utc) + timedelta(days=7)):
                 raise QueueConflict("Temporary evidence must expire exactly seven days after creation")
+        elif evidence_policy == "github_actions_artifact_7d":
+            if not isinstance(evidence, dict):
+                raise QueueConflict("GitHub Actions evidence metadata is missing")
+            expected_evidence_path = f"evidence/{job.get('job_id')}/lock-{lock_id}/native-qa.json"
+            if evidence.get("filename") != expected_evidence_path:
+                raise QueueConflict("GitHub Actions QA evidence path does not match the job and lock")
+            if (isinstance(evidence.get("bytes"), bool) or not isinstance(evidence.get("bytes"), int)
+                    or evidence["bytes"] < 1 or not isinstance(evidence.get("sha256"), str)
+                    or not re.fullmatch(r"[a-f0-9]{64}", evidence["sha256"])):
+                raise QueueConflict("GitHub Actions QA evidence digest metadata is invalid")
+            artifact = result_record.get("evidence_artifact")
+            if not isinstance(artifact, dict) or artifact.get("provider") != "github_actions":
+                raise QueueConflict("Completed result has no GitHub Actions artifact reference")
+            if (not isinstance(artifact.get("name"), str) or not artifact["name"].strip()
+                    or not isinstance(artifact.get("id"), (str, int))
+                    or not str(artifact["id"]).strip()
+                    or not isinstance(artifact.get("url"), str)
+                    or not artifact["url"].startswith("https://github.com/")):
+                raise QueueConflict("GitHub Actions artifact identity or URL is invalid")
+            expected_artifact_path = f"evidence/{job.get('job_id')}/lock-{lock_id}"
+            if (artifact.get("retention_days") != 7 or artifact.get("lock_id") != lock_id
+                    or artifact.get("path") != expected_artifact_path):
+                raise QueueConflict("GitHub Actions artifact retention, path, or lock metadata is invalid")
+            if (not isinstance(artifact.get("manifest_sha256"), str)
+                    or not re.fullmatch(r"[a-f0-9]{64}", artifact["manifest_sha256"])):
+                raise QueueConflict("GitHub Actions manifest digest metadata is invalid")
+            if (isinstance(artifact.get("file_count"), bool) or not isinstance(artifact.get("file_count"), int)
+                    or artifact["file_count"] < 1 or isinstance(artifact.get("total_bytes"), bool)
+                    or not isinstance(artifact.get("total_bytes"), int) or artifact["total_bytes"] < 1):
+                raise QueueConflict("GitHub Actions artifact size metadata is invalid")
+            try:
+                created = datetime.fromisoformat(str(artifact["created_at_utc"]).replace("Z", "+00:00"))
+                expires = datetime.fromisoformat(str(artifact["expires_at_utc"]).replace("Z", "+00:00"))
+            except (KeyError, ValueError) as error:
+                raise QueueConflict("GitHub Actions artifact retention timestamps are invalid") from error
+            if (created.tzinfo is None or expires.tzinfo is None
+                    or expires.astimezone(timezone.utc) != created.astimezone(timezone.utc) + timedelta(days=7)):
+                raise QueueConflict("GitHub Actions artifact must expire exactly seven days after creation")
         elif evidence is not None:
             if not isinstance(evidence, dict):
                 raise QueueConflict("QA evidence metadata must be an object")
@@ -652,3 +691,5 @@ class GitJobStore:
                     or not re.fullmatch(r"[a-f0-9]{64}", expected_sha)
                     or hashlib.sha256(content).hexdigest() != expected_sha):
                 raise QueueConflict("QA evidence digest does not match the private file")
+        elif evidence_policy is not None:
+            raise QueueConflict("Completed result uses an unsupported evidence policy")
