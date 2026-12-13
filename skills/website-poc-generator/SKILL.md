@@ -92,7 +92,7 @@ Generate and validate all four files locally before publication. Calculate each 
 
 After the four-file commit, read back all four committed files and verify exact byte equality, byte counts, SHA-256 values, Git blob IDs, report schema, job/lock identity, candidate references, and improvement-log completeness. Preserve the commit SHA, blob SHAs, and read-back results in the local checkpoint. If any one file fails verification, do not send the nonce. Resume from the last verified Git object using the evidence contract; do not regenerate already verified candidates or create a competing partial publication.
 
-Only after all four files are committed and independently read-back verified, and the live assignment/lock remains current, send the nonce once. The existing post-nonce GitHub validator is the authoritative independent certification stage: it retrieves the four committed files, independently verifies their raw byte counts, SHA-256 and Git blob identities, parses and validates native-qa.json, confirms the report's candidate digests match the committed HTML, checks the delivery-safety attestations and improvement_log, and then performs its existing manifest/evidence-package publication and verifier handoff. The validator must not generate or repair the worker's QA report. The worker must not claim completion until the existing verifier confirms the authoritative job record.
+Only after all four files are committed and independently read-back verified, and the live assignment/lock remains current, send the nonce once. The existing post-nonce GitHub validator is the authoritative independent certification stage: it retrieves the worker QA report and candidate files from the private results commit, verifies report and candidate byte counts/SHA-256 values, validates native-qa.json, confirms the report's candidate digests match the committed HTML, checks delivery-safety attestations and improvement_log, and then performs its existing manifest/evidence-package publication and verifier handoff. The worker verifies returned Git blob IDs and exact read-back before nonce delivery. The validator must not generate or repair the worker's QA report. The worker must not claim completion until the existing verifier confirms the authoritative job record.
 
 The worker's local screenshots and other diagnostic artifacts remain local-only. They are not part of the four-file publication set. The worker's QA report records what was actually checked; the GitHub validator independently certifies the committed bytes and report consistency. Visual, experience, browser, and other non-safety quality findings may produce PARTIAL, but they do not block delivery when all three candidates pass delivery-safety checks and all four files pass exact-byte publication verification. Delivery-safety failure, invalid ownership, missing files, report inconsistency, or unverifiable bytes blocks nonce delivery.
 
@@ -430,10 +430,12 @@ native-qa.json together in one tree/commit in the assigned private results
 directory. Verify all four returned blob IDs and exact read-back bytes before
 sending the nonce.
 
-The existing post-nonce validator independently checks all four committed
-files, validates the QA report and candidate digest references, certifies
-delivery safety and improvement-log completeness, and performs its existing
-manifest/evidence-package publication and verifier handoff. It does not
+The existing post-nonce validator independently checks the worker QA report
+and the three candidate files from the private results commit. It validates
+the report, compares each candidate's actual byte count and SHA-256 with the
+report, certifies delivery safety and improvement-log completeness, records
+the QA report's own byte count/SHA-256 in the evidence manifest, and performs
+its existing evidence-package publication and verifier handoff. It does not
 generate or repair the report. Do not add a separate pre-nonce finalizer,
 poller, or continuation worker.
 
