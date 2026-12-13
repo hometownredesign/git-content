@@ -101,51 +101,68 @@ For resilience to cell timeouts, separate generation, static validation, and bro
 
 ### GitHub publication recovery
 
-The [evidence contract](evidence-contracts.md) is the sole authority for
-candidate/evidence publication stages, payload preparation, immediate blob
-calls, retry limits, failure classification, branch-ref conflict recovery,
-and nonce authorization. Follow it without reproducing its upload state
-machine here. This runtime matrix governs runtime capability discovery,
-transient Python/tool-service recovery, and safe continuation when those
-capabilities are interrupted.
+Candidate HTML publication remains governed by the evidence contract and
+must use the actual inspected, authorized GitHub tool schema. Preserve exact
+candidate bytes, returned blob SHAs, read-back verification, and the
+non-forced branch-ref update protocol.
+
+The final QA report is not uploaded by the worker. A dedicated GitHub Actions
+QA finalizer is a mandatory preflight dependency. It must be present, enabled,
+and configured to trigger automatically from the candidate checkpoint commit,
+read the private candidate blobs and live queue/lock records, run the
+authoritative parser/browser QA, generate `native-qa.json`, and commit it
+beside the candidates. The existing post-nonce evidence validator is a
+separate later stage and cannot substitute for the QA finalizer.
+
+Before acquiring a production lock, record the finalizer workflow path,
+trigger, permissions, and enabled state from the current repository. If it
+cannot be inspected or lacks required permissions/runtime capabilities, stop
+before lock acquisition. Do not invent a workflow-dispatch action or assume
+one is available.
+
+After the candidate checkpoint commit, the worker does not transfer Python
+variables, local files, Library files, or report text into a GitHub connector.
+It waits for the finalizer associated with that candidate commit and checks
+the actual workflow result and committed report using supported read-only
+GitHub interfaces. The Action owns report generation, raw-byte byte-count and
+SHA-256 calculation, Git blob identity, commit, read-back, and report
+validation. A workflow marked successful without those exact checks is not
+sufficient.
+
+If the finalizer fails, preserve the candidate checkpoint and inspect the
+specific Action failure. Do not fall back to worker-side `create_blob`,
+`create_file`, Contents API, transcript copying, JSON reconstruction, or
+another executor. Correct the workflow or resume through the documented
+bounded Action recovery. Do not send the nonce until the finalizer's report
+commit and read-back verification pass.
 
 ### End-to-end publication continuation
 
-The evidence contract governs the complete publication transaction. This
-runtime matrix additionally requires that transient runtime/tool failures do
-not collapse a required delivery phase into a terminal job outcome.
+The evidence contract governs the complete publication transaction. The
+worker continues through candidate publication and waits for Action-owned QA
+finalization. It must not create or upload `native-qa.json` itself.
 
-Once the worker owns a valid lock and the actual publication capability
-preflight is READY, keep the same-run workflow moving through candidate
-publication, QA finalization, QA publication, and nonce authorization. A
-local Python-to-tool argument construction failure is not evidence that
-GitHub rejected the write. Re-read the saved bytes, rebuild the payload and
-argument object in a fresh bounded cell, validate byte count/SHA-256 and `content.encode("utf-8") == raw_bytes`, then make the corrected tool call immediately. Do not manually
-transcribe, interpolate, or reconstruct the payload from displayed output.
+The Action retrieves exact candidate bytes from GitHub, verifies the
+candidate blob IDs, byte counts, and SHA-256 values, runs QA against those
+same bytes, and generates the report in its own runner. It revalidates live
+assignment/lock ownership before committing the report. If ownership expires
+or changes, it stops without writing under the old lock. A fresh lock uses a
+new lock-scoped directory; unchanged candidate Git blobs may be referenced
+again without regeneration, and the Action creates a new report with the new
+lock ID.
 
-Use a durable operation ledger for blob, tree, commit, and ref-update steps.
-After every successful operation, persist its returned SHA and input digest.
-When a later operation fails, resume from the latest verified object and
-retry only the failed layer. For ambiguous API responses, inspect the target
-ref/path before deciding whether to retry. Apply this recovery equally to the
-final `native-qa.json`; do not leave it as a local-only artifact after
-candidate publication.
+Maintain a durable candidate publication ledger and finalizer run record.
+After successful operations, preserve candidate blob/commit SHAs, workflow
+run ID, report commit/blob SHAs, and exact read-back results. If a later phase
+fails, resume from the last verified object; do not regenerate verified
+candidates.
 
-If a runtime cell is interrupted, split the remaining operation into a
-smaller cell and resume from the checkpoint. If the invocation itself ends
-before delivery is complete, the next authorized invocation must revalidate
-the live job/lock and continue the same assignment from the first incomplete
-phase. Do not regenerate verified candidates, re-run completed digest-matched
-QA, or claim completion based on candidate publication alone.
-
-Do not use an unbounded retry loop. Use the bounded operation-specific
-correction in the evidence contract, then preserve the exact failure and
-continue independent safe work. A genuine runtime/account hard limit or lost
-lock may require yielding; ordinary construction errors and recoverable
-publication failures do not. After nonce publication, use read-only job-record
-status checks where available to distinguish awaiting verifier finalization
-from confirmed completion; never modify queue state or inspect downstream
-Actions.
+If the invocation is interrupted, the next authorized invocation revalidates
+the live job/lock and resumes the same assignment. Do not use an unbounded
+retry loop or attempt an unsupported transfer route. After nonce publication,
+use read-only job-record checks to distinguish awaiting verifier finalization
+from confirmed completion; never mutate queue state or inspect/manipulate
+downstream Actions.
 
 ## Native QA implementation
 
