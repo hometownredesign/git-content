@@ -320,7 +320,8 @@
         "evidence_index",
         "tool_availability",
         "failure_summary",
-        "status"
+        "status",
+        "delivery_status"
       ],
       "allOf": [
         {
@@ -1720,7 +1721,8 @@
         "html_bytes",
         "html_sha256",
         "final_status",
-        "finalized_at"
+        "finalized_at",
+        "delivery_status"
       ],
       "additionalProperties": true
     },
@@ -2172,7 +2174,8 @@
                   "BLOCKED",
                   "UNVERIFIED",
                   "REPAIRED",
-                  "RETESTING"
+                  "RETESTING",
+                  "PARTIAL"
                 ]
               },
               "qualifies_as_pass": {
@@ -2213,6 +2216,13 @@
                   "failed",
                   "superseded"
                 ]
+              },
+              "delivery_status": {
+                "type": "string",
+                "enum": [
+                  "VERIFIED",
+                  "UNVERIFIED"
+                ]
               }
             },
             "required": [
@@ -2228,7 +2238,8 @@
               "failed_check_ids",
               "failure_summary",
               "evidence_paths",
-              "retention"
+              "retention",
+              "delivery_status"
             ],
             "additionalProperties": true
           }
@@ -2239,6 +2250,61 @@
             "VERIFIED",
             "UNVERIFIED"
           ]
+        },
+        "delivered_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "delivered_slots": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "properties": {
+              "slot": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3
+                ]
+              },
+              "candidate_id": {
+                "type": "string"
+              },
+              "html_path": {
+                "type": "string"
+              },
+              "html_sha256": {
+                "type": "string"
+              },
+              "delivery_status": {
+                "type": "string",
+                "const": "VERIFIED"
+              }
+            },
+            "required": [
+              "slot",
+              "candidate_id",
+              "html_path",
+              "html_sha256",
+              "delivery_status"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "quality_incomplete_slots": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "uniqueItems": true
         }
       },
       "required": [
@@ -2259,7 +2325,11 @@
         "missing_slots",
         "continuation",
         "terminal_status",
-        "attempts"
+        "attempts",
+        "delivery_status",
+        "delivered_count",
+        "delivered_slots",
+        "quality_incomplete_slots"
       ],
       "allOf": [
         {
