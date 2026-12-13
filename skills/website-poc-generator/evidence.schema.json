@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Website POC structured evidence records",
-  "description": "Schema for the normalized evidence package emitted by the skill and by chatgpt_automation/scripts/package_website_poc.py after workflow-specific assembly. Native workflow diagnostics are also retained as raw evidence.",
+  "description": "Schema for normalized evidence records used by the skill and workflow packaging process. In queue-worker mode, the worker produces candidate HTML and `native-qa.json` plus local QA records; the validator GitHub Action validates committed inputs and creates and publishes the final manifest and evidence package. Native workflow diagnostics are also retained as raw evidence.",
   "oneOf": [
     {
       "$ref": "#/$defs/renderer_preflight"
