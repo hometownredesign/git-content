@@ -98,10 +98,14 @@ Distinguish **continue-work limitations** from **hard stops**. An optional sourc
 Failure-event records are **best-effort observability only**. They are never
 part of the production success/failure gate and must never block, delay,
 reverse, or otherwise influence the worker's primary workflow. The original
-job outcome and original failure always remain authoritative.
+job outcome and original failure always remain authoritative. A `PARTIAL`
+result is a successful candidate delivery with outstanding quality findings;
+do not write a failure event solely because quality checks failed, were
+blocked, or remain unverified.
 
-For a terminal `PARTIAL`, `BLOCKED`, or `FAIL` outcome, make one bounded,
-best-effort attempt to write a failure-event JSON record to the private
+For a terminal `BLOCKED` or `FAIL` outcome caused by a delivery blocker,
+make one bounded, best-effort attempt to write a failure-event JSON record to
+the private
 `hometownredesignsites/git-content-private` repository on branch
 `chatgpt-worker`:
 
@@ -126,7 +130,7 @@ Each event should be valid UTF-8 JSON with at least this schema:
   "lock_id": "<current-lock-id-or-null>",
   "customer": "<assigned customer name>",
   "result_slug": "<result slug or null>",
-  "outcome": "PARTIAL",
+  "outcome": "BLOCKED",
   "stage": "<specific failed phase>",
   "stop_code": "<specific stop code or null>",
   "error": {
