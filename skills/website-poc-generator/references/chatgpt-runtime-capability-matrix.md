@@ -42,7 +42,7 @@ Do not execute the source-research or generation cells unless `output_storage_ok
 5. Can this exact worker invocation publish raw-byte payloads to the assigned
    private repository? Inspect the actual GitHub tool inventory and the full
    schema for the blob-creation action. Confirm that the exposed action accepts
-   the target repository, a string `content`, and `encoding: "base64"`.
+   the target repository, a string `content`, and `encoding: "utf-8"`.
    Record the exact observed tool name, availability, required/optional
    argument names, content type, supported encoding values, and any exposed
    schema/version metadata in `evidence/run-state.json` under
@@ -118,8 +118,7 @@ preflight is READY, keep the same-run workflow moving through candidate
 publication, QA finalization, QA publication, and nonce authorization. A
 local Python-to-tool argument construction failure is not evidence that
 GitHub rejected the write. Re-read the saved bytes, rebuild the payload and
-argument object in a fresh bounded cell, validate byte count/hash/base64
-round-trip, then make the corrected tool call immediately. Do not manually
+argument object in a fresh bounded cell, validate byte count/SHA-256 and `content.encode("utf-8") == raw_bytes`, then make the corrected tool call immediately. Do not manually
 transcribe, interpolate, or reconstruct the payload from displayed output.
 
 Use a durable operation ledger for blob, tree, commit, and ref-update steps.
