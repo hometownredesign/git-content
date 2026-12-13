@@ -57,15 +57,15 @@ Run against each final saved HTML file and retain its byte count and SHA-256:
 
 A failed static check is a candidate failure. Never mark an unchecked static condition as PASS.
 
-Validate the QA harness before using it for candidate decisions. A Python exception during candidate construction, JavaScript syntax error, or exception in the evaluator is a `harness_error`, not a candidate pass or candidate failure. Stop only dependent checks; preserve completed results and screenshots for other candidates and viewports. Save results as bounded units (one candidate and one viewport/check group where practical), then checkpoint before starting the next unit. Fix the harness and rerun every affected check against the exact saved bytes. Make evaluator helpers tolerate unavailable computed colors and missing element rectangles; report an explicit unmeasurable or missing result instead of dereferencing `None` and aborting the run. A missing required page element is a candidate failure only after the evaluator returns that result cleanly. Keep errors/results isolated by candidate and viewport. For every harness error, retain exception type, message, traceback, candidate path and digest, viewport, affected check IDs, last completed unit, and the correction/recovery action. Do not rerun a deterministic harness exception unchanged; correct and smoke-test the harness first, then make one bounded rerun of the affected checks.
-
-Keep static-check construction simple: store template markers in a separate mapping, compute `template_signature_ok` for the current slot, then add that boolean to the checks dictionary. Avoid deeply nested inline dictionaries and generator expressions inside the main check dictionary; an unbalanced grouping delimiter can prevent the entire cell from running.
-
-When building the static result, calculate each value before creating the result mapping. For example, select the current slot's marker list, compute `signature_ok = all(marker in html for marker in markers[slot])`, then use the plain `"template_signature": signature_ok` entry. Do not embed the three-slot signature mapping inside a large dict literal. If a Python syntax error occurs, that cell did not execute and none of its intended outputs are valid.
-
-Before candidate rendering, both compile and execute the complete JavaScript measurement expression on a minimal fixture that includes the selectors and computed styles it expects. Retain and inspect the returned object before asserting; validate its schema and value types, then make assertions report the actual object when they fail. A JavaScript syntax check alone does not catch runtime mistakes such as returning an undefined shorthand property (`cta` when only `ctas` exists). If a fixture assertion fails, inspect the evaluator, fixture markup/styles, and actual returned values before changing either; do not loosen the assertion or alter the fixture merely to make the smoke test pass. Until the fixture and returned values have been inspected and corrected, classify the failure as a harness/fixture issue, not a candidate failure. Confirm optional/missing elements and unparseable colors yield explicit unavailable values rather than exceptions. Any evaluator exception is a harness error; repair it and rerun all affected candidate/viewport checks.
-
-Keep QA helper dependencies and types explicit. Define a helper in the same cell as its caller, or, when using `exec()`, populate and verify its global namespace before invocation. Pass individual result fields to typed helpers (for example, a CSS color string to a color parser), not an entire browser-result dictionary. Use `Path / filename` for screenshot paths; parenthesize string composition before joining. Avoid late HTML/CSS patch cascades: prefer correcting the original fragment builder; if a unique replacement is needed, assert one exact match and that the resulting source changed before saving.
+The QA harness is part of the runtime and must be validated before its
+results are used. Follow the harness-construction, smoke-test, bounded-cell,
+error-isolation, and recovery requirements in
+[the runtime capability matrix](chatgpt-runtime-capability-matrix.md).
+A harness exception is neither a candidate pass nor a candidate failure;
+preserve completed results, identify affected checks, and rerun them only
+after correcting and smoke-testing the harness. This document defines the
+required QA checks and result interpretation, not a second implementation
+manual for the Python/JavaScript harness.
 
 An `asyncio.CancelledError` or notebook-level cancellation means the QA matrix was interrupted. Record it as incomplete, not as a candidate pass/failure. Close browser resources in `finally`, do not present partial outputs as complete evidence, and resume only with a bounded clean rerun after addressing the interruption cause.
 
