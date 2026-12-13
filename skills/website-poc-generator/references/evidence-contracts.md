@@ -54,8 +54,9 @@ unchanged Python result as the next tool argument is the required handoff; it
 is the intended route and does not require a separate file bridge.
 A presumed size or encoding limitation is not a reason to skip the call.
 
-After full QA, publish the finalized `native-qa.json` to the same lock-scoped
-private results run directory as the three candidate files:
+After candidate delivery is verified, complete as much QA as the current
+runtime safely supports and publish a finalized `native-qa.json` to the same
+lock-scoped private results run directory as the three candidate files:
 
 `results/<result_slug>/run-<job-id>-lock-<lock-id>/native-qa.json`
 
@@ -73,15 +74,17 @@ package before invoking the existing verifier. The weekly Action continues
 pruning expired entries. Never create a new evidence branch or put customer
 data in the public repository.
 
-After QA passes, publish the final `native-qa.json` with the three candidate
-files in a lock-scoped commit on the existing private results branch. These
-four files are the complete worker publication set. Do not upload local
-screenshots, `index.md`, `run-state.json`, archives, or other sidecars. If a
-required write explicitly fails or returns no blob SHA, correct the request and
-retry once.
-Withhold the nonce until the candidate and QA report commit succeeds. The
-workflow validates and publishes the QA evidence package before finalization;
-the worker does not report the job complete.
+After the delivery gate and available QA review, publish the final
+`native-qa.json` with the three candidate files in a lock-scoped commit on the
+existing private results branch. These four files are the complete worker
+publication set. Do not upload local screenshots, `index.md`, `run-state.json`,
+archives, or other sidecars. If a required write explicitly fails or returns
+no blob SHA, correct the request and retry once.
+Withhold the nonce only when candidate delivery safety, exact-byte integrity,
+the QA report shape, or either required commit is not verified. Do not withhold
+it merely because visual/experience quality checks failed or remain unverified.
+The workflow validates and publishes the QA evidence package before
+finalization; the worker does not report quality approval.
 
 ### No bundle or packaging prerequisite
 
@@ -239,30 +242,50 @@ run.
 ## `native-qa.json`
 
 Record `schema_version`, `run_id`, `created_at`, `source_url`,
-`runtime_profile: "chatgpt_native"`, `native_qa_status`, and the exact
-`job_id` and current `lock_id` for queue work. Include one result for each
-template with final filename, byte count, SHA-256, static checks, browser and
-version when available, desktop/tablet/mobile results, interactions,
-screenshots, failures, and repairs. Record Python, Playwright, Chromium,
-rendering, byte-integrity, and screenshot capabilities actually used.
+`runtime_profile: "chatgpt_native"`, `native_qa_status`, top-level
+`delivery_status: "VERIFIED"`, and the exact `job_id` and current
+`lock_id` for queue work. `finished_checks: true` means the report is
+finalized and accurately describes the checks attempted; it does not mean all
+quality checks passed.
 
-Keep the required verifier fields at the top level and include these additional
-sections in the same JSON: `source_summary` (verified facts, sources, and
-limitations), `repair_history` (all candidate repairs and their before/after
-digests), and `run_state_snapshot` (job/lock IDs, last completed phase,
-publication states, and next recovery action). These sections consolidate
-information that used to be split across files. They do not change the
-verifier's required top-level QA shape.
+Keep one result for each template with final filename, byte count, SHA-256,
+candidate `delivery_status: "VERIFIED"`, the four required delivery-safety
+checks, static/browser checks when available, desktop/tablet/mobile results,
+interactions, screenshots, failures, and repairs. The delivery-safety checks
+are exactly:
+- `truthful_source_grounded_content`
+- `core_contact_actions_safe`
+- `no_unsafe_forms_or_file_upload`
+- `standalone_html_document`
 
-Keep the complete candidate results required by the verifier inline in
-`native-qa.json`; do not replace them with sidecar references. It must include
-`finished_checks: true`, `job_id`, `lock_id`, a source URL matching the queued
-website, and `native_qa_status: "PASS"`. `candidate_results` must contain
-Forty, Landed, and Story exactly once. Match the verifier's wire format below;
-semantically equivalent fields such as `final_filename`, separate
-`desktop`/`tablet`/`mobile` objects, or `required_check_ids` do not satisfy it.
-The public finalizer reads the named fields and rejects a report that uses a
-different shape.
+Each delivery-safety check must have `status: "PASS"` and a concise finding.
+The validator independently verifies all three files exist, exact byte counts
+and SHA-256 values, and HTML5 UTF-8/document-root integrity. The worker's
+delivery-safety attestations additionally confirm truthful content, safe core
+contact actions, and no unsafe form or upload behavior. A failure or inability
+to verify any delivery-safety check blocks the nonce.
+
+Quality QA is separate. `native_qa_status: "PASS"` is allowed only when all
+required static and browser checks and all three quality dimensions pass for
+all three exact candidate digests. Use `native_qa_status: "PARTIAL"` whenever
+the three candidates pass the delivery-safety gate but any visual, experience,
+functional quality, static quality, browser, or runtime check fails, is
+blocked, or remains unverified. Preserve the actual status and findings;
+never turn a failed or unrun check into PASS. Candidate `status` may be
+`PASS` or `PARTIAL`; `static_check_status` and individual viewport/check
+statuses retain their actual outcomes. Include incomplete or failed viewport
+results when known, but a PARTIAL report does not require all three viewports
+to have completed.
+
+Keep the complete candidate results inline in `native-qa.json`; do not
+replace them with sidecar references. Include `source_summary` (verified
+facts, sources, and limitations), `repair_history` (repairs actually made
+and before/after digests), and `run_state_snapshot` (job/lock IDs, last
+completed phase, publication states, and next recovery action). Preserve
+detailed QA fields when available. Only write PASS for a check that actually
+ran and passed.
+
+The wire format is:
 
 ```json
 {
@@ -271,26 +294,34 @@ different shape.
   "job_id": "<live-job-id>",
   "lock_id": "<live-lock-id>",
   "source_url": "<queued-website-url>",
-  "native_qa_status": "PASS",
+  "delivery_status": "VERIFIED",
+  "native_qa_status": "PARTIAL",
   "candidate_results": [
     {
       "slot_id": "forty",
       "template": "Forty",
-      "status": "PASS",
-      "static_check_status": "PASS",
-      "failures": [],
+      "delivery_status": "VERIFIED",
+      "delivery_checks": [
+        {"name": "truthful_source_grounded_content", "status": "PASS", "finding": "Source-grounded business content."},
+        {"name": "core_contact_actions_safe", "status": "PASS", "finding": "Only verified, working contact actions."},
+        {"name": "no_unsafe_forms_or_file_upload", "status": "PASS", "finding": "No upload controls or unsupported submission behavior."},
+        {"name": "standalone_html_document", "status": "PASS", "finding": "Complete UTF-8 HTML5 document."}
+      ],
+      "status": "PARTIAL",
+      "static_check_status": "PARTIAL",
+      "failures": ["Visual review incomplete."],
       "static_errors": [],
       "filename": "candidate-forty.html",
-      "byte_count": 0,
+      "byte_count": 1234,
       "sha256": "<sha256-of-exact-final-html-bytes>",
       "viewports": [
         {"name": "desktop", "status": "PASS", "errors": []},
-        {"name": "tablet", "status": "PASS", "errors": []},
-        {"name": "mobile", "status": "PASS", "errors": []}
+        {"name": "tablet", "status": "UNVERIFIED", "errors": []},
+        {"name": "mobile", "status": "BLOCKED", "errors": ["Browser unavailable."]}
       ],
       "checks": [
         {"name": "exact_saved_bytes_and_static_requirements", "status": "PASS"},
-        {"name": "browser_viewport_and_interaction_matrix", "status": "PASS"},
+        {"name": "browser_viewport_and_interaction_matrix", "status": "BLOCKED"},
         {"name": "rendered_template_credits_absent", "status": "PASS"}
       ]
     }
@@ -299,38 +330,34 @@ different shape.
 ```
 
 The example shows one candidate; include exactly three entries and substitute
-the corresponding values for `forty`, `landed`, and `story`, with their exact
-final filenames. `byte_count` and `sha256` must describe the frozen HTML bytes
-that were QA-tested and uploaded. Preserve the detailed QA fields (browser,
-interactions, screenshots, repairs, and per-check evidence) alongside these
-required fields; do not replace the required fields with a summary or sidecar
-reference. Only write `PASS` for a check that actually ran and passed.
+the corresponding slot, template, and filename for Forty, Landed, and Story.
+The three candidate files must have exact byte counts and SHA-256 values. For
+an overall PASS, all three candidate statuses and static statuses must be
+PASS, all failures arrays empty, all desktop/tablet/mobile viewports PASS with
+empty errors, and all three required quality checks PASS. For PARTIAL, keep
+actual findings and statuses; do not require all quality checks or viewports
+to pass.
 
-Before publishing the QA report or sending the nonce, perform a local shape gate
-on the saved `native-qa.json`: require `finished_checks` to be boolean `true`;
-require the exact job, lock, and source host; require the three unique lowercase
-`slot_id` values; require `status` and `static_check_status` to be `PASS`, both
-failure arrays to be empty, and `filename`, `byte_count`, and `sha256` to match
-each final HTML file; require exactly the three named passing viewports with
-empty `errors`; and require the three exact passing check names above. Reject
-malformed JSON, duplicate object keys, trailing non-whitespace data, invalid
-required structures, or candidate digest mismatches. Save and parse the JSON
-again after writing it. If a value is wrong, correct the report from actual
-saved QA results and rerun the full gate. Do not silently sanitize or repair
-ambiguous JSON in the Action; it must report the exact failed assertion.
+Before publishing, parse the saved report with duplicate-key rejection and
+validate the job/lock/source host, top-level delivery status, three unique
+slots, exact filenames, four passing delivery-safety checks per candidate,
+candidate delivery statuses, byte counts, and SHA-256 values. Require all
+strict quality checks only when `native_qa_status` is PASS. Save and parse
+the JSON again after writing it. Never silently sanitize ambiguous JSON.
 
 ### Worker QA report integrity gate
 
 Read `native-qa.json` and each candidate as raw bytes. Validate UTF-8 JSON with
-duplicate-key rejection, then verify the job/lock identity, source host,
-required candidate slots, filenames, statuses, viewport results, check names,
-byte counts, and SHA-256 values against the exact saved HTML. The worker
-publishes only the QA report with the candidates; it does not create or upload
-a manifest. The Action repeats the QA/candidate checks from the committed
-private branch and constructs the manifest from the exact QA bytes. Never
-re-serialize the QA report during publication. If any integrity check fails,
-withhold the nonce and record the file, failed assertion, observed values, and
-last successful phase in the run checkpoint.
+duplicate-key rejection, then verify job/lock identity, source host, the
+three unique slots, exact filenames, delivery-safety attestations, byte counts,
+and SHA-256 values against the exact committed HTML. Apply the additional
+viewport/check/quality-dimension PASS requirements only when the report claims
+overall PASS. For PARTIAL, preserve failed and incomplete quality findings
+without blocking evidence packaging. The Action repeats delivery validation
+from the committed private branch and constructs the manifest from the exact
+QA bytes. Never re-serialize the QA report during publication. If a delivery
+integrity or safety assertion fails, withhold the nonce and record the exact
+failed assertion and last successful phase.
 A 22,620-character base64 payload is not itself a failure; call the GitHub
 tool with the full file. Only an explicit tool error should block the write.
 
