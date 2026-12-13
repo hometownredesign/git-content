@@ -68,7 +68,7 @@ Required: existing business website URL. If absent, ask only for the URL before 
 
 Optional: business name when unclear; additional source URLs or user facts; output directory or naming preference. Reuse facts already provided in the conversation; do not ask the user to repeat them.
 
-For a queue-worker invocation, after refreshing the instructions above, read the current private assignment and acquire the one global `current-todo/in-progress.json` lock before production work. Set `worker_id` to a freshly generated UUID for the invocation acquiring the lock; it is not a stable runtime or account identifier. Store account display name/email separately and use `null` when unavailable. Use a separate UUID for `lock_id`. Preserve the same job and lock IDs throughout the run. If a lock for the same still-assigned job has expired, any worker may reclaim it by replacing it atomically with fresh invocation and lock UUIDs; see [the lock protocol](references/worker-lock-protocol.md). After the minimum pre-upload gate, publish the three exact HTML files first so a later interruption does not lose them, then complete native QA and publish evidence. Checkpoint each completed phase locally so a transient tool or runtime interruption resumes at the first incomplete phase. A standalone skill run without queue context may omit queue identifiers.
+For queue work, follow the ordered worker lifecycle in [the generation worker contract](../../chatgpt_worker/GENERATION_WORKER_CONTRACT.md). The [single-lock protocol](references/worker-lock-protocol.md) is authoritative for assignment ownership, lock identity, lease, resume, reclaim, and fencing. The [evidence contract](references/evidence-contracts.md) is authoritative for candidate checkpointing, exact-byte publication, evidence, digests, retries, and nonce. A standalone skill run without queue context may omit queue identifiers.
 
 ## Workflow
 
@@ -80,17 +80,11 @@ This is the run state machine: **refresh instructions → confirm assignment →
 
 In queue mode, after confirming the assigned job but **before acquiring or replacing the global lock**, perform a fresh output/Python preflight and inspect the actual GitHub tool schema. The publication route is `READY` only if the available `create_blob` action accepts base64 `content`. If the action or field is absent, record the observed schema and stop before acquiring a new lock or generating production candidates. If the route is available, do not seek a separate file bridge: Python reads the saved file and its returned base64 string is the GitHub call argument.
 
-After the minimum candidate gate, process each candidate through `READ_VERIFIED → PAYLOAD_RETURNED → BLOB_CALL_ISSUED → BLOB_ID_RETURNED` using [the evidence contract](references/evidence-contracts.md). **When a complete payload is returned, the next operation must be the actual `create_blob` call with that exact string as `content` and `encoding: base64`.** Do not do more QA, package files, write a status report, or end the run between payload return and the call. Use the blob SHA returned by GitHub as the tree entry whenever the call succeeds. A difference from the locally computed Git blob SHA is diagnostic only; it does not block the candidate tree or nonce. The server verifier assesses the committed HTML. Retry an actual API error or missing blob SHA once; if no usable blob ID is returned after that, block that file. Never call an unissued operation a GitHub rejection. A missing path argument, separate runtimes, payload-as-string handoff, or a truncated preview is not evidence that the call is unavailable. Do not make synthetic repository writes. `PUBLICATION_TOOL_UNAVAILABLE` is allowed only when the actual schema lacks the required field or an actual output/call demonstrates a concrete payload limit; record that evidence. If resuming a held lock, preserve safe work and continue while the lock authorizes writes.
+Use [the evidence contract](references/evidence-contracts.md) for candidate and evidence publication, exact-byte transfer, returned Git blob SHA handling, bounded retries, and nonce authorization. Do not restate or improvise those mechanics here; the evidence contract is the sole detailed authority.
 
 Do not infer this invocation's capabilities from a prior worker's failure. If a momentary rate limit prevents the output preflight cell from running, continue read-only assignment checks and source research while respecting its retry interval, then rerun a fresh minimal output-canary cell up to the three-attempt limit in the runtime matrix. Do not acquire/replace a lock, generate candidates, or write production state until required preflight checks pass. If the service explicitly reports an account-quota reset window, do not retry during that window or acquire a lock; leave the assignment available for the normal scheduled workflow. Before source research, create a fresh writable output directory and perform one marker write/read/delete. Check Python, Playwright, and worker-installed native Chromium once using the explicit executable-path procedure in the runtime matrix; never launch Playwright's managed browser. In queue mode, follow [the single-lock workflow](references/worker-lock-protocol.md). For exact-byte upload, retries, and response handling, follow [the evidence contract](references/evidence-contracts.md); for handoff failures and same-run recovery, follow [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). Perform only the in-session QA in [QA requirements](references/qa-requirements.md), using short, phase-specific Python cells. Validate QA code; distinguish harness errors from candidate failures; checkpoint results per candidate and viewport; and rerun affected checks against exact saved bytes after corrections. Do not fetch GitHub runner chunks, transfer repository scripts into Python Run, invoke workflow validators, or attempt the official 27-check suite. Test exact saved bytes at 1440×900 and 390×844; also measure contact layout at 768×900. Tie every result and screenshot to its SHA-256. When a contact form exists, capture and inspect focused desktop and mobile contact screenshots. If QA capability is unavailable while storage is available, continue safe generation and report only dependent checks as BLOCKED.
 
-For a queue-worker invocation, read the live private `current-todo/assignment.json` and process only that assigned customer. Acquire the single global `current-todo/in-progress.json` lock with a fresh UUID and a non-forced update to the existing private branch. The lock records the customer name and worker account display name/email when available. The same account may resume its own unexpired lock with the exact existing `lock_id`; do not rewrite a live lock or overlap another invocation in that account. If the lock is expired and still names the same assigned job, any account may atomically replace it with a fresh UUID lock using a non-forced update. If the update conflicts, reread the assignment and lock: stand down if a different unexpired lock won; if the same expired lock remains on the same assigned job, rebuild the replacement commit from the latest branch head and retry with a fresh lock ID. Never replay a stale commit, reuse or manually delete an expired lock. The lock expires 90 minutes after it starts; there is no renewal. This is a hard processing limit, and a worker must stop publishing once its lock is no longer current. The public dispatcher leaves expired locks and assignments in place; worker reclaim does not depend on dispatcher cleanup. The verifier owns successful completion and lock removal. Never claim another job, clear or extend a lock, inspect downstream Action runs, or update completion state.
-
-If a production attempt is resumed in a different chat/account/runtime, do not require access to the previous runtime's local directory. Follow the staged production-recovery rule in the runtime capability matrix. Candidate files present without an evidence manifest or signal are a provisional checkpoint: fetch and rehash them, then finish full QA on those exact bytes; apply and upload a correction only while evidence and signal are still absent. Once full QA passes, freeze the candidate bytes and publish matching evidence. If full QA and evidence are already published but the signal is absent, verify their exact digests and send only the signal. If local work is unavailable and no reusable candidate checkpoint exists, use a verified attached package or start a fresh local run only after rereading the live assignment and successfully resuming or acquiring its lock under the lock protocol. Do not require confirmation that a previous process has stopped before reclaiming an expired lock: successful replacement fences the old lock, and the old invocation must stop publishing. Never reuse an old local path or hash, modify the assignment, or select a different job.
-
-Image prefetch is not a prerequisite for generation or native QA. For Wix, preserve the discovered rendition URL in evidence and canonicalize its observed `/media/<asset-id>/v1/...` path to `/media/<asset-id>` in production HTML; never embed image bytes. Do not repeat known Wix retrieval probes for this runtime profile. Keep image-content status UNVERIFIED when pixels are unavailable, but do not let this block static, layout, geometry, contrast, or interaction QA. Screenshots with missing images are layout-only and cannot support claims about image relevance, crop, resolution, or alt accuracy. Never request credentials, submit a business form, or change the source site.
-
-### Access failures: recover and continue
+For queue ownership, lock acquisition/resumption, expiry, reclaim, and fencing, follow [the single-lock protocol](references/worker-lock-protocol.md). For staged continuation after an interruption, follow [the runtime capability matrix](references/chatgpt-runtime-capability-matrix.md) together with the [evidence contract](references/evidence-contracts.md). The worker contract defines the overall ordered lifecycle and prohibited downstream actions.\n\n### Access failures: recover and continue
 
 Do not treat a blocked website, unavailable Web Search tool, or failed remote-image load as an automatic stop for the run. Follow the bounded fallback in [source research and contact rules](references/source-research.md), record which routes were actually tried, and use only facts supported by the assignment or captured sources. Omit unknown services, locations, contact details, claims, and form fields; never fill gaps with guesses. A source URL or category fallback already allowed by the image policy remains usable when this runtime cannot fetch it; do not require `naturalWidth > 0`, pixel inspection, or a license check before generating. Image bytes, pixels, relevance, and resolution are informational and may remain UNVERIFIED; they do not block candidate generation or native QA. If no suitable source or approved fallback image exists, use full-bleed CSS/color treatments for the hero and visual panels; do not stretch a small image or substitute an unrelated photo. This image-free visual fallback is a complete candidate design, not a partial result or permission request. If an image is unavailable, classify screenshots as layout-only and continue all required checks, using section geometry and computed contrast for the CSS treatment.
 
@@ -200,9 +194,7 @@ Before the full browser QA, save and reread all three candidate HTML files, then
 
 Correct any failed item and rerun the entire gate against the exact saved bytes. Record each candidate's byte count, SHA-256, assigned signature, palette result, attribution result, and gate status in the run checkpoint. Only after all three pass may the worker publish them as the provisional checkpoint. This gate is intentionally stricter than basic HTML rendering: a browser rendering successfully does not establish that the three required designs are distinct or correctly assigned.
 
-For queue work, **immediately after the minimum pre-upload gate, make the required `create_blob` calls for all three HTML files**, one at a time, before beginning full browser QA: `results/<result_slug>/run-<job-id>-lock-<lock-id>/`. Use each successful returned blob SHA in the tree even if it differs from the locally computed Git blob SHA. Retry only an actual API error or missing blob SHA. If all three usable blob IDs are returned, attempt the provisional candidate tree, commit, and non-forced ref update. Continue full QA and evidence preparation while the lock authorizes work. The server verifier performs the final HTML validity check. A local-only candidate set may be delivered as `PARTIAL`, but it is not a completed or verifier-ready production run.
-
-### 4. Full native QA, review, and repair
+For queue publication, follow the exact ordering and transfer procedure in [the evidence contract](references/evidence-contracts.md). The minimum candidate gate above remains this skill's responsibility; do not duplicate upload, digest, or retry mechanics here.\n\n### 4. Full native QA, review, and repair
 
 Apply [QA requirements](references/qa-requirements.md) to each candidate and exact final bytes. Run checks in bounded units—one candidate and one viewport/check group per Python cell where practical—and save the result and checkpoint immediately after each unit. A failure or timeout for one candidate/viewport must not erase previously saved results. Record whether it was a candidate check failure, harness error, or interrupted tool call, with the candidate digest and viewport. Repair every safe, independently verifiable native QA failure before packaging, even when image pixels are unavailable. A request to preserve candidate HTML means keep its verified content and design intact; it does not prohibit a narrow repair that QA proves necessary. Do not stop or ask for permission merely because a repair changes bytes. Apply only bounded repairs and slot-specific retries as defined in [recovery procedures](references/recovery-procedures.md). Record the before/after digest, update the provisional candidate publication under the current lock, and rerun all required static and browser checks for changed bytes. Update the evidence and manifest to match the repaired final candidates before signaling.
 
@@ -210,107 +202,32 @@ Run only the native static and Chromium checks in [QA requirements](references/q
 
 ### 5. Package evidence and decide completion
 
-Publish one composite `native-qa.json` and its separate `manifest.json`. Keep the verifier-required QA fields at the top level; include `source_summary`, `repair_history`, and `run_state_snapshot` sections in that same JSON. Keep mutable `run-state.json` and readable `index.md` local-only, and do not create or upload separate `repairs.json`, `run-state.json`, or `index.md` evidence blobs. The manifest lists only `native-qa.json` and is uploaded as the second required blob. Use the same per-file upload gate for both. Before upload, run the fail-closed [evidence integrity gate](references/evidence-contracts.md#pre-publication-evidence-integrity-gate) on the exact saved QA and manifest bytes; malformed JSON, incorrect candidate digests, or mismatched manifest byte counts/SHA-256 values block both the evidence ref update and nonce. Do not let the validator silently sanitize files. A ZIP or file-preparation tool is optional and must never gate publication. A generic analysis-service error is not an upload result: follow the bounded same-invocation recovery in [the runtime matrix](references/chatgpt-runtime-capability-matrix.md), and do not wait for a new user request. Respect explicit quota/reset restrictions; never bypass them by switching tools, executors, or workers.
+Use [the evidence contract](references/evidence-contracts.md) as the sole
+authority for the composite QA report, manifest shape, evidence integrity
+gate, exact-byte upload procedure, seven-day retention, retry behavior, and
+nonce conditions. The required QA fields and candidate results must match
+that contract exactly. Do not create sidecar evidence files or change the
+wire format locally.
 
-Follow [the ChatGPT-native deliverable and evidence contract](references/evidence-contracts.md). Run the in-session static checks and available Chromium checks from [QA requirements](references/qa-requirements.md); do not run repository validators. Report one `native_qa_status` for the actual ChatGPT QA scope, plus the informational `image_content_status`. `native_qa_status: PASS` means the exact final files passed every required static and executable browser check in this skill; it does not claim image pixels were reviewed. If browser capability is unavailable, deliver the candidates with `native_qa_status: PARTIAL` when static checks pass and rendered checks are blocked. Use `BLOCKED` only when exact candidate bytes or basic QA execution are unavailable; use `FAIL` for an executed required check that remains failed.
+Report the actual ChatGPT-native QA scope. `native_qa_status: PASS` means the
+exact final files passed every required static and executable browser check in
+this skill; it does not claim image pixels were reviewed. If browser capability
+is unavailable, use `PARTIAL` when static checks pass and rendered checks are
+blocked. Use `BLOCKED` only when exact candidate bytes or basic QA execution
+are unavailable; use `FAIL` for an executed required check that remains
+failed.
 
 ### 6. Save and report
 
-Save the three standalone HTML candidates and required evidence in the run
-output directory. Preserve the live assignment's job ID and lock ID in
-evidence. Never select or claim a different job. Acquire and retain the single
-global lock described in the worker lock reference.
+Save the three standalone HTML candidates and local run checkpoint in the run
+output directory. Preserve the live assignment's job ID and current lock ID.
+Never select or claim another job. For queue work, the evidence contract owns
+the publication sequence and the public signal; the public verifier owns job
+completion and lock/inbox cleanup. Stop after the signal update. Report the
+actual QA result, published paths, local-only deliverables, and exact blockers.
+Do not inspect Actions, update queue completion state, promote, deploy, or
+perform the `content-post` handoff.
 
-After full native QA passes, freeze the candidate files and **publish the
-complete required evidence package** and its seven-day manifest as one commit
-to the existing private `temp` branch under
-`evidence/<job-id>/lock-<lock-id>/`. Keep all verifier-required QA results
-inline in `native-qa.json`; do not split them into sidecars. For each required
-candidate or evidence file, compute the local byte count and SHA-256 needed by
-the QA report or manifest, compute the expected Git blob SHA from those same
-raw bytes, base64-encode the bytes, and pass that value to GitHub
-`create_blob` with `encoding: base64`. Use any usable blob SHA returned by
-GitHub as the tree entry; a difference from the locally expected Git blob SHA
-is diagnostic only and is not a retry condition. The server verifier checks
-each delivered candidate for UTF-8, an HTML5 doctype, and an HTML document
-root using normal HTML5 parser recovery. Browser-recoverable markup errors do
-not fail certification. The manifest supplies lock-scoped evidence paths and
-retention metadata; listed evidence files are not a digest gate. Build commits
-on the existing refs and update with `force: false`.
-Required evidence publication is mandatory; do not end the run with required
-evidence only on local storage or with only the HTML checkpoint published.
-Create one blob per required evidence file, passing its complete
-runtime-generated base64 payload directly to the GitHub call. Require
-successful responses from all required blob, tree, commit, and ref-update
-calls. Retry each failed or incomplete required-file write once with a corrected
-payload/request under the two-attempt state machine above. A
-presumed payload-size, encoding, transcription, or tool limitation is not a
-substitute for making the required call. If a real GitHub error persists,
-preserve the successful writes and exact error, then resume the missing
-evidence publication under a currently valid lock; do not send the nonce.
-If a ref update conflicts or times out ambiguously,
-reread the ref to
-determine whether it succeeded or to rebuild on the latest head. Do not
-display base64 in chat.
-
-Do not stop based on an anticipated transfer problem: make the required calls
-and report their actual responses. If a required call errors or returns no
-blob SHA, correct the request and retry once. If an actual error persists,
-include the operation and exact error, preserve completed work, and resume the
-missing publication stage under a valid lock. Send the public nonce only after
-both private commits succeed. Do not change job completion or handoff state.
-
-Screenshot retention is optional best-effort and is not a publication gate.
-Capture and inspect screenshots locally for QA. After preparing the required
-candidate and evidence files, make at most one `create_blob` attempt per
-optional screenshot, passing its runtime-generated base64 string unchanged as
-the tool argument. Required candidate and evidence files follow the two-attempt
-retry rule; optional screenshots are never retried. Add a screenshot blob
-to the evidence tree only when that call returns successfully. Store uploaded
-copies under `evidence/<job-id>/lock-<lock-id>/optional-screenshots/` and do
-not list them in `manifest.json`; the verifier checks required manifest files
-and ignores optional screenshot copies, while weekly retention removes the
-entire lock folder. If a screenshot cannot be passed or its upload call fails,
-mark it `local_only` in `native-qa.json` and `index.md`, omit it from the tree,
-and continue without retrying. Screenshot upload failure, omission, or delay
-must never hold the required evidence commit or public nonce.
-If the candidate checkpoint succeeds but full QA, evidence publication, or a
-tool call is interrupted, preserve the private candidates and do not send a
-signal. A later continuation fetches and rehashes those files, completes QA,
-and publishes the matching evidence. If a QA correction is necessary while no
-evidence commit or signal exists, update the provisional candidate checkpoint
-and rerun all affected checks. Once evidence is committed, do not change the
-candidate files without rebuilding and verifying the matching evidence before
-signaling. This staged recovery is not a reason to discard or regenerate valid
-candidates. Update only `signal.json` on the public
-`worker-evidence-ready` branch with a new random nonce after both private
-stages have succeeded. Do not include customer, job, worker, candidate, or
-evidence details in the public signal.
-In `manifest.json`, every `files[].path` must be repository-root-relative and
-start with `evidence/<job-id>/lock-<lock-id>/`; do not use paths relative only
-to the evidence directory. Do not include `manifest.json` in its own file list.
-Build trees from usable returned blob SHAs, commit on the existing branch
-head, and update refs with
-`force: false`. If a ref update
-conflicts, reread the ref and rebuild on the latest head; make one corrected
-non-forced retry. On a timeout or uncertain ref result, reread the ref to see
-whether the write succeeded before retrying. For a required-file returned-SHA
-mismatch, record both values and proceed with the returned blob SHA; do not
-retry solely for a mismatch. For an explicit API error or missing/unusable blob
-SHA, correct the request and retry once. Do not stop or return a partial report
-while that retry remains pending. Preserve
-matching successful writes and exact failure details while recovering. Send the
-nonce once both complete private ref updates return success. The public
-verifier checks lock-scoped evidence paths and parses delivered candidate HTML
-before it completes the job. Do not perform duplicate remote readback or
-inspect the Action run.
-
-The upload is the end of the worker's publication step. Do not read back the
-remote files, inspect GitHub Action runs, or update queue completion state. The
-public GitHub Actions validate delivered candidate HTML and evidence paths,
-mark the job complete, and advance the current-todo assignment. Report local QA
-results, uploaded paths, and whether each upload operation succeeded. If an
-upload fails, report the failure without claiming completion.
 ## Completion gate
 
 The task is complete for this skill when all three named files exist, are independent standalone HTML documents, and pass the ChatGPT-native static and available desktop, tablet contact-layout, and mobile Chromium checks against their exact final digests. Any post-QA edit invalidates affected results until rerun. Missing image pixels do not block this result; record `image_content_status: UNVERIFIED` and do not claim image approval. If browser QA is unavailable, deliver the files with a `PARTIAL` result and identify the unavailable checks. Do not report or imply workflow/official-suite QA.
