@@ -102,36 +102,39 @@ Do not infer capabilities from a prior invocation. Before source research, creat
 
 Do not treat a blocked website, unavailable Web Search tool, or failed remote-image load as an automatic stop for the run. Follow the bounded fallback in [source research and contact rules](references/source-research.md), record which routes were actually tried, and use only facts supported by the assignment or captured sources. Omit unknown services, locations, contact details, claims, and form fields; never fill gaps with guesses. A source URL or category fallback already allowed by the image policy remains usable when this runtime cannot fetch it; do not require `naturalWidth > 0`, pixel inspection, or a license check before generating. Image bytes, pixels, relevance, and resolution are informational and may remain UNVERIFIED; they do not block candidate generation or native QA. If no suitable source or approved fallback image exists, use full-bleed CSS/color treatments for the hero and visual panels; do not stretch a small image or substitute an unrelated photo. This image-free visual fallback is a complete candidate design, not a partial result or permission request. If an image is unavailable, classify screenshots as layout-only and continue all required checks, using section geometry and computed contrast for the CSS treatment.
 
-Distinguish **continue-work limitations** from **hard stops**. An optional source or image route failing means record the limitation and continue. A transient Python/tool-service error uses the bounded recovery in the runtime matrix; do not abandon completed work or rerun the same failed request unchanged. A changed assignment, competing unexpired lock, or unavailable output storage blocks production writes. If verified inputs are too limited to write truthful business content, do not upload candidates. The candidate checkpoint is the primary worker delivery milestone. Once all three files pass the delivery-safety gate and are committed with verified bytes, the GitHub Actions QA finalizer owns the final PASS/PARTIAL report. Visual, experience, browser, and non-safety static QA findings must remain visible but must not block a safe PARTIAL delivery. Never send the nonce unless the finalizer has committed and independently verified the report beside the candidates, the assignment/lock is current, all candidates are present and safe, source-grounded content and core contact actions are safe, and exact bytes/digests are verified.
+Distinguish **continue-work limitations** from **hard stops**. An optional source or image route failing means record the limitation and continue. A transient Python/tool-service error uses the bounded recovery in the runtime matrix; do not abandon completed work or rerun the same failed request unchanged. A changed assignment, competing unexpired lock, or unavailable output storage blocks production writes. If verified inputs are too limited to write truthful business content, do not upload candidates. All three candidates and the worker-generated native-qa.json are one four-file delivery set. Visual, experience, browser, and non-safety static QA findings must remain visible but must not block a safe PARTIAL delivery. Never send the nonce unless all four files are committed together and independently read-back verified, the assignment/lock is current, all candidates pass delivery safety, and the report metadata and candidate digests match the exact committed bytes.
 
 ### Mandatory end-to-end completion and recovery
 
-Candidate HTML publication is an intermediate checkpoint, not job completion.
-The QA-finalizer GitHub Action—not the worker—creates, commits, and verifies
-`native-qa.json` beside the three candidates. The required sequence is:
-candidate files committed and verified; finalizer run succeeds; final
-`native-qa.json` committed and read-back verified; worker confirms the
-finalizer result; nonce sent; verifier completion confirmed by the
+Candidate HTML and QA report publication form one checkpoint, not separate
+stages. The worker generates native-qa.json from the final candidate bytes
+and QA actually performed, then commits it in the same tree/commit as the
+three candidate HTML files.
+
+The required sequence is: generate and safety-check candidates; complete
+available QA; generate and validate native-qa.json; publish all four files
+together; read back and verify all four exact files; revalidate live
+assignment/lock; send nonce once; confirm verifier completion from the
 authoritative job record.
 
-**Do not attempt worker-side QA-report publication.** Never prepare a Python
-string for a GitHub report upload, manually copy report text, reconstruct JSON,
-or use a second connector/API route. If the finalizer is missing or fails,
-preserve the candidate checkpoint and report the exact workflow/run failure.
-Do not send a nonce, claim QA publication, or write into a stale lock-scoped
-directory. Resume only after revalidating the live assignment and lock.
+Do not create a separate QA-finalizer workflow, wait for an Action round trip,
+or use a poller/continuation worker. Do not omit native-qa.json from the
+candidate commit or publish it in a later commit. Do not send the nonce after
+only the HTML files are committed.
 
-The Action must independently compute byte counts and SHA-256 from raw
-candidate bytes retrieved from GitHub, compute Git blob identities, generate
-the report from those exact inputs, and verify the committed report by
-read-back. The worker must verify the Action's successful run and the
-resulting report commit/read-back before nonce authorization. A successful
-workflow dispatch or an upload attempt alone is not verification.
+Preserve verified blob SHAs and commits. If a candidate is repaired, update
+its report digest and republish the complete four-file set in one new
+checkpoint commit under the current lock. If publication fails, preserve
+successful Git objects and resume from the last verified object; do not
+regenerate already verified candidates. Never write into a stale
+lock-scoped directory.
 
-Preserve verified candidate blob SHAs and commits. Do not regenerate or
-re-upload candidates because the finalizer failed. If a candidate is repaired,
-the repair creates a new candidate checkpoint and invalidates prior QA for
-that candidate; the finalizer must rerun against the new checkpoint.
+The existing post-nonce GitHub validator independently retrieves and
+certifies the four committed files. It verifies byte counts, SHA-256 values,
+Git blob identities, report schema, job/lock identity, candidate digest
+references, delivery-safety attestations, and improvement-log completeness.
+It then performs its existing manifest/evidence-package publication and
+verifier handoff. The validator does not generate or repair native-qa.json.
 
 While ownership is valid, keep working through safe, required phases. If the
 invocation is interrupted, preserve the checkpoint and let the next authorized
@@ -140,9 +143,9 @@ production writes immediately if ownership changes or expires.
 
 After nonce publication, do not mutate queue state or inspect/manipulate
 downstream Actions. Use bounded read-only checks of the authoritative job
-record when available to distinguish `NONCE_SENT / AWAITING_VERIFIER` from
-`VERIFIER_COMPLETED`. Never call the job complete before the verifier
-confirms it. The final response must state the exact furthest verified phase.
+record when available to distinguish NONCE_SENT / AWAITING_VERIFIER from
+VERIFIER_COMPLETED. Never call the job complete before the verifier confirms
+it. The final response must state the exact furthest verified phase.
 
 ### A failed step does not end the run
 
@@ -274,7 +277,7 @@ an actual service quota or reset message. A persistent runtime failure requires
 the bounded recovery in the runtime matrix to have been used.
 `NO_PRIOR_ARTIFACTS` is not a stop code; it requires `recovery_mode: FRESH`.
 
-Record `publication_capability`, `qa_finalizer_capability`, `recovery_mode`,
+Record `publication_capability`, `qa_report_capability`, `recovery_mode`,
 `candidate_generation_status`, `first_candidate_saved`, and `stop_code` in the
 run checkpoint. If preflight passed, the lock is still current, a supported
 publication route is available, and `candidate_generation_status` is
@@ -372,16 +375,15 @@ delivery-safety defects or obvious, inexpensive defects that can be fixed
 without risking delivery. Do not enter long repair loops for cosmetic or
 experience improvements.
 
-Record the four per-candidate delivery attestations for the finalizer:
+Record the four per-candidate delivery attestations in native-qa.json:
 truthful source-grounded content, safe core contact actions, no unsafe
 forms/file uploads, and standalone HTML document integrity. Each must be
 supported by the worker's captured evidence. Publish all three candidates
 immediately after this gate; do not wait for full browser QA.
 
-For queue publication, follow the candidate-only ordering and transfer
-procedure in [the evidence contract](references/evidence-contracts.md).
-The worker commits exactly the three candidate HTML files. The GitHub Actions
-QA finalizer creates the report later.
+For queue publication, follow the four-file ordering and transfer procedure
+in [the evidence contract](references/evidence-contracts.md). The worker
+commits the three candidate HTML files and native-qa.json together.
 
 ### 4. Full native QA, review, and repair
 
@@ -417,43 +419,40 @@ incomplete check, not a candidate failure or PASS. Make at most one bounded
 corrected rerun when practical; otherwise preserve the finding locally and
 continue delivery.
 
-### 5. Wait for Action-owned QA publication and signal the verifier
+### 5. Publish the four-file checkpoint and signal the verifier
 
 Use [the evidence contract](references/evidence-contracts.md) as the sole
-authority for candidate publication, QA-finalizer requirements, report
-integrity, and nonce authorization.
+authority for four-file publication, report integrity, and nonce authorization.
 
-The worker publishes only the three candidate HTML files. The dedicated
-GitHub Actions QA finalizer independently retrieves those exact committed
-blobs, verifies their byte counts and digests, runs authoritative parser and
-browser QA, generates `native-qa.json`, and commits it beside the candidates.
-The worker must not create, upload, serialize, reconstruct, or commit the
-report. The separate post-nonce validator creates the manifest and publishes
-the seven-day evidence package. The worker must not upload screenshots,
-create sidecar evidence files, assemble an archive, or publish anything to
-the evidence-package/`temp` path.
+The worker generates native-qa.json locally after QA and validates its schema,
+job/lock identity, candidate references, exact candidate byte counts and
+SHA-256 values, delivery-safety checks, and improvement_log. It publishes
+candidate-forty.html, candidate-landed.html, candidate-story.html, and
+native-qa.json together in one tree/commit in the assigned private results
+directory. Verify all four returned blob IDs and exact read-back bytes before
+sending the nonce.
 
-Wait for the finalizer run associated with the candidate checkpoint commit.
-Confirm the exact run, report path, report commit/blob IDs, and successful
-read-back verification through supported read-only GitHub interfaces. A
-workflow run marked successful without those checks is insufficient. Send
-the nonce only after the finalizer has committed and independently verified
-the report alongside all three candidates.
+The existing post-nonce validator independently checks all four committed
+files, validates the QA report and candidate digest references, certifies
+delivery safety and improvement-log completeness, and performs its existing
+manifest/evidence-package publication and verifier handoff. It does not
+generate or repair the report. Do not add a separate pre-nonce finalizer,
+poller, or continuation worker.
 
-The Action reports PASS only when every required check passes. Use PARTIAL
-when delivery safety passes but one or more quality checks fail, are blocked,
-or remain unverified. The Action must preserve actual findings in
-`improvement_log`; do not turn failed or unrun checks into PASS. Use FAIL
-for an executed delivery-safety failure and BLOCKED for invalid ownership or
-unverifiable exact bytes. A PARTIAL report is publishable and proceeds to
-the nonce only after its publication and integrity checks pass.
+The Action/validator may report or certify PASS only when the report records
+all required checks passing. PARTIAL is accepted when delivery safety passes
+but one or more quality checks fail, are blocked, or remain unverified, and
+the improvement_log accurately records the shortcomings. FAIL or BLOCKED,
+unsafe delivery, invalid ownership, missing files, malformed report, or
+exact-byte mismatch prevents nonce authorization. The worker sends the
+nonce once after all four files pass exact read-back verification and live
+ownership is current.
 
 ### 6. Save and report
 
 Save the three standalone HTML candidates and local run checkpoint in the run
 output directory. Preserve the live assignment's job ID and current lock ID.
-Never select or claim another job. For queue work, verify the QA finalizer's
-report publication before sending the nonce. After nonce publication, do not
+Never select or claim another job. For queue work, verify the four-file commit and exact read-back before sending the nonce. After nonce publication, do not
 inspect or manipulate downstream Actions; the public verifier owns job
 completion and lock/inbox cleanup. Report the actual Action QA result,
 published paths, local-only deliverables, and exact blockers. Do not update
@@ -461,11 +460,11 @@ queue completion state, promote, deploy, or perform the `content-post` handoff.
 
 ## Completion gate
 
-The queue delivery task reaches the nonce stage only when all three named candidate files pass the delivery-safety gate and are committed with exact verified bytes, and the GitHub Actions QA finalizer has committed and independently verified a PASS or PARTIAL `native-qa.json` beside them. The existing verifier must still confirm final job completion. Any post-publication candidate edit invalidates affected digests and requires a new candidate checkpoint and finalizer run. Quality findings remain recorded for follow-up; they do not prevent PARTIAL delivery. Missing image pixels do not block delivery; record `image_content_status: UNVERIFIED` and do not claim image approval.
+The queue delivery task reaches the nonce stage only when all three candidate files and the worker-generated native-qa.json are committed together and pass exact byte/read-back verification. The existing post-nonce validator independently certifies the four-file publication, and the existing verifier must still confirm final job completion. Any post-publication candidate edit invalidates affected digests and requires a new four-file checkpoint commit. Quality findings remain recorded for follow-up; they do not prevent PARTIAL delivery. Missing image pixels do not block delivery; record image_content_status as UNVERIFIED and do not claim image approval.
 
 ## Safe output rule
 
-Standalone runs create local POC files only unless the user separately requests a repository write. A queue-worker invocation is authorized to publish only the three candidate HTML files to the private results path assigned to its current job and live `lock_id`, using the scheduled worker's GitHub integration. The dedicated GitHub Actions QA finalizer owns creation and publication of `native-qa.json` in that same directory. It must not publish screenshots or evidence-package files. The validator Action owns the evidence path/package. This publication does not deploy or overwrite a business website.
+Standalone runs create local POC files only unless the user separately requests a repository write. A queue-worker invocation is authorized to publish the three candidate HTML files and native-qa.json together to the private results path assigned to its current job and live lock_id, using the scheduled worker's GitHub integration. It must not publish screenshots or evidence-package files. The validator Action owns the evidence path/package. This publication does not deploy or overwrite a business website.
 ## Queue ownership
 
 Use the single global lock procedure in
@@ -477,4 +476,4 @@ removes the current lock after verified completion. Workers never clear or
 extend a lock.
 
 
-Candidate exact-byte upload, retry, and response handling are defined in [the evidence contract](references/evidence-contracts.md); Action-owned QA finalization and runtime recovery are defined in the evidence contract and [runtime matrix](references/chatgpt-runtime-capability-matrix.md). Worker runs must not pause, disable, or reschedule the recurring automation.
+Four-file exact-byte upload, retry, and response handling are defined in [the evidence contract](references/evidence-contracts.md); runtime recovery is defined in [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). Worker runs must not pause, disable, or reschedule the recurring automation.
