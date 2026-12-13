@@ -110,7 +110,7 @@ jobs:
             exit 1
           fi
 
-      - name: Validate QA and publish server-generated evidence package
+      - name: Validate PASS or PARTIAL delivery and publish server-generated evidence package
         id: publish-evidence
         if: matrix.protocol == 'worker-qa'
         env:
@@ -141,7 +141,7 @@ jobs:
       - name: Install HTML5 verifier parser
         run: python -m pip install --disable-pip-version-check html5lib==1.1
 
-      - name: Verify uploads and complete the job
+      - name: Verify candidate delivery and finalize generation job
         env:
           PYTHONPATH: worker-code
           JOB_ID: ${{ matrix.job_id }}
