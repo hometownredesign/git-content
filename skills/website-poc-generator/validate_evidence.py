@@ -44,7 +44,7 @@ SCORE_WEIGHTS = {
 }
 MINIMUM_SKILL_STATIC_CHECKS = {
     "ids_unique", "fragment_links_resolve", "contact_form_matches_source",
-    "contact_form_send_cta_present", "no_file_upload_controls", "accessible_mobile_hamburger",
+    "contact_form_send_cta_present", "no_file_upload_controls", "accessible_mobile_navigation",
 }
 SCHEMA_DEFINITIONS = {
     "renderer_preflight": "renderer_preflight",
