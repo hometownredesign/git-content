@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   workflow_run:
     workflows:
-      - Verify and purge private worker evidence
+      - Verify worker evidence and finalize job
       - Queue High sites for ChatGPT workers
     types:
       - completed
