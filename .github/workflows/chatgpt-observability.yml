@@ -6,7 +6,7 @@ on:
     paths:
       - ".github/workflows/chatgpt-observability.yml"
   schedule:
-    - cron: "23 */2 * * *"
+    - cron: "23 6 * * *"
   workflow_dispatch:
 
 permissions:
