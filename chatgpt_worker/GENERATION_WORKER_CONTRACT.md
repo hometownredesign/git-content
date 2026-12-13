@@ -45,8 +45,10 @@ pointers or high-level sequence elsewhere.
    one tree/commit using the evidence contract. Read back and verify all four
    files before authorizing the public nonce.
 8. Send the authorized nonce once after the four-file commit and exact
-   read-back pass. The nonce is consumed by the GitHub Actions verification
-   workflow; the worker does not trigger or operate that workflow.
+   read-back pass by updating the opaque `signal.json` on the existing public
+   `worker-evidence-ready` branch. That signal contains no customer data; its
+   push is the configured GitHub Actions workflow trigger. Do not call an
+   Actions workflow-dispatch API or otherwise operate the workflow.
 9. GitHub Actions independently validates the four-file commit and worker QA
    report, creates the manifest/evidence package in its own workspace, and
    uploads that package as a seven-day Actions artifact. A distinct finalizer
@@ -69,8 +71,10 @@ a prepared payload, or an attempted API call.
 - Do not modify the queue, assignment, job completion state, or dispatcher.
 - Do not extend or manually clear a lock, or publish after ownership is lost.
 - Do not create branches, create/upload Actions artifacts, call the Actions
-  artifact API, trigger workflows, or expose customer data in public
-  commits/signals. The worker has no artifact-publication responsibility.
+  artifact API or workflow-dispatch API, or expose customer data in public
+  commits/signals. The only permitted public signal is the authorized opaque
+  nonce update to `signal.json` on the existing `worker-evidence-ready`
+  branch. The worker has no artifact-publication responsibility.
 - Do not inspect downstream Actions, complete jobs, promote candidates,
   deploy sites, or perform the `content-post` handoff.
 - Never claim a QA, publication, verification, or completion result that did
