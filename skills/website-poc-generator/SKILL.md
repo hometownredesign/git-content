@@ -61,14 +61,14 @@ Given an existing business website URL, create exactly three independent files:
 - `candidate-landed.html`
 - `candidate-story.html`
 
-Each file is a complete HTML5 document with all CSS in one embedded `<style>` element. Keep this standalone output format; do not emit HTML/CSS chunks, separate stylesheets, build steps, or shared runtime dependencies. Standalone packaging must meet the source, design, evidence, asset, and ChatGPT-native QA requirements below.
+Each file is a complete HTML5 document with all CSS in one embedded `<style>` element. Keep this standalone output format; do not emit HTML/CSS chunks, separate stylesheets, build steps, or shared runtime dependencies. Standalone candidate files must meet the source, design, asset, and ChatGPT-native QA requirements below.
 
 ## Inputs
 Required: existing business website URL. If absent, ask only for the URL before proceeding.
 
 Optional: business name when unclear; additional source URLs or user facts; output directory or naming preference. Reuse facts already provided in the conversation; do not ask the user to repeat them.
 
-For queue work, follow the ordered worker lifecycle in [the generation worker contract](../../chatgpt_worker/GENERATION_WORKER_CONTRACT.md). The [single-lock protocol](references/worker-lock-protocol.md) is authoritative for assignment ownership, lock identity, lease, resume, reclaim, and fencing. The [evidence contract](references/evidence-contracts.md) is authoritative for candidate checkpointing, exact-byte publication, evidence, digests, retries, and nonce. A standalone skill run without queue context may omit queue identifiers.
+For queue work, follow the ordered worker lifecycle in [the generation worker contract](../../chatgpt_worker/GENERATION_WORKER_CONTRACT.md). The [single-lock protocol](references/worker-lock-protocol.md) is authoritative for assignment ownership, lock identity, lease, resume, reclaim, and fencing. The [evidence contract](references/evidence-contracts.md) is authoritative for candidate/QA-report publication, local QA artifacts, digests, retries, and nonce. The validator GitHub Action—not the worker—creates and publishes the final evidence package and manifest. A standalone skill run without queue context may omit queue identifiers.
 
 ## Workflow
 
@@ -76,13 +76,13 @@ Use the following compact sequence. Open linked references at the phase where th
 
 ### 0. Preflight and execution profile
 
-This is the run state machine: **refresh instructions → confirm assignment → preflight and verify the GitHub upload tool → acquire/resume lock → minimum candidate gate → publish candidate checkpoint → full QA and repairs → publish final QA report with candidates → nonce**. The GitHub Action then creates and publishes the evidence manifest before the existing verifier runs. Do not skip or reorder a gate.
+This is the run state machine: **refresh instructions → confirm assignment → preflight and verify the GitHub upload tool → acquire/resume lock → minimum candidate gate → publish candidate HTML checkpoint → full QA and repairs → publish final QA report with candidates → nonce**. The validator GitHub Action then validates the committed inputs, creates the manifest, and publishes the evidence package before the existing verifier runs. The worker does not assemble or publish that package.
 
 In queue mode, after confirming the assigned job but **before acquiring or replacing the global lock**, perform a fresh output/Python preflight and inspect the actual GitHub tool schema. The publication route is `READY` only if the available `create_blob` action accepts base64 `content`. If the action or field is absent, record the observed schema and stop before acquiring a new lock or generating production candidates. If the route is available, do not seek a separate file bridge: Python reads the saved file and its returned base64 string is the GitHub call argument. Before handoff, verify the encoded length against the raw byte count and round-trip-decode the payload to the same bytes; pass the payload as the unchanged structured `content` value, never by manual transcription or source-code string reconstruction.
 
-Use [the evidence contract](references/evidence-contracts.md) for candidate and evidence publication, exact-byte transfer, returned Git blob SHA handling, bounded retries, and nonce authorization. Do not restate or improvise those mechanics here; the evidence contract is the sole detailed authority.
+Use [the evidence contract](references/evidence-contracts.md) for the worker's two publication deliverables (candidate HTML and `native-qa.json`), exact-byte transfer, returned Git blob SHA handling, bounded retries, and nonce authorization. The Action owns all final evidence-package and manifest creation/publication.
 
-Do not infer this invocation's capabilities from a prior worker's failure. If a momentary rate limit prevents the output preflight cell from running, continue read-only assignment checks and source research while respecting its retry interval, then rerun a fresh minimal output-canary cell up to the three-attempt limit in the runtime matrix. Do not acquire/replace a lock, generate candidates, or write production state until required preflight checks pass. If the service explicitly reports an account-quota reset window, do not retry during that window or acquire a lock; leave the assignment available for the normal scheduled workflow. Before source research, create a fresh writable output directory and perform one marker write/read/delete. Check Python, Playwright, and worker-installed native Chromium once using the explicit executable-path procedure in the runtime matrix; never launch Playwright's managed browser. In queue mode, follow [the single-lock workflow](references/worker-lock-protocol.md). For exact-byte upload, retries, and response handling, follow [the evidence contract](references/evidence-contracts.md); for handoff failures and same-run recovery, follow [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). Perform only the in-session QA in [QA requirements](references/qa-requirements.md), using short, phase-specific Python cells. Validate QA code; distinguish harness errors from candidate failures; checkpoint results per candidate and viewport; and rerun affected checks against exact saved bytes after corrections. Do not fetch GitHub runner chunks, transfer repository scripts into Python Run, invoke workflow validators, or attempt the official 27-check suite. Test exact saved bytes at 1440×900 and 390×844; also measure contact layout at 768×900. Tie every result and screenshot to its SHA-256. When a contact form exists, capture and inspect focused desktop and mobile contact screenshots. If QA capability is unavailable while storage is available, continue safe generation and report only dependent checks as BLOCKED.
+Do not infer this invocation's capabilities from a prior worker's failure. If a momentary rate limit prevents the output preflight cell from running, continue read-only assignment checks and source research while respecting its retry interval, then rerun a fresh minimal output-canary cell up to the three-attempt limit in the runtime matrix. Do not acquire/replace a lock, generate candidates, or write production state until required preflight checks pass. If the service explicitly reports an account-quota reset window, do not retry during that window or acquire a lock; leave the assignment available for the normal scheduled workflow. Before source research, create a fresh writable output directory and perform one marker write/read/delete. Check Python, Playwright, and worker-installed native Chromium once using the explicit executable-path procedure in the runtime matrix; never launch Playwright's managed browser. In queue mode, follow [the single-lock workflow](references/worker-lock-protocol.md). For exact-byte upload, retries, and response handling, follow [the evidence contract](references/evidence-contracts.md); for handoff failures and same-run recovery, follow [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). Perform only the in-session QA in [QA requirements](references/qa-requirements.md), using short, phase-specific Python cells. Validate QA code; distinguish harness errors from candidate failures; checkpoint results per candidate and viewport; and rerun affected checks against exact saved bytes after corrections. Do not fetch GitHub runner chunks, transfer repository scripts into Python Run, invoke workflow validators, or attempt the official 27-check suite. Test exact saved bytes at 1440×900 and 390×844; also measure contact layout at 768×900. Tie every QA result and any locally captured screenshot to the exact candidate SHA-256. Screenshots are local QA artifacts only; never upload them or treat them as worker publication deliverables. When a contact form exists, capture and inspect focused desktop and mobile contact screenshots. If QA capability is unavailable while storage is available, continue safe generation and report only dependent checks as BLOCKED.
 
 
 ### Access failures: recover and continue
@@ -322,11 +322,14 @@ Run only the native static and Chromium checks in [QA requirements](references/q
 ### 5. Publish the QA report and signal the verifier
 
 Use [the evidence contract](references/evidence-contracts.md) as the sole
-authority for the composite QA report, QA integrity gate, exact-byte upload
-procedure, retry behavior, and nonce conditions. The worker publishes the
-QA report with the candidates. The GitHub Action creates the manifest and
-publishes the seven-day evidence package. Do not create sidecar evidence files
-or change the QA wire format locally.
+authority for the worker's candidate and QA-report publication, QA integrity
+gate, exact-byte transfer, retry behavior, and nonce conditions. The worker
+publishes only the three candidate HTML files and final `native-qa.json` to
+the private results branch. The validator GitHub Action independently validates
+those committed files, creates the manifest, and publishes the seven-day
+evidence package. The worker must not upload screenshots, create sidecar
+evidence files, assemble an archive, or publish anything to the evidence
+package/`temp` path. Do not change the QA wire format locally.
 
 Report the actual ChatGPT-native QA scope. `native_qa_status: PASS` means the
 exact final files passed every required static and executable browser check in
@@ -353,7 +356,7 @@ The task is complete for this skill when all three named files exist, are indepe
 
 ## Safe output rule
 
-Standalone runs create local POC files only unless the user separately requests a repository write. A queue-worker invocation is authorized to publish only to the private results and evidence paths assigned to its current job and live `lock_id`, using the scheduled worker's GitHub integration. This publication stores candidate artifacts; it does not deploy or overwrite a business website.
+Standalone runs create local POC files only unless the user separately requests a repository write. A queue-worker invocation is authorized to publish only the three candidate HTML files and final `native-qa.json` to the private results path assigned to its current job and live `lock_id`, using the scheduled worker's GitHub integration. It must not publish screenshots or evidence-package files. The validator Action owns the evidence path/package. This publication does not deploy or overwrite a business website.
 ## Queue ownership
 
 Use the single global lock procedure in
