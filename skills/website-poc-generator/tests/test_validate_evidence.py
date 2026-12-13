@@ -115,6 +115,34 @@ def make_package(root: Path) -> None:
             qa = {
                 "record_type": "qa_result", "html_path": relative_html,
                 "html_sha256": digest, "status": "PASS", "delivery_status": "VERIFIED", "tool": tool,
+                "quality_dimensions": {
+                    "functional": {
+                        "status": "PASS", "evidence": "Navigation and contact behavior are verified.",
+                        "indicators": {
+                            key: {"status": "PASS", "finding": "Verified in fixture."}
+                            for key in ("navigation_and_links", "ctas_and_interactions",
+                                        "responsive_accessibility", "forms_and_submission_behavior")
+                        },
+                    },
+                    "visual": {
+                        "status": "PASS", "evidence": "Visual quality is verified.",
+                        "indicators": {
+                            key: {"status": "PASS", "finding": "Verified in fixture."}
+                            for key in ("hierarchy_and_scanability", "typography_and_spacing",
+                                        "color_and_contrast", "composition_and_finish",
+                                        "visual_relevance_and_template_identity")
+                        },
+                    },
+                    "experience": {
+                        "status": "PASS", "evidence": "Experience quality is verified.",
+                        "indicators": {
+                            key: {"status": "PASS", "finding": "Verified in fixture."}
+                            for key in ("orientation_and_next_steps", "content_flow",
+                                        "affordance_and_feedback", "responsive_continuity",
+                                        "motion_and_interaction_restraint")
+                        },
+                    },
+                },
                 "checks": ([
                     {"id": "ids_unique", "status": "PASS", "blocking": True, "summary": "IDs are unique.", "evidence_paths": []},
                     {"id": "fragment_links_resolve", "status": "PASS", "blocking": True, "summary": "Fragments resolve.", "evidence_paths": []},
