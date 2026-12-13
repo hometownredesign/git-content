@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from chatgpt_worker.scripts.publish_temp_evidence import (
     DELIVERY_SAFETY_CHECKS,
     EvidenceError,
     _validate_qa,
+    prepare_utf8_blob_payload,
 )
 
 
@@ -79,6 +81,47 @@ def make_report(root: Path, status: str = "PARTIAL") -> dict:
         } for slot in SLOTS] if status == "PARTIAL" else []),
         "candidate_results": records,
     }
+
+
+class Utf8BlobPayloadTests(unittest.TestCase):
+    def test_utf8_payload_preserves_unicode_and_reports_byte_length(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "native-qa.json"
+            report = {
+                "native_qa_status": "PARTIAL",
+                "improvement_log": [
+                    {
+                        "candidate_slot": slot,
+                        "category": "content",
+                        "severity": "medium",
+                        "status": "BLOCKED",
+                        "check": "unicode_copy_review",
+                        "finding": f"Reviewed café, naïve copy, and “smart quotes” for {slot}.",
+                        "recommended_adjustment": "Retain the verified UTF-8 wording — do not normalize or replace characters.",
+                    }
+                    for slot in SLOTS
+                ],
+            }
+            expected_bytes = (json.dumps(report, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+            path.write_bytes(expected_bytes)
+
+            content, metadata = prepare_utf8_blob_payload(path)
+
+            self.assertEqual(content, expected_bytes.decode("utf-8"))
+            self.assertEqual(content.encode("utf-8"), expected_bytes)
+            self.assertEqual(metadata["byte_count"], len(expected_bytes))
+            self.assertEqual(metadata["character_count"], len(content))
+            self.assertNotEqual(metadata["character_count"], metadata["byte_count"])
+            self.assertEqual(metadata["sha256"], hashlib.sha256(expected_bytes).hexdigest())
+            self.assertEqual(metadata["encoding"], "utf-8")
+            self.assertEqual(len(report["improvement_log"]), 3)
+
+    def test_utf8_payload_rejects_invalid_bytes_without_replacement(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "native-qa.json"
+            path.write_bytes(b'{"finding":"invalid \\xff byte"}')
+            with self.assertRaises(EvidenceError):
+                prepare_utf8_blob_payload(path)
 
 
 class PartialEvidenceValidationTests(unittest.TestCase):
