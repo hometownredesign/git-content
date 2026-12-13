@@ -117,10 +117,22 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
         if record.get("delivery_status") != "VERIFIED":
             raise EvidenceError(f"{slot} delivery_status must be VERIFIED")
         delivery_checks = record.get("delivery_checks")
-        delivered = {item.get("name") for item in delivery_checks
-                     if isinstance(item, dict) and item.get("status") == "PASS"} if isinstance(delivery_checks, list) else set()
+        if not isinstance(delivery_checks, list):
+            raise EvidenceError(f"{slot} delivery_checks must be an array")
+        delivered: set[str] = set()
+        for check in delivery_checks:
+            if not isinstance(check, dict) or not isinstance(check.get("name"), str):
+                raise EvidenceError(f"{slot} contains an invalid delivery-safety check")
+            name = check["name"]
+            if name in delivered:
+                raise EvidenceError(f"{slot} contains a duplicate delivery-safety check: {name}")
+            if check.get("status") != "PASS" or not isinstance(check.get("finding"), str) or not check["finding"].strip():
+                raise EvidenceError(f"{slot} delivery-safety check {name} must PASS with a concise finding")
+            delivered.add(name)
         if not DELIVERY_SAFETY_CHECKS.issubset(delivered):
             raise EvidenceError(f"{slot} is missing required passing delivery-safety checks")
+        if not isinstance(record.get("failures", []), list) or not isinstance(record.get("static_errors", []), list):
+            raise EvidenceError(f"{slot} failures and static_errors must be arrays")
         candidate_status = record.get("status")
         static_status = record.get("static_check_status")
         if candidate_status not in ALLOWED_QA_STATUSES:
@@ -159,8 +171,11 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
         checks = record.get("checks", [])
         if not isinstance(checks, list):
             raise EvidenceError(f"{slot} checks must be an array when present")
-        passed_checks = {item.get("name") for item in checks if isinstance(item, dict)
-                         and item.get("status") == "PASS"}
+        for check in checks:
+            if (not isinstance(check, dict) or not isinstance(check.get("name"), str)
+                    or check.get("status") not in ALLOWED_CHECK_STATUSES):
+                raise EvidenceError(f"{slot} contains an invalid QA check entry")
+        passed_checks = {item.get("name") for item in checks if item.get("status") == "PASS"}
         dimensions = record.get("quality_dimensions")
         if not isinstance(dimensions, dict):
             raise EvidenceError(f"{slot} quality_dimensions must report functional, visual, and experience")
