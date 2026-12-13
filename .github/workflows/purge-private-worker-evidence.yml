@@ -1,4 +1,4 @@
-name: Verify worker QA and retain evidence artifacts
+name: Verify and purge private worker evidence
 
 on:
   push:
