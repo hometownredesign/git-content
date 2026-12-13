@@ -234,12 +234,20 @@
                   "PASS",
                   "FAIL",
                   "BLOCKED",
-                  "UNVERIFIED"
+                  "UNVERIFIED",
+                  "PARTIAL"
                 ]
               },
               "candidate_id": {
                 "type": "string",
                 "minLength": 1
+              },
+              "delivery_status": {
+                "type": "string",
+                "enum": [
+                  "VERIFIED",
+                  "UNVERIFIED"
+                ]
               }
             },
             "required": [
