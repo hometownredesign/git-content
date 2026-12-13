@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 from chatgpt_worker.git_store import GitJobStore, GitStoreError  # noqa: E402
 from chatgpt_worker.queue import FINAL_FILES, QueueConflict  # noqa: E402
-from chatgpt_worker.scripts.verify_temp_evidence import (  # noqa: E402
+from chatgpt_worker.scripts.verify_evidence_artifact import (  # noqa: E402
     EvidenceArtifactError,
     verify as verify_evidence,
 )
@@ -67,6 +67,8 @@ def main() -> int:
     parser.add_argument("--artifact-name", required=True)
     parser.add_argument("--artifact-id", required=True)
     parser.add_argument("--artifact-url", required=True)
+    parser.add_argument("--artifact-created-at", required=True)
+    parser.add_argument("--artifact-expires-at", required=True)
     args = parser.parse_args()
     try:
         if not args.artifact_name.strip() or not args.artifact_id.strip() or not args.artifact_url.strip():
@@ -109,8 +111,8 @@ def main() -> int:
         evidence_base = args.evidence_root / "evidence" / args.job_id / f"lock-{args.lock_id}"
         manifest_bytes = (evidence_base / "manifest.json").read_bytes()
         manifest = json.loads(manifest_bytes)
-        created = manifest["created_at_utc"]
-        expires = manifest["expires_at_utc"]
+        created = args.artifact_created_at
+        expires = args.artifact_expires_at
         files = manifest.get("files")
         if not isinstance(files, list):
             raise QueueConflict("Evidence manifest file list is invalid.")
