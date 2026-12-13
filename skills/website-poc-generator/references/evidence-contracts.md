@@ -86,11 +86,13 @@ The required delivery chain is:
    `native-qa.json` passes duplicate-key-safe parsing, semantic equality with
    the locally validated report, and schema, job/lock, candidate-reference,
    and improvement-log checks.
-4. NONCE_SENT: after revalidating the live assignment/lock, the worker sends
-   the authorized nonce once.
-5. VERIFIER_COMPLETED: the existing post-nonce validator certifies the four
-   files, publishes the manifest/evidence package, and the existing verifier
-   confirms the authoritative job record is complete.
+4. NONCE_SENT: after revalidating the live assignment/lock, the worker updates
+   the opaque nonce in `signal.json` on the existing public
+   `worker-evidence-ready` branch. That push is the configured Actions trigger;
+   the signal contains no customer data.
+5. VERIFIER_COMPLETED: the validation/upload Actions job certifies the four
+   files and uploads the evidence artifact; a distinct finalizer Actions job
+   downloads it, revalidates the live assignment/lock, and completes the job.
 
 Only VERIFIER_COMPLETED is a completed queue job. A local QA report, an
 attempted upload, a four-file commit without exact read-back, or a nonce
@@ -272,13 +274,13 @@ A report with native_qa_status PASS is accepted only when its required checks an
 
 The validator's evidence manifest records the QA report's byte count and SHA-256. The validation job uploads the evidence directory using `actions/upload-artifact@v4` with `retention-days: 7`. A distinct downstream finalizer job downloads the named artifact, verifies the manifest digest and contents again, checks the artifact metadata, rechecks the current private branch/assignment/lock, and only then completes the fenced job. The completed job record records each candidate's byte count, SHA-256, delivery status, and QA status, along with job/lock identity and artifact metadata. Do not combine validation/upload and finalization in one job.
 
-The worker's pre-nonce responsibility is to publish and read-back verify all four files, then send the nonce once while ownership is valid. The validator's responsibility is to independently certify those committed bytes and report, package the evidence, and complete the existing verifier handoff. Only the authoritative verifier record establishes job completion.
+The worker's pre-nonce responsibility is to publish and read-back verify all four files, then send the nonce once while ownership is valid. The validator's responsibility is to independently certify those committed bytes and report, create and upload the evidence package, and hand the artifact to the separate finalizer job. The finalizer's responsibility is to revalidate live ownership and complete the job. Only the authoritative verifier record establishes job completion.
 
 
 
 ## Non-negotiable worker-versus-Actions boundary
 
-The worker's four-file publication set is exactly the three candidate HTML files plus worker-authored `native-qa.json`, committed together to the private `chatgpt-worker` results path. Worker screenshots, run-state files, and diagnostic sidecars remain local-only. The worker does not create manifests or evidence packages, upload Actions artifacts, use the GitHub Actions artifact API, or trigger/inspect/finalize Actions runs. The QA report is a worker deliverable, not an Actions artifact.
+The worker's four-file publication set is exactly the three candidate HTML files plus worker-authored `native-qa.json`, committed together to the private `chatgpt-worker` results path. Worker screenshots, run-state files, and diagnostic sidecars remain local-only. The worker does not create manifests or evidence packages, upload Actions artifacts, use the GitHub Actions artifact API or workflow-dispatch API, or inspect/finalize Actions runs. Its only public signal is the authorized opaque nonce update to `signal.json` on the existing `worker-evidence-ready` branch. The QA report is a worker deliverable, not an Actions artifact.
 
 GitHub Actions owns the post-nonce workflow: discover and pin the private commit; independently validate the four files and QA report; create the manifest and evidence package locally; upload the package as a seven-day artifact; then pass control to a separate finalizer job. The finalizer downloads the artifact by run-scoped artifact name, verifies the manifest/package and artifact metadata, checks that the private branch still matches the discovered commit, and independently revalidates the live assignment and lock immediately before the fenced completion write. No finalization occurs in the validator/upload job.
 
