@@ -2,6 +2,46 @@
 
 This document defines the complete QA scope for this skill. Run only the exact-byte static checks and in-session Python/Chromium checks below. Do not invoke repository workflow scripts, the official 27-check suite, an external image reviewer, or a separate service. No external result is needed for a successful native QA pass.
 
+## Required quality-dimension review
+
+In addition to the executable checks below, review all three quality
+dimensions for each candidate. All three are required acceptance criteria;
+they are not alternatives, and a high score in one cannot offset a weak
+result in another. Record a quality_dimensions object for each candidate in
+native-qa.json, with functional, visual, and experience entries. Each entry
+must include status: PASS and concise evidence tied to the actual candidate.
+If a dimension needs work, record the gap and repair it before assigning an
+overall PASS. If it cannot be meaningfully assessed, it is not a PASS.
+
+- **Functional quality:** Confirm that navigation, links, CTAs, responsive
+  behavior, accessible controls, and represented interactions work as
+  intended. Confirm that there are no inert or misleading controls, broken
+  destinations, or unsupported form/submission behavior. The static and
+  browser checks below provide supporting evidence; do not substitute a
+  source-code-only assertion for a behavior check when the browser can test it.
+- **Visual quality:** Assess whether the finished page has a clear hierarchy,
+  deliberate typography and spacing, coherent color use, readable contrast,
+  strong section composition, and compelling, relevant visuals. Confirm that
+  an unavailable image has been replaced by an intentional CSS/color/
+  typographic treatment rather than unrelated or weak imagery. Confirm the
+  template identity is clear and the three candidates are meaningfully
+  distinct. Use available rendered evidence; disclose image-pixel limitations
+  and do not claim unseen image content was reviewed.
+- **Experience quality:** Assess the full page journey for clear content flow,
+  useful feedback and affordances, cohesive transitions, and purposeful
+  interaction or motion where it improves comprehension, orientation, or
+  delight. Choose techniques for the business and content rather than
+  mandating identical effects. Scroll reveals, animation, hover states,
+  micro-interactions, video, and WebGL are valid options, not universal
+  requirements. A calm or static experience can pass when it is clearly
+  intentional and still polished and engaging; a flat, awkward, or unfinished
+  experience does not. Any motion must respect reduced-motion preferences
+  and must not impair accessibility, performance, readability, or usability.
+
+These are quality requirements, not a requirement to use a fixed visual style
+or a particular effect. Review each dimension independently for all three
+candidates and preserve the evidence in the QA report.
+
 ## Exact-byte static checks
 
 Run against each final saved HTML file and retain its byte count and SHA-256:
