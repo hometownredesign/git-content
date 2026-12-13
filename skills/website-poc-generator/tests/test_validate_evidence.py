@@ -196,7 +196,7 @@ def make_package(root: Path) -> None:
         record("final-status.json", {
             "record_type": "final_status", "html_path": relative_html,
             "html_bytes": len(raw), "html_sha256": digest,
-            "final_status": "PASS", "finalized_at": NOW,
+            "final_status": "PASS", "delivery_status": "VERIFIED", "finalized_at": NOW,
             "static_qa_status": "PASS", "browser_qa_status": "PASS",
             "repair_status": "PASS", "image_review_status": "PASS",
             "visual_review_status": "PASS", "package_checks": [],
@@ -209,14 +209,14 @@ def make_package(root: Path) -> None:
         passing_slots.append({
             "slot": slot, "candidate_id": candidate_id,
             "html_path": relative_html, "html_sha256": digest,
-            "final_status": "PASS", "automated_qualified": True,
+            "final_status": "PASS", "delivery_status": "VERIFIED", "automated_qualified": True,
             "evidence_path": f"evidence/{candidate_id}/final-status.json",
         })
         attempts.append({
             "attempt_number": slot, "batch_number": 1, "batch_attempt_number": slot,
             "candidate_id": candidate_id, "candidate_path": relative_html,
             "slot": slot, "template": template, "template_signature_id": template.lower(),
-            "status": "PASS", "qualifies_as_pass": True, "failed_check_ids": [],
+            "status": "PASS", "delivery_status": "VERIFIED", "qualifies_as_pass": True, "failed_check_ids": [],
             "failure_summary": "", "repair_status": "PASS", "retest_status": "PASS",
             "html_sha256": digest, "evidence_paths": [], "retention": "retained",
         })
@@ -238,7 +238,8 @@ def make_package(root: Path) -> None:
         "execution_mode": "skill", "target_passing_slots": 3,
         "initial_attempt_limit": 3, "continuation_attempt_limit": 3,
         "max_total_attempts": 6, "attempts_used": 3, "batch_attempts": [3, 0],
-        "passing_count": 3, "passing_slots": passing_slots, "missing_slots": [],
+        "delivery_status": "VERIFIED", "delivered_count": 3, "delivered_slots": passing_slots,
+        "quality_incomplete_slots": [], "passing_count": 3, "passing_slots": passing_slots, "missing_slots": [],
         "continuation": {"eligible": False, "reason": "All slots passed."},
         "terminal_status": "PASS", "attempts": attempts,
     })
@@ -261,7 +262,7 @@ def make_package(root: Path) -> None:
         "runtime_profile": "full_parity", "output_root": ".",
         "source_url": "https://example.test", "candidate_ids": candidate_ids,
         "deliverables": deliverables, "evidence_index": "evidence/index.md",
-        "tool_availability": {}, "failure_summary": "", "status": "PASS",
+        "tool_availability": {}, "failure_summary": "", "status": "PASS", "delivery_status": "VERIFIED",
     })
 
 
