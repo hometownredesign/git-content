@@ -290,6 +290,110 @@ manifest paths and candidate HTML before its lock-fenced completion. If
 verification fails, the job remains incomplete for automatic lock-expiry
 recovery; the worker does not perform manual completion or inspect the Action
 run.
+## End-to-end delivery completion and resumable publication
+
+A queued assignment is **not complete** when the three candidate HTML files are
+published. Candidate publication is an intermediate checkpoint only. The
+required delivery chain is:
+
+1. `CANDIDATES_PUBLISHED`: all three exact candidate files are committed and
+   independently verified against their byte counts, SHA-256 digests, and
+   returned Git blob SHAs.
+2. `QA_FINALIZED`: the final `native-qa.json` is generated, schema-validated,
+   tied to the same job/lock and exact candidate digests, and its
+   `improvement_log` is complete.
+3. `QA_PUBLISHED`: `native-qa.json` is committed and independently verified
+   alongside the candidate files on the existing lock-scoped results branch.
+4. `NONCE_SENT`: the authorized completion nonce is written only after both
+   required publication commits and all four files are verified.
+5. `VERIFIER_COMPLETED`: the existing verifier/finalizer confirms the job
+   record is completed and the matching lock/inbox state is finalized.
+
+Only `VERIFIER_COMPLETED` is a completed queue job. A local report, prepared
+payload, returned blob SHA, candidate commit, QA commit, or nonce attempt is
+not equivalent to verifier completion. Record each state separately in the
+local checkpoint and final QA snapshot; never collapse them into a generic
+`done` or `published` flag.
+
+### Required publication ledger and recovery loop
+
+Maintain one durable ledger entry per required file (three candidates plus
+`native-qa.json`) and one transaction record for each Git operation:
+blob creation, tree creation, commit creation, and branch-ref update. Record
+the exact input digest, attempt number, tool/action, whether the call was
+actually issued, response/error, returned object SHA, and verified state.
+Persist every successful blob SHA and commit SHA immediately before moving
+to the next operation. Never discard a successful object because a later
+operation failed.
+
+For each required publication operation:
+- Attempt the operation using the exact schema and payload required by the
+  inspected tool.
+- If local call construction fails before the API call, classify it as
+  `CALL_CONSTRUCTION_ERROR`, preserve the traceback and inputs, rebuild the
+  arguments from the saved source bytes/checkpoint, validate them again, and
+  make one corrected immediate attempt. This is not an API rejection and does
+  not consume an API retry.
+- If the API call is issued and returns a definite error, classify the actual
+  API response. Correct the specific cause (for example, stale branch head,
+  invalid tree entry, or rejected payload) and make one bounded corrected
+  API attempt where safe.
+- If a response is ambiguous or times out, first read the target ref/path to
+  determine whether the operation succeeded before retrying. Never blindly
+  create a duplicate commit or overwrite a newer ref.
+- If a tree, commit, or ref update fails, resume from the latest verified
+  object. Do not regenerate candidates or re-upload verified blobs. Reuse
+  their returned SHAs and rebuild only the failed transaction layer.
+- Apply the same procedure to `native-qa.json`; it is a required deliverable,
+  not optional telemetry. Candidate publication success never waives QA
+  publication.
+
+A single failed corrected attempt does not authorize the worker to abandon
+other required publication work. Continue all independent safe operations,
+preserve every verified artifact, and then resume the first incomplete
+required operation while the same lock remains valid. Do not return a
+terminal `BLOCKED`/ `FAIL` merely because one operation was blocked if a
+corrected request, a different supported operation, or a checkpoint-based
+continuation remains available.
+
+### No premature terminal outcome; lock-safe continuation
+
+While the live assignment and lock still match and a supported publication
+route remains available, the worker must continue the delivery state machine
+until it reaches `NONCE_SENT` or encounters a genuine hard stop. A recoverable
+publication error is an incomplete phase, not a job outcome. Do not send a
+failure event or final blocked response as a substitute for attempting the
+remaining required work.
+
+If the active invocation is interrupted, preserve the local checkpoint and
+all verified remote objects. On the next authorized invocation, re-read the
+live assignment and lock, then resume the same job at the first incomplete
+phase. Re-hash retained local bytes before reuse; if local QA bytes are gone,
+reconstruct the report from committed candidate bytes and saved structured
+check results, rerunning only missing/invalid checks. Do not regenerate
+verified candidates solely because QA publication failed.
+
+A genuine hard stop is limited to changed/expired ownership, an explicit
+service quota/reset restriction, a required safety/source-truth failure,
+unavailable output storage before safe artifact creation, or an actually
+unavailable publication capability after the prescribed inspection. Record
+the exact observed evidence and last successful phase. Do not invent a hard
+stop from a local argument-construction error, a missing optional helper, a
+single API response, or the absence of a prior local checkpoint.
+
+After `NONCE_SENT`, the verifier owns finalization. The worker must not edit
+queue/job state or manually complete the assignment. Where read-only job
+status is available, check for `VERIFIER_COMPLETED` using bounded status
+reads; do not inspect or manipulate downstream Actions. If the verifier has
+not yet completed, record `NONCE_SENT / AWAITING_VERIFIER` accurately. The
+queue job remains incomplete until the verifier changes its authoritative
+job record. This is a delegated finalization state, not permission to claim
+completion.
+
+The worker's final status must name the furthest verified lifecycle state:
+`CANDIDATES_PUBLISHED`, `QA_PUBLISHED`, `NONCE_SENT`,
+`AWAITING_VERIFIER`, or `VERIFIER_COMPLETED`. Only the last is success.
+
 ## `native-qa.json`
 
 Record `schema_version`, `run_id`, `created_at`, `source_url`,
