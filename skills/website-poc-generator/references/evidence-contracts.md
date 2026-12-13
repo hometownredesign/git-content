@@ -33,11 +33,11 @@ The worker generates native-qa.json locally after completing its available QA ag
 
 Before publication, parse native-qa.json with duplicate-key rejection and validate its schema, job/lock identity, source host, exactly three unique candidate slots and filenames, candidate byte counts and SHA-256 values, delivery-safety checks, and improvement-log completeness. Save and parse the report again after writing it. Never silently sanitize ambiguous JSON.
 
-For each of the four files, calculate raw byte count and SHA-256 from the final saved bytes. For UTF-8 text transfer, decode strictly and prove that re-encoding the content reproduces the exact original bytes. Use the actual inspected, authorized GitHub publication interface. Create and verify each blob, including returned Git blob SHA and exact read-back bytes, then create one tree and one commit containing all four files. Update the private results branch with the existing non-forced, concurrency-safe ref-update procedure. Do not publish the QA report in a later commit or use a separate report uploader, workflow, or runtime handoff.
+For each HTML candidate, calculate raw byte count and SHA-256 from the final saved bytes. Transfer strict UTF-8 text and require the returned Git blob SHA and read-back bytes to match exactly. For `native-qa.json`, locally validate the complete report, then pass its complete UTF-8 JSON text to `create_blob` as an opaque payload; do not summarize, rewrite, or manually reconstruct report fields. The connector's stored JSON serialization may differ in whitespace or object-key order. Read the created JSON blob back, parse it with duplicate-key rejection, and compare the parsed object semantically with the locally validated report. All keys and scalar values must match; object-key order and insignificant whitespace may differ; array order must not change. Revalidate schema, job/lock identity, source host, candidate filenames/counts/SHA-256 values, delivery-safety attestations, and improvement-log completeness. Calculate and record the committed JSON's actual byte count and SHA-256 from read-back; do not require these to equal the local serialization's raw byte count/hash. Use the actual inspected, authorized GitHub publication interface. Once each blob passes its applicable verification, create one tree and one commit containing all four files. Update the private results branch with the existing non-forced, concurrency-safe ref-update procedure. Do not publish the QA report in a later commit or use a separate report uploader, workflow, or poller.
 
-After the commit, read back all four files and verify exact byte equality, byte counts, SHA-256 values, Git blob IDs, and the report's schema, job/lock identity, candidate references, and improvement-log completeness. Preserve the four blob SHAs, commit SHA, and exact read-back results in the local checkpoint. The four-file commit is the single candidate-and-QA publication checkpoint.
+After the commit, read back all four files. For the three HTML candidates, verify exact byte equality, byte counts, SHA-256 values, and Git blob IDs. For `native-qa.json`, verify Git blob identity, duplicate-key-safe JSON parsing, semantic equality with the locally validated report, schema, job/lock identity, candidate references/digests, and improvement-log completeness. Record the committed report's actual byte count and SHA-256 from read-back. Preserve the four blob SHAs, commit SHA, and per-file verification results in the local checkpoint. The four-file commit is the single candidate-and-QA publication checkpoint.
 
-The worker must not send the nonce until all four files are committed and independently read-back verified and the live assignment/lock is still current. Then send the nonce once. The existing post-nonce GitHub validator independently retrieves the worker QA report and three candidate files from the private results commit. It verifies the QA report's byte count and SHA-256, validates report schema and job/lock identity, reads each candidate's actual bytes, verifies byte count, SHA-256, UTF-8 validity, and HTML5 structure, and compares candidate byte counts and SHA-256 values with the report. It checks delivery-safety attestations and improvement-log completeness, records the QA report's own byte count and SHA-256 in the manifest, and performs its existing evidence-package publication and verifier handoff. The worker's pre-nonce read-back additionally verifies each returned Git blob ID and exact byte equality. The validator does not generate or repair native-qa.json.
+The worker must not send the nonce until all four files are committed and independently read-back verified and the live assignment/lock is still current. Then send the nonce once. The existing post-nonce GitHub validator independently retrieves the worker QA report and three candidate files from the private results commit. It verifies the QA report's byte count and SHA-256, validates report schema and job/lock identity, reads each candidate's actual bytes, verifies byte count, SHA-256, UTF-8 validity, and HTML5 structure, and compares candidate byte counts and SHA-256 values with the report. It checks delivery-safety attestations and improvement-log completeness, records the QA report's own byte count and SHA-256 in the manifest, and performs its existing evidence-package publication and verifier handoff. The worker's pre-nonce read-back verifies each returned Git blob ID, exact HTML bytes, and semantic equality of the parsed QA report. The validator does not generate or repair native-qa.json.
 
 The worker never publishes screenshots, evidence/index.md, run-state.json, archives, or other local QA sidecars. Those remain local-only. Preserve successful Git objects and resume from the last verified object after interruption; do not regenerate already verified candidates solely because a later validation or verifier phase failed.
 
@@ -60,13 +60,9 @@ rejection; classify only from the actual exception or returned API result.
 
 ### Candidate blob integrity
 
-For each candidate, calculate byte count and SHA-256 from original saved
-bytes. When the current candidate-publication tool uses UTF-8 text, decode
-strictly and prove `content.encode("utf-8") == raw_bytes`. Keep character
-count and byte count as separate diagnostics. Compare the returned Git blob
-SHA with the locally expected Git blob SHA and read back the blob; require
-exact byte equality before tree creation. Preserve verified blobs and resume
-from the last successful Git object if tree, commit, or ref update fails.
+For each HTML candidate, calculate byte count and SHA-256 from original saved bytes. When the publication tool uses UTF-8 text, decode strictly and prove `content.encode("utf-8") == raw_bytes`. Keep character count and byte count as separate diagnostics. Compare the returned Git blob SHA with the locally expected Git blob SHA and read back the blob; require exact byte equality before tree creation.
+
+For `native-qa.json`, preserve the complete validated JSON text as the upload payload and create its blob using UTF-8. Do not require its raw serialized bytes or Git blob SHA to match Python's local serialization. Fetch the blob back and parse both local and fetched reports with duplicate-key rejection. Compare the parsed JSON values recursively: object keys and scalar values must be identical, object-key order and insignificant whitespace are irrelevant, and array order is significant. Recheck all required report invariants and candidate digests. Record the committed representation's byte count and SHA-256 from the fetched content. If semantic comparison or any invariant fails, do not create the tree or send the nonce. Preserve verified blobs and resume from the last successful Git object if tree, commit, or ref update fails.
 
 Branch-ref updates use non-forced compare-and-swap semantics against the
 captured branch head. On conflict, reread the branch head and live lock,
@@ -82,9 +78,11 @@ The required delivery chain is:
    generates and validates native-qa.json against those exact candidate bytes.
 2. FOUR_FILES_PUBLISHED: all three candidates and native-qa.json are included
    in one tree/commit under the current lock-scoped path.
-3. FOUR_FILES_VERIFIED: the worker reads back all four files and verifies exact
-   bytes, byte counts, SHA-256 values, Git blob identities, report schema,
-   job/lock identity, candidate references, and improvement-log completeness.
+3. FOUR_FILES_VERIFIED: the worker reads back all four files; the three HTML
+   candidates pass exact byte, byte-count, SHA-256, and Git blob identity checks;
+   `native-qa.json` passes duplicate-key-safe parsing, semantic equality with
+   the locally validated report, and schema, job/lock, candidate-reference,
+   and improvement-log checks.
 4. NONCE_SENT: after revalidating the live assignment/lock, the worker sends
    the authorized nonce once.
 5. VERIFIER_COMPLETED: the existing post-nonce validator certifies the four
@@ -95,9 +93,9 @@ Only VERIFIER_COMPLETED is a completed queue job. A local QA report, an
 attempted upload, a four-file commit without exact read-back, or a nonce
 attempt is not equivalent to completion.
 
-Maintain a publication ledger with the four filenames, raw byte counts,
-SHA-256 values, Git blob SHAs, tree/commit SHA, branch-ref result, and exact
-read-back results. Preserve successful Git objects and resume from the last
+Maintain a publication ledger with the four filenames, committed raw byte
+counts, SHA-256 values, Git blob SHAs, tree/commit SHA, branch-ref result, and
+per-file read-back results (exact HTML comparison or semantic JSON comparison). Preserve successful Git objects and resume from the last
 verified object. Do not regenerate verified candidates solely because a
 later validator or verifier phase failed.
 
@@ -265,7 +263,7 @@ After the worker sends the nonce, the validator retrieves the exact committed fi
 - candidate-story.html
 - native-qa.json
 
-For the QA report, independently verify its raw byte count and SHA-256. For each candidate, read the actual committed bytes, verify byte count, SHA-256, UTF-8 validity, and HTML5 structure, and compare its byte count and SHA-256 with the report. The worker's pre-nonce publication read-back verifies each returned Git blob identity and exact byte equality. Parse native-qa.json with duplicate-key rejection and validate schema_version, run_id, created_at, source_url, runtime_profile, native_qa_status, delivery_status, finished_checks, job_id, lock_id, exactly three candidate results, unique slots, filenames, byte counts, SHA-256 values, delivery-safety checks, and improvement_log completeness. Confirm that the report's candidate digests exactly match the three committed HTML files.
+For the QA report, independently calculate and record the committed representation's raw byte count and SHA-256; validate its parsed content and semantic invariants. Do not compare its raw digest with Python's local serialization digest. For each candidate, read the actual committed bytes, verify byte count, SHA-256, UTF-8 validity, and HTML5 structure, and compare its byte count and SHA-256 with the report. The worker's pre-nonce publication read-back verifies each returned Git blob identity, exact byte equality for HTML, and semantic equality for the parsed QA report. Parse native-qa.json with duplicate-key rejection and validate schema_version, run_id, created_at, source_url, runtime_profile, native_qa_status, delivery_status, finished_checks, job_id, lock_id, exactly three candidate results, unique slots, filenames, byte counts, SHA-256 values, delivery-safety checks, and improvement_log completeness. Confirm that the report's candidate digests exactly match the three committed HTML files.
 
 A report with native_qa_status PASS is accepted only when its required checks and quality dimensions are recorded as passing. PARTIAL is accepted when all delivery-safety checks pass and the improvement_log accounts for every failed, blocked, unverified, or unmet quality finding. FAIL or BLOCKED, missing or mismatched files, invalid ownership, failed delivery-safety checks, invalid JSON, or any byte/digest mismatch prevents certification and verifier completion.
 
