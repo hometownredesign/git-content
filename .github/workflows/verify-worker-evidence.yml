@@ -115,6 +115,12 @@ jobs:
           ref: chatgpt-worker
           path: worker-code
           persist-credentials: false
+      - name: Set up Python for the production finalizer
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install finalizer HTML parser
+        run: python -m pip install --disable-pip-version-check html5lib
       - name: Check out the private generation branch for fresh finalization checks
         uses: actions/checkout@v5
         with:
