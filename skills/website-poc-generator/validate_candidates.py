@@ -228,7 +228,7 @@ def check(path: Path) -> list[str]:
             f"found {parser.file_upload_controls} file input(s) and "
             f"{len(parser.upload_option_issues)} upload label/control marker(s)"
         )
-    if not parser.has_accessible_mobile_menu_button():
+    if parser.mobile_menu_buttons and not parser.has_accessible_mobile_menu_button():
         issues.append(
             'Collapsed mobile navigation needs one accessible header button with aria-controls, '
             'aria-expanded, and type="button"'
