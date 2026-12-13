@@ -41,11 +41,16 @@ pointers or high-level sequence elsewhere.
 7. Run available native QA and make only safe, bounded delivery-safety or
    obvious low-risk repairs. Preserve all quality findings against exact final
    candidate bytes; unresolved findings produce PARTIAL, not a delivery stop.
-8. Publish the final PASS or PARTIAL QA report beside the candidates, then
-   authorize the public nonce only as specified by the evidence contract. The GitHub Action creates
-   and publishes the retention manifest and evidence package.
-9. Stop after the nonce update. The public verifier owns job completion,
-   matching lock/inbox cleanup, and dispatch of the next assignment.
+8. Publish the final PASS or PARTIAL QA report beside the candidates,
+   verify all four required files, and authorize the public nonce only as
+   specified by the evidence contract. The GitHub Action creates and publishes
+   the retention manifest and evidence package.
+9. After nonce publication, use bounded read-only checks of the authoritative
+   private job record (when available) to distinguish `NONCE_SENT`,
+   `AWAITING_VERIFIER`, and `VERIFIER_COMPLETED`. The public verifier owns
+   job completion, matching lock/inbox cleanup, and dispatch of the next
+   assignment. Never mutate queue state or inspect/manipulate downstream
+   Actions. Report success only after the verifier confirms completion.
 
 The sequence is ordered. Do not skip a gate or infer success from a local file,
 a prepared payload, or an attempted API call.
@@ -69,3 +74,34 @@ non-customer business website. It writes only to a fresh local output folder,
 requires `native_qa_status: PASS`, and verifies all three candidate digests.
 It does not acquire the production lock, read or change production jobs, write
 to production results/evidence refs, or send the public nonce.
+
+
+## End-to-end completion invariant
+
+Candidate publication is not completion. A job is complete only when the
+existing verifier/finalizer has confirmed the authoritative job record as
+completed. The worker must publish and verify the final `native-qa.json`,
+then send the nonce; a PARTIAL QA classification does not waive either step.
+
+Every required publication operation is checkpointed independently: blob
+creation, tree creation, commit creation, and branch-ref update. Preserve
+successful returned SHAs and resume from the last verified object. Recover
+local call-construction errors by rebuilding arguments from saved bytes and
+making the corrected call; distinguish these from actual API rejections.
+Apply the same recovery to the QA report. Do not regenerate or re-upload
+verified candidates because a later publication phase failed.
+
+While the current assignment and lock remain valid, do not return a terminal
+blocked outcome while any required safe operation or supported recovery
+remains. If the invocation is interrupted, preserve the checkpoint and let
+the next authorized invocation resume the same assignment after revalidating
+the lock. Never switch to another customer or write after lock loss. A
+genuine hard stop must identify the observed safety, ownership, quota,
+storage, or capability condition and the exact last successful phase.
+
+The worker does not manually complete jobs or bypass the verifier. Its
+furthest lifecycle state must be recorded explicitly as
+`CANDIDATES_PUBLISHED`, `QA_PUBLISHED`, `NONCE_SENT`,
+`AWAITING_VERIFIER`, or `VERIFIER_COMPLETED`. Only the last is a completed
+job. A nonce update is a successful handoff to the verifier, not proof that
+the verifier has finished.
