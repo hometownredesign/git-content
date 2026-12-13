@@ -191,6 +191,32 @@ be constructed, compare its invocation construction to the last successful
 HTML invocation and change only the file-specific content/path/checkpoint
 values. Do not redesign the transport or add another upload layer.
 
+**The Python-to-tool handoff must preserve one complete content value.** Keep
+the full decoded string as a single runtime value and pass that value directly
+to the `content` argument of the GitHub blob action. Do not print the file
+for later copying, use a truncated tool-output preview, summarize it, rebuild
+JSON from parsed fields, or manually reproduce any section. For
+`native-qa.json`, this explicitly prohibits reconstructing
+`candidate_results` or omitting fields such as Story QA details. The source
+file on disk—not a displayed excerpt or a separately assembled object—is the
+sole content authority.
+
+If the available runtime cannot pass the complete Python-produced string to
+the GitHub action unchanged, do not issue a shortened or reconstructed call.
+Record `PAYLOAD_HANDOFF_UNAVAILABLE`, preserve the original file and
+checkpoint, and resume only when an exact handoff path is available. This is
+not a GitHub API rejection.
+
+Before calling GitHub, calculate and retain the expected Git blob SHA from
+the original bytes. After `create_blob` returns, compare its SHA with that
+expected value. A mismatch is a `PAYLOAD_HANDOFF_MISMATCH`: do not add the
+blob to a tree or commit. Read it back only to diagnose the mismatch, then
+reload the original saved bytes and make the one corrected attempt. The
+corrected attempt must again use the complete unchanged string; never patch
+the uploaded content manually. A blob is eligible for publication only when
+the returned SHA matches the expected Git blob SHA and read-back proves exact
+byte equality.
+
 ### Exact UTF-8 file-to-blob transfer
 
 Process **one file at a time** through the same shared routine and update the
