@@ -12,6 +12,7 @@ import re
 import sys
 from uuid import UUID
 
+
 class EvidenceArtifactError(ValueError):
     pass
 
@@ -41,44 +42,44 @@ def verify(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
         raise EvidenceArtifactError("The current assignment or in-progress lock is missing or invalid.") from error
     if (assignment.get("status") != "assigned" or assignment.get("job_id") != job_id
             or lock.get("job_id") != job_id or lock.get("lock_id") != lock_id):
-        raise PurgeError("Evidence does not match the current assignment and in-progress lock.")
+        raise EvidenceArtifactError("Evidence artifact does not match the current assignment and in-progress lock.")
     job_path = private_root / "private_automation/queue/generation/jobs" / f"{job_id}.json"
     try:
         job = json.loads(job_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
-        raise PurgeError("The matching generation job is missing or invalid.") from error
+        raise EvidenceArtifactError("The matching generation job is missing or invalid.") from error
     if not isinstance(job, dict) or job.get("job_id") != job_id or job.get("status") != "assigned":
-        raise PurgeError("The generation job is no longer assigned for verification.")
+        raise EvidenceArtifactError("The generation job is no longer assigned for verification.")
     base = evidence_root / "evidence" / job_id / f"lock-{lock_id}"
     manifest_path = base / "manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file():
-        raise PurgeError("Evidence artifact manifest is missing or unsafe.")
+        raise EvidenceArtifactError("Evidence artifact manifest is missing or unsafe.")
     try:
         manifest_bytes = manifest_path.read_bytes()
         manifest = json.loads(manifest_bytes)
     except (OSError, json.JSONDecodeError) as error:
-        raise PurgeError("Evidence artifact manifest is missing or invalid.") from error
+        raise EvidenceArtifactError("Evidence artifact manifest is missing or invalid.") from error
     if not isinstance(manifest, dict):
-        raise PurgeError("Temp evidence manifest must be an object.")
+        raise EvidenceArtifactError("Evidence artifact manifest must be an object.")
     if expected_manifest_sha256 and hashlib.sha256(manifest_bytes).hexdigest() != expected_manifest_sha256:
-        raise PurgeError("Temp evidence changed after discovery.")
+        raise EvidenceArtifactError("Evidence artifact changed after generation.")
     if manifest.get("schema_version") != 1 or manifest.get("job_id") != job_id or manifest.get("lock_id") != lock_id:
-        raise PurgeError("Temp evidence manifest does not match the current lock.")
+        raise EvidenceArtifactError("Evidence artifact manifest does not match the current lock.")
     created, expires = parse_utc(manifest.get("created_at_utc")), parse_utc(manifest.get("expires_at_utc"))
     if created > now or expires <= now or expires != created + timedelta(days=7):
-        raise PurgeError("Evidence expiry must be exactly seven days after creation.")
+        raise EvidenceArtifactError("Evidence artifact retention must be exactly seven days.")
     files = manifest.get("files")
     if not isinstance(files, list) or not files:
-        raise PurgeError("Evidence manifest has no file entries.")
+        raise EvidenceArtifactError("Evidence artifact manifest has no file entries.")
     for item in files:
         if not isinstance(item, dict) or not isinstance(item.get("path"), str):
-            raise PurgeError("Evidence manifest file entry is invalid.")
+            raise EvidenceArtifactError("Evidence artifact file entry is invalid.")
         rel = PurePosixPath(item["path"])
         if rel.is_absolute() or ".." in rel.parts or rel.parts[:3] != ("evidence", job_id, f"lock-{lock_id}"):
-            raise PurgeError("Evidence manifest contains an unsafe path.")
+            raise EvidenceArtifactError("Evidence artifact manifest contains an unsafe path.")
         target = evidence_root.joinpath(*rel.parts)
         if target.is_symlink() or not target.is_file():
-            raise PurgeError("Evidence file is missing or unsafe.")
+            raise EvidenceArtifactError("Evidence artifact file is missing or unsafe.")
         payload = target.read_bytes()
         expected_bytes = item.get("byte_count", item.get("bytes"))
         expected_sha = item.get("sha256")
@@ -86,10 +87,7 @@ def verify(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
                 or expected_bytes != len(payload) or not isinstance(expected_sha, str)
                 or not re.fullmatch(r"[a-f0-9]{64}", expected_sha)
                 or hashlib.sha256(payload).hexdigest() != expected_sha):
-            raise PurgeError("Manifest evidence byte count or SHA-256 does not match the published file.")
-    # This verifies evidence-package integrity, not candidate quality. Candidate
-    # certification happens in finalize_verified_job.py by parsing all three
-    # delivered HTML files directly.
+            raise EvidenceArtifactError("Evidence artifact byte count or SHA-256 does not match the manifest.")
 
 
 def main() -> int:
@@ -103,7 +101,7 @@ def main() -> int:
     try:
         verify(args.private_root, args.evidence_root, args.job_id, args.lock_id,
                expected_manifest_sha256=args.expected_manifest_sha256)
-    except (PurgeError, OSError, ValueError, TypeError, KeyError) as error:
+    except (EvidenceArtifactError, OSError, ValueError, TypeError, KeyError) as error:
         print(f"Evidence artifact verification failed: {error}", file=sys.stderr)
         return 1
     print("Evidence artifact matches the live assignment and lock.")
