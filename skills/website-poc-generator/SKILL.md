@@ -173,13 +173,19 @@ details to the public repository. The event commit must be independent of
 candidate/evidence publication and must not change worker ownership or extend
 the lock.
 
-After the event commit succeeds, update the event's notification metadata in
-a subsequent append-only notification event or notification-result record;
-do not rewrite the original failure event. Then attempt the existing email
-notification. If email succeeds, record `attempted: true` and `sent: true`
-in that separate notification result; if it fails, record the exact sanitized
-delivery error and `sent: false`. Do not delay stopping/recovery indefinitely
-for email retries.
+After the failure event commit succeeds, attempt the existing email
+notification. Then write a separate append-only notification-result record
+(do not rewrite the original failure event) at
+`private_automation/queue/generation/notification-events/<job-id>/<occurred-at>-<event-id>.json`.
+The result must include `schema_version: 1`, a fresh `event_id`,
+`event_type: "notification_result"`, `occurred_at_utc`,
+`job_id`, `failure_event_id`, `channel: "email"`,
+`attempted: true`, `sent: true|false`, and a sanitized `error` object
+or `null`. If email succeeds, set `sent: true`; if it fails, set
+`sent: false` and include the exact sanitized delivery error. If the
+notification-result commit fails, preserve that write error in the local
+checkpoint; do not retry email solely because recording its result failed.
+Do not delay stopping/recovery indefinitely for email retries.
 
 If the failure-event commit itself fails, do not suppress the original
 failure and do not misclassify it as a worker success. Capture the exact
