@@ -135,6 +135,8 @@ string as `content` and `encoding: base64`; do not pause for QA, packaging,
 status reporting, or another operation. Process all three candidates and
 record each returned blob SHA and response before proceeding.
 
+If a local Python/JavaScript/tool-wrapper syntax or argument-construction error occurs before the GitHub action is invoked, classify it as `CALL_CONSTRUCTION_ERROR`, not a GitHub API failure. Correct the construction and immediately issue the actual call with the same complete payload; do not stop the run or skip the remaining candidates. If the payload was lost, regenerate it from the exact saved raw bytes, then call GitHub immediately. A construction error does not consume the GitHub API retry for an actual API error. After one corrected construction attempt still fails, record both exact errors and mark only that file blocked; continue every remaining safe candidate and QA operation.
+
 A missing payload does not excuse an unissued blob call: the worker must first
 attempt the per-file payload-preparation operation and use its bounded recovery
 if it errors or returns incomplete output. A terminal report marking a
