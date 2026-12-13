@@ -116,7 +116,7 @@ named `mcp__GitHub__create_blob` (or the exact currently exposed equivalent)
 whose input schema accepts:
 - the target private repository identifier;
 - a string `content` value;
-- an `encoding` value that permits `base64`.
+- an `encoding` value that permits `utf-8`.
 
 Record the observed exact tool name and a sanitized schema snapshot in
 `evidence/run-state.json` under `publication_capability`: inspection time,
@@ -154,85 +154,90 @@ capability or tool response. The worker must not send the nonce until all
 required candidate and QA-report commits are confirmed on the private results
 branch.
 
-### Exact file-to-blob transfer
+### Exact UTF-8 file-to-blob transfer
 
-Use this same per-file gate for candidates and the final QA report. Process **one file at a time** and update the checkpoint before moving on:
+Use this same per-file gate for candidates and the final QA report. Process
+**one file at a time** and update the checkpoint before moving on:
 
-`READ_VERIFIED → PAYLOAD_RETURNED → BLOB_CALL_ISSUED → BLOB_ID_RETURNED`
+`READ_VERIFIED → UTF8_TEXT_READY → BLOB_CALL_ISSUED → BLOB_ID_RETURNED → BLOB_READBACK_VERIFIED`
 
-For each candidate after the minimum gate, and for the final QA report after its integrity gate, process one file at a time. Read the saved file as raw bytes, compute its byte count and SHA-256, base64-encode it, verify the expected encoded length
-(`4 * ceil(raw_byte_count / 3)`), and strictly decode it to prove exact
-round-trip equality. Return the complete payload as a structured tool result
-or retain it as a runtime value. Record `PAYLOAD_RETURNED` only when the full
-payload is available—not when a shortened preview is displayed.
+GitHub's `create_blob` action accepts `encoding: "utf-8"`. All four
+publication files are text (standalone HTML or JSON), so UTF-8 is the
+authoritative transfer format. **Do not base64-encode these files.** Base64
+adds an unnecessary expansion and length/padding boundary that previously
+caused local call-construction failures before GitHub was invoked.
 
-**Immediate handoff is mandatory:** the very next operation after a complete
-validated payload is returned must be the actual GitHub blob-creation tool
-call, passing that exact retained/structured string unchanged as `content`
-and `encoding: "base64"`. Invoke the discovered tool directly with structured
-arguments. Do not manually copy, retype, interpolate into source code,
-concatenate fragments, serialize through another format, reconstruct from a
-preview, or insert an unrelated operation between payload return and the blob
-call. Do not proceed to another candidate, QA, or another phase while a
-complete payload is awaiting its blob call. Record the exact tool name,
-attempt number, call-issued flag, response, and returned blob SHA immediately
-in the checkpoint.
+For each candidate and the final QA report:
 
-If Python, JavaScript, or a local tool wrapper raises a syntax,
+1. Read the saved file as raw bytes. Compute `byte_count` and SHA-256 from
+   those original bytes.
+2. Decode the bytes with strict UTF-8 (`errors="strict"`). Invalid UTF-8
+   is a real source-file integrity failure; never replace invalid bytes or
+   normalize Unicode.
+3. Retain the complete decoded string as one runtime value. Verify
+   `content.encode("utf-8") == raw_bytes`. This exact equality proves the
+   text argument round-trips to the original bytes.
+4. Record `character_count = len(content)` and
+   `byte_count = len(raw_bytes)` as separate diagnostics. They are expected
+   to differ for non-ASCII text. **Never compare character count to byte
+   count** and never derive byte count from string length.
+5. Immediately invoke the discovered GitHub blob action with the exact
+   retained string unchanged as `content` and `encoding: "utf-8"`. Do not
+   paste, retype, interpolate, concatenate, serialize, or reconstruct it from
+   a preview. Do not insert an unrelated operation between preparation and
+   the blob call.
+6. Persist the returned blob SHA immediately. Then call the available
+   `fetch_blob` action with that SHA. Verify the returned text re-encodes to
+   the exact original bytes, and verify its byte count and SHA-256. Do not
+   proceed to tree creation until read-back passes.
+
+The expected Git blob SHA may be calculated from the original bytes for
+diagnostics using Git's standard `sha1(b"blob " + decimal_length + NUL +
+raw_bytes)` construction. The returned GitHub SHA is authoritative as the
+tree pointer. A mismatch between locally calculated and returned Git blob
+SHA must be investigated; do not silently ignore it. The read-back content
+must still match the exact original bytes.
+
+A small standard-library preparation helper is available in
+`chatgpt_worker/scripts/publish_temp_evidence.py`:
+`prepare_utf8_blob_payload(path)`. It returns the complete UTF-8 string
+and metadata calculated from raw bytes (`byte_count`, `character_count`,
+`sha256`, `expected_git_blob_sha`, and `encoding`). Use it when that
+repository script is available in the worker runtime; otherwise follow the
+same explicit steps in the active session. The helper does not make the
+GitHub call and does not replace the mandatory immediate tool handoff.
+
+If Python, JavaScript, or a local wrapper raises a syntax,
 argument-construction, or payload-length error before GitHub is invoked,
-record `CALL_CONSTRUCTION_ERROR`. This is not a GitHub rejection and does not
-consume the GitHub API-error retry. Apply exactly one corrected construction
-attempt for that file: reread the same saved raw bytes, regenerate the complete
-base64 payload, recheck length and strict round-trip equality, then immediately
-invoke the same discovered blob-creation action using the unchanged structured
-value. Never repair by trimming, padding, manual transcription, or rebuilding
-from a preview. Preserve both exact errors and the recovery result.
+record `CALL_CONSTRUCTION_ERROR`. Capture the exact exception, character
+count, UTF-8 byte count, expected file byte count, and SHA-256. This is not a
+GitHub API rejection and does not consume the API retry. Apply one corrected
+construction attempt: reread the same saved bytes, strictly decode, prove
+round-trip equality, retain the complete string, and immediately call the
+same blob action. Do not trim, pad, normalize, replace characters, or fall
+back to base64.
 
-A construction failure is scoped to that file. Whether the initial or corrected
-construction fails, continue the publication loop for every other candidate
-and retain every successful blob SHA and per-file checkpoint entry. Do not
-abort the remaining candidate uploads because one file failed. If a GitHub
-blob call was actually issued and returned an API error or no usable SHA, use
-the separate single API retry; do not confuse that with the one corrected
-construction attempt. Only create a tree/commit from blob SHAs actually
-returned by GitHub, and never claim a complete three-candidate checkpoint
-unless all three required candidate blobs are present and committed. Preserve
-successful results for safe continuation; withhold the nonce until all three
-candidates and the final QA report are committed and verified.
+If the actual blob call returns an error or no usable SHA, classify the
+observed API result separately and apply the single bounded API retry only
+after correcting the observed cause. For an ambiguous timeout/response,
+inspect the expected object/path before retrying; do not blindly create
+duplicates. A construction failure is scoped to that file. Preserve successful
+blob SHAs and continue other independent safe file operations.
 
-Read each finalized file as raw bytes. Compute its byte count and local SHA-256 for QA/manifest records, and optionally compute the expected Git blob SHA for diagnostics. Base64-encode that byte buffer. Do not reserialize JSON, normalize line endings, or reconstruct content from a report or preview. The GitHub response's usable blob SHA is the tree pointer. A local-versus-returned Git blob SHA difference is diagnostic only; it does not block publication or cause a retry. The server verifier uses the manifest to locate lock-scoped evidence files and certifies candidates by parsing the delivered HTML.
+For every file, checkpoint: source path, original byte count, character
+count, SHA-256, optional expected Git blob SHA, encoding, whether the complete
+UTF-8 string was retained, whether `create_blob` was actually called,
+attempt number, exact tool response, returned blob SHA, read-back result,
+and status. A complete retained string requires an immediate blob call.
+Use `NOT ATTEMPTED` only when no blob call was issued, with the concrete
+observed reason. Never call an unissued operation a GitHub rejection.
 
-```python
-import base64
-import hashlib
-
-raw = path.read_bytes()
-payload_bytes = base64.b64encode(raw)
-expected_payload_length = 4 * ((len(raw) + 2) // 3)
-if len(payload_bytes) != expected_payload_length:
-    raise ValueError(
-        f"base64 length mismatch: got {len(payload_bytes)}, "
-        f"expected {expected_payload_length}"
-    )
-if base64.b64decode(payload_bytes, validate=True) != raw:
-    raise ValueError("base64 round-trip did not reproduce the exact raw bytes")
-payload = payload_bytes.decode("ascii")
-expected_blob_sha = hashlib.sha1(
-    b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw
-).hexdigest()
-payload  # Return this complete value in the intermediate tool result.
-```
-
-Python reads the file; the GitHub connector receives the payload. Separate filesystem access is expected, and a local-path argument is unnecessary when `create_blob` accepts `content` with base64 encoding. After Python returns the complete payload, immediately pass that exact value unchanged as `create_blob.content` with `encoding: base64`. This string argument is the actual file transfer through the GitHub API. Pass it as a structured tool value or retained runtime variable; never manually retype it, paste it into a newly constructed source-code string, concatenate fragments, or reconstruct it from a preview. The base64 length must equal `4 * ceil(raw_byte_count / 3)`, and strict base64 decoding must reproduce the exact raw bytes before handoff. If a local call-construction or payload-length error occurs before GitHub is invoked, regenerate and revalidate the payload from the saved raw bytes, then immediately make one corrected call construction. Do not count a call-construction failure as a GitHub API attempt. Use the returned blob SHA to construct the tree; do not read successful blobs back or block publication on a local-versus-returned SHA difference. Do not include the payload in user-facing status or final text.
-
-For every file, checkpoint: path, byte count, SHA-256 when applicable, optional expected blob SHA, whether the complete payload appeared in the Python result, whether `create_blob` was called, attempt number, exact tool response, returned blob SHA, and status. A complete payload in the Python result requires an immediate blob call; do not stop between these steps or treat separate runtimes, an unavailable path argument, or a shortened preview as blockers.
-
-Use `NOT ATTEMPTED` only when no blob call was issued, and record a concrete observed reason. For a saved candidate or QA report with a current authorizing lock and a supported `content` field, `NOT ATTEMPTED` is allowed only after the raw-byte read/base64 preparation was actually attempted and its required bounded recovery failed, or a hard stop prevented the write. The content field being present does not itself block the call; a missing path argument, an omitted payload-preparation attempt, an abbreviated preview, or a generic tooling statement is never a valid reason. Record the exact operation and response, attempts, expected/returned identifiers, last successful checkpoint, and next safe action. Do not call an unissued operation a GitHub rejection. If payload output is incomplete, follow the bounded per-file recovery in the runtime matrix; only a concrete observed output limit after that recovery can block preparation. Use only a documented, already-authorized raw-byte bridge if available.
-
-If a call returns a usable blob SHA that differs from the locally expected Git blob SHA, record both values and proceed using the returned SHA; do not retry for that difference. For an explicit API error or missing/unusable blob SHA, correct the request and retry once. Record the exact result for each attempt. If the retry still fails, mark only that file `BLOCKED` and continue remaining safe work. Create the tree only with usable SHA values actually returned for every required file; never invent a tree entry. A preview that looks truncated is not a mismatch; use the tool's returned SHA. Withhold the nonce until the candidate and QA report commit succeeds.
-
-The expected Git blob SHA (GitHub uses SHA-1 for these repositories) is distinct from manifest SHA-256. The worker does not author or modify manifest metadata. It records exact local byte counts and SHA-256 values for the candidate HTML and QA report; the validator Action constructs the manifest from the committed QA report and its validated inputs. The server verifier uses the manifest for lock-scoped evidence paths and retention metadata, not candidate certification. It checks each delivered candidate for UTF-8, an HTML5 doctype, and an HTML document root with normal HTML5 parser recovery; browser-recoverable markup errors do not fail certification. The Action requires the QA report candidate digests to match the exact private HTML bytes before it creates the manifest.
-
+Only create a tree from blob SHAs actually returned by GitHub and verified by
+read-back for every required file. Preserve each successful object and resume
+from it if a later tree, commit, or ref operation fails. Never regenerate or
+re-upload a verified candidate because QA-report publication failed. Do not
+send the nonce until all three candidate files and final `native-qa.json`
+are committed and verified.
 
 ### Branch ref update conflicts and safe recovery
 
@@ -543,8 +548,7 @@ validator-owned seven-day `temp` evidence package. This is the durable
 per-run record used to prioritize future worker/skill adjustments. Never re-serialize the QA report during publication. If a delivery
 integrity or safety assertion fails, withhold the nonce and record the exact
 failed assertion and last successful phase.
-A 22,620-character base64 payload is not itself a failure; call the GitHub
-tool with the full file. Only an explicit tool error should block the write.
+The worker transfers the exact decoded UTF-8 text. Never use character count as a substitute for byte count; non-ASCII QA findings and improvement-log text are expected.
 
 Set `image_content_status` to `UNVERIFIED` with a short reason when image
 pixels were unavailable. This is informational: it does not block otherwise
