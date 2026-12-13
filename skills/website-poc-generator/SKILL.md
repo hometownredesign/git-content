@@ -93,13 +93,17 @@ Distinguish **continue-work limitations** from **hard stops**. An optional sourc
 
 ### A failed step does not end the run
 
-### Durable failure events and notification ordering
+### Durable worker failure events
 
-Failure-event and notification-result records are **best-effort observability
-only**. They are never part of the production success/failure gate and must
-never block, delay, reverse, or otherwise influence the worker's primary
-workflow. The original job outcome and original failure always remain
-authoritative.
+Failure-event records are **best-effort observability only**. They are never
+part of the production success/failure gate and must never block, delay,
+reverse, or otherwise influence the worker's primary workflow. The original
+job outcome and original failure always remain authoritative.
+
+Email notifications are handled by the account/runtime independently of this
+worker. The worker must not send, retry, gate, or verify those emails, and must
+not create notification-result records. Do not make any worker action
+conditional on email delivery or email telemetry.
 
 For a terminal `PARTIAL`, `BLOCKED`, or `FAIL` outcome, make one bounded,
 best-effort attempt to write a failure-event JSON record to the private
@@ -139,11 +143,6 @@ Each event should be valid UTF-8 JSON with at least this schema:
     "run_id": "<run id or null>",
     "result_path": "<private result path or null>"
   },
-  "notification": {
-    "channel": "email",
-    "attempted": false,
-    "sent": false
-  },
   "source": {
     "repository": "hometownredesignsites/git-content",
     "branch": "chatgpt-worker",
@@ -159,24 +158,23 @@ tokens, private keys, authentication headers, or unnecessary personal data.
 
 **Non-blocking write rules (mandatory):**
 
-- The failure-event write is telemetry, not a prerequisite for sending email,
-  stopping safely, releasing/fencing a lock through the normal protocol,
-  returning the original outcome, or completing any other authorized work.
+- The failure-event write is telemetry, not a prerequisite for stopping
+  safely, performing normal lock-fencing/cleanup, returning the original
+  outcome, or completing any other authorized work.
 - Use a unique, append-only path and a create-only GitHub write operation.
-  Do not read the current branch head or existing file SHA just to prepare this
-  telemetry write. Do not use update-in-place, branch rewrites, force pushes,
-  or a read/modify/write loop.
+  Do not read the current branch head or an existing file SHA just to prepare
+  this telemetry write. Do not use update-in-place, branch rewrites, force
+  pushes, or a read/modify/write loop.
 - Do not perform a post-write read, blob lookup, branch-head lookup, SHA
   comparison, commit verification, or any other confirmation step. A
   successful create call's immediate response is sufficient for the local
   record; confirmation is not required.
 - If the create call returns an error, conflicts, times out, is unavailable,
   or its result is ambiguous, record the observed telemetry-write problem in
-  the local checkpoint if possible and move on. Do not retry, poll, wait for
-  a SHA, or turn the telemetry problem into a worker failure. If the tool
-  requires a pre-existing-file SHA or branch-head confirmation for this
-  create-only operation, abandon the telemetry write rather than adding
-  those dependencies.
+  the local checkpoint if possible and move on. Do not retry, poll, or wait
+  for a SHA. If the tool requires a pre-existing-file SHA or branch-head
+  confirmation for this create-only operation, abandon the telemetry write
+  rather than adding those dependencies.
 - Bound the telemetry attempt. If it cannot complete promptly within the
   current runtime's supported call behavior, abandon it and continue. Never
   wait indefinitely for telemetry persistence.
@@ -184,27 +182,11 @@ tokens, private keys, authentication headers, or unnecessary personal data.
   candidate/evidence publication, or the original outcome because telemetry
   succeeded or failed.
 
-Attempt the existing email notification independently according to the
-worker's normal notification rules. Do not make email contingent on a
-failure-event commit succeeding. After the email attempt, make a separate
-best-effort create-only write for its append-only result at:
-
-`private_automation/queue/generation/notification-events/<job-id>/<occurred-at>-<event-id>.json`
-
-The notification-result record should include `schema_version: 1`, a fresh
-`event_id`, `event_type: "notification_result"`, `occurred_at_utc`,
-`job_id`, `failure_event_id` (when known), `channel: "email"`,
-`attempted: true`, `sent: true|false`, and a sanitized `error` object
-or `null`. If email succeeds, set `sent: true`; if it fails, set
-`sent: false` and include the sanitized delivery error. If recording this
-result fails, do not retry email solely to make its telemetry record succeed.
-
-If failure-event persistence fails, the worker must still attempt the email
-notification when the normal workflow calls for one and must still finish
-safe cleanup/recovery and report the original outcome. If notification-result
-persistence fails, the same rule applies. Do not claim either event was
-committed unless the corresponding create call returned success and a commit
-SHA; do not seek a separate confirmation.
+If failure-event persistence fails, the worker must still finish safe
+cleanup/recovery and report the original outcome. If account/runtime email
+notifications occur, they remain independent of this worker and of telemetry
+persistence. Do not claim that an event was committed unless the create call
+returned success and a commit SHA; do not seek a separate confirmation.
 
 For a partial result, capture the accurate partial outcome and last successful
 phase before attempting the failure-event write. For an unrecoverable failure,
