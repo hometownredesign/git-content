@@ -62,9 +62,9 @@ def main() -> int:
     try:
         matrix = discover(args.private_root, args.private_commit)
         encoded = json.dumps(matrix, separators=(",", ":"))
-        with args.github_output.open("a", encoding="utf-8", newline="\\n") as output:
-            output.write(f"matrix={encoded}\\n")
-            output.write(f"has_work={'true' if matrix['include'] else 'false'}\\n")
+        with args.github_output.open("a", encoding="utf-8", newline="\n") as output:
+            output.write(f"matrix={encoded}\n")
+            output.write(f"has_work={'true' if matrix['include'] else 'false'}\n")
     except (OSError, ValueError, TypeError) as error:
         print(f"QA discovery failed: {error}", file=sys.stderr)
         return 1
