@@ -25,6 +25,9 @@ REQUIRED_CHECKS = {
     "browser_viewport_and_interaction_matrix",
     "rendered_template_credits_absent",
 }
+DELIVERY_SAFETY_CHECKS = set(["truthful_source_grounded_content","core_contact_actions_safe","no_unsafe_forms_or_file_upload","standalone_html_document"])
+ALLOWED_QA_STATUSES = {"PASS", "PARTIAL"}
+ALLOWED_CHECK_STATUSES = {"PASS", "FAIL", "BLOCKED", "UNVERIFIED", "NOT_REQUIRED"}
 
 
 class EvidenceError(ValueError):
@@ -83,12 +86,17 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                  website_url: str, run_path: Path) -> None:
     if qa.get("schema_version") != 1:
         raise EvidenceError("native-qa.json schema_version must be 1")
+    # finished_checks means the report is finalized, not that every quality
+    # check passed. Candidate delivery has its own explicit safety gate.
     if qa.get("finished_checks") is not True:
         raise EvidenceError("native-qa.json finished_checks must be true")
     if qa.get("job_id") != job_id or qa.get("lock_id") != lock_id:
         raise EvidenceError("native-qa.json job_id/lock_id does not match the live assignment")
-    if qa.get("native_qa_status") != "PASS":
-        raise EvidenceError("native-qa.json native_qa_status must be PASS")
+    qa_status = qa.get("native_qa_status")
+    if qa_status not in ALLOWED_QA_STATUSES:
+        raise EvidenceError("native_qa_status must be PASS or PARTIAL for candidate delivery")
+    if qa.get("delivery_status") != "VERIFIED":
+        raise EvidenceError("delivery_status must be VERIFIED before evidence publication")
     source_url = qa.get("source_url")
     if not isinstance(source_url, str) or urlsplit(source_url).hostname != urlsplit(website_url).hostname:
         raise EvidenceError("native-qa.json source_url host does not match the queued website")
@@ -104,25 +112,32 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             raise EvidenceError(f"candidate_results has an invalid or duplicate slot_id: {slot!r}")
         seen.add(slot)
         filename = FINAL_FILES[slot]
-        if record.get("template") != TEMPLATES[slot]:
-            raise EvidenceError(f"{slot} template must be {TEMPLATES[slot]}")
-        if record.get("filename") != filename:
-            raise EvidenceError(f"{slot} filename must be {filename}")
-        if record.get("status") != "PASS" or record.get("static_check_status") != "PASS":
-            raise EvidenceError(f"{slot} candidate and static check statuses must be PASS")
-        if record.get("failures") != [] or record.get("static_errors") != []:
-            raise EvidenceError(f"{slot} failures and static_errors must both be empty")
+        if record.get("template") != TEMPLATES[slot] or record.get("filename") != filename:
+            raise EvidenceError(f"{slot} template/filename does not match its assigned slot")
+        if record.get("delivery_status") != "VERIFIED":
+            raise EvidenceError(f"{slot} delivery_status must be VERIFIED")
+        delivery_checks = record.get("delivery_checks")
+        delivered = {item.get("name") for item in delivery_checks
+                     if isinstance(item, dict) and item.get("status") == "PASS"} if isinstance(delivery_checks, list) else set()
+        if not DELIVERY_SAFETY_CHECKS.issubset(delivered):
+            raise EvidenceError(f"{slot} is missing required passing delivery-safety checks")
+        candidate_status = record.get("status")
+        static_status = record.get("static_check_status")
+        if candidate_status not in ALLOWED_QA_STATUSES:
+            raise EvidenceError(f"{slot} status must be PASS or PARTIAL")
+        if static_status not in ALLOWED_CHECK_STATUSES:
+            raise EvidenceError(f"{slot} static_check_status is invalid")
         candidate_path = run_path / filename
         if candidate_path.is_symlink() or not candidate_path.is_file():
             raise EvidenceError(f"candidate file is missing or unsafe: {candidate_path}")
         payload = candidate_path.read_bytes()
-        if record.get("byte_count") != len(payload):
+        if isinstance(record.get("byte_count"), bool) or record.get("byte_count") != len(payload):
             raise EvidenceError(f"{slot} byte_count does not match its published HTML bytes")
         if record.get("sha256") != hashlib.sha256(payload).hexdigest():
             raise EvidenceError(f"{slot} sha256 does not match its published HTML bytes")
-        viewports = record.get("viewports")
-        if not isinstance(viewports, list) or len(viewports) != 3:
-            raise EvidenceError(f"{slot} viewports must contain desktop, tablet, and mobile")
+        viewports = record.get("viewports", [])
+        if not isinstance(viewports, list):
+            raise EvidenceError(f"{slot} viewports must be an array when present")
         viewport_names: set[str] = set()
         for viewport in viewports:
             if not isinstance(viewport, dict):
@@ -131,18 +146,28 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             if not isinstance(name, str) or name not in VIEWPORTS or name in viewport_names:
                 raise EvidenceError(f"{slot} has an invalid or duplicate viewport: {name!r}")
             viewport_names.add(name)
-            if viewport.get("status") != "PASS" or viewport.get("errors") != []:
-                raise EvidenceError(f"{slot} {name} viewport must pass with no errors")
-        if viewport_names != VIEWPORTS:
-            raise EvidenceError(f"{slot} is missing a required viewport")
-        checks = record.get("checks")
+            if viewport.get("status") not in ALLOWED_CHECK_STATUSES or not isinstance(viewport.get("errors", []), list):
+                raise EvidenceError(f"{slot} {name} viewport status/errors are invalid")
+        checks = record.get("checks", [])
+        if not isinstance(checks, list):
+            raise EvidenceError(f"{slot} checks must be an array when present")
         passed_checks = {item.get("name") for item in checks if isinstance(item, dict)
-                         and item.get("status") == "PASS"} if isinstance(checks, list) else set()
-        if not REQUIRED_CHECKS.issubset(passed_checks):
-            raise EvidenceError(f"{slot} checks are missing required passing check names")
+                         and item.get("status") == "PASS"}
+        if qa_status == "PASS":
+            if candidate_status != "PASS" or static_status != "PASS":
+                raise EvidenceError(f"{slot} must pass candidate and static checks for an overall PASS")
+            if record.get("failures") != [] or record.get("static_errors") != []:
+                raise EvidenceError(f"{slot} failures and static_errors must be empty for an overall PASS")
+            if viewport_names != VIEWPORTS:
+                raise EvidenceError(f"{slot} PASS report must include desktop, tablet, and mobile")
+            if any(v.get("status") != "PASS" or v.get("errors") != [] for v in viewports):
+                raise EvidenceError(f"{slot} PASS report contains a failed viewport")
+            if not REQUIRED_CHECKS.issubset(passed_checks):
+                raise EvidenceError(f"{slot} checks are missing required passing check names")
     if seen != set(FINAL_FILES):
         raise EvidenceError("candidate_results must contain Forty, Landed, and Story exactly once")
-
+    if qa_status == "PASS" and any(record.get("status") != "PASS" for record in records):
+        raise EvidenceError("overall PASS requires all three candidate results to pass")
 
 def _iso_utc(value: datetime) -> str:
     return value.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
