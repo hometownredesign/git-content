@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate worker QA, then build the deterministic private evidence package."""
+"""Validate worker QA, then build the deterministic local evidence artifact."""
 
 from __future__ import annotations
 
@@ -358,7 +358,7 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
     target_qa = evidence_base / "native-qa.json"
     manifest_path = evidence_base / "manifest.json"
     if target_qa.is_symlink() or manifest_path.is_symlink():
-        raise EvidenceError("existing temp evidence path is a symlink")
+        raise EvidenceError("existing evidence artifact path is a symlink")
     if target_qa.exists():
         if target_qa.is_symlink() or target_qa.read_bytes() != qa_bytes:
             raise EvidenceError("existing temp native-qa.json differs; refusing to overwrite")
@@ -419,7 +419,7 @@ def main() -> int:
                          sort_keys=True))
         return 0
     except (OSError, ValueError, TypeError, KeyError, EvidenceError) as error:
-        print(f"Temp evidence publication failed: {error}", file=sys.stderr)
+        print(f"Evidence artifact publication failed: {error}", file=sys.stderr)
         return 1
 
 
