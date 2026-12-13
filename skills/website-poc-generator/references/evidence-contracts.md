@@ -141,6 +141,50 @@ If a call returns a usable blob SHA that differs from the locally expected Git b
 
 The expected Git blob SHA (GitHub uses SHA-1 for these repositories) is distinct from manifest SHA-256. Keep manifest metadata accurate for local evidence files; do not modify it to match an unexpected remote blob. The server verifier uses the manifest for lock-scoped evidence paths and retention metadata, not candidate certification. It checks each delivered candidate for UTF-8, an HTML5 doctype, and an HTML document root with normal HTML5 parser recovery; browser-recoverable markup errors do not fail certification. The Action requires the QA report candidate digests to match the exact private HTML bytes before it creates the manifest.
 
+
+### Branch ref update conflicts and safe recovery
+
+Treat publishing a commit to the existing private results branch as a
+compare-and-swap operation. A successful blob upload does not guarantee that
+the branch still points to the same commit when the worker updates its ref.
+A stale expected head is a concurrency conflict, not a reason to re-upload
+files or force-update the branch.
+
+For each publication commit (the candidate checkpoint and the later finalized
+QA report):
+
+1. Revalidate the live assignment and lock immediately before preparing the
+   commit. Read the current results-branch head and retain its exact commit
+   SHA as `expected_head_sha`.
+2. Build the tree against that head, preserving the existing tree contents and
+   adding or replacing only this run's lock-scoped paths. Use the exact
+   returned blob SHAs already recorded in the per-file publication ledger.
+   Do not invent blob IDs or upload successful blobs again.
+3. Create a commit whose parent is the captured head SHA. Update the branch ref
+   with a non-forced, expected-old-SHA check (the equivalent of
+   `force: false` plus the captured `sha`/old value). The ref update must
+   succeed only if the branch still points to that expected head.
+4. If the ref update reports that the expected head is stale or the update
+   conflicts, do not force-push and do not treat the uploaded blobs as failed.
+   Revalidate the live assignment and lock, read the latest branch head, then
+   rebuild the tree and create a new commit with that latest head as its
+   parent. Reuse the exact previously returned blob SHAs. Retry only the
+   tree/commit/ref-publication sequence; do not repeat successful blob calls.
+5. Allow at most three ref-update attempts for this publication commit. Before
+   every attempt, revalidate the lock and use the newly read head as the
+   expected old SHA. If the branch conflicts on the final attempt, stop this
+   commit as `BLOCKED`, preserve the latest head SHA, each attempted parent
+   SHA, commit SHA, ref-update response, attempt count, and next recovery
+   action in the local checkpoint, and continue only safe independent work.
+   Do not send the nonce until both the candidate files and finalized QA
+   report are confirmed on the private results branch.
+
+A ref update that succeeds is the publication boundary: record the resulting
+head SHA and commit SHA in the checkpoint before proceeding. Never use a
+force update to resolve a race, overwrite a concurrent commit, or move the
+branch backward. If the lock is no longer current at any point, stop writes
+under that lock rather than retrying against a newer branch head.
+
 Screenshot retention is best-effort:
 
 attempt at most one upload per screenshot, passing runtime-generated base64
