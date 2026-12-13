@@ -127,7 +127,7 @@ class Utf8BlobPayloadTests(unittest.TestCase):
     def test_utf8_payload_rejects_invalid_bytes_without_replacement(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "native-qa.json"
-            path.write_bytes(b'{"finding":"invalid \\xff byte"}')
+            path.write_bytes(b'{"finding":"invalid "}' + bytes([0xff]))
             with self.assertRaises(EvidenceError):
                 prepare_utf8_blob_payload(path)
 
