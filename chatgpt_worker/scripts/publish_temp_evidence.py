@@ -100,6 +100,24 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
     source_url = qa.get("source_url")
     if not isinstance(source_url, str) or urlsplit(source_url).hostname != urlsplit(website_url).hostname:
         raise EvidenceError("native-qa.json source_url host does not match the queued website")
+    improvement_log = qa.get("improvement_log")
+    if not isinstance(improvement_log, list):
+        raise EvidenceError("improvement_log must be an array, including when empty")
+    logged_slots: set[str] = set()
+    for index, item in enumerate(improvement_log):
+        if not isinstance(item, dict):
+            raise EvidenceError(f"improvement_log[{index}] must be an object")
+        slot = item.get("candidate_slot")
+        if slot not in FINAL_FILES:
+            raise EvidenceError(f"improvement_log[{index}] has an invalid candidate_slot")
+        if item.get("status") not in ALLOWED_CHECK_STATUSES - {"PASS", "NOT_REQUIRED"}:
+            raise EvidenceError(f"improvement_log[{index}] must describe a non-passing finding")
+        for field in ("category", "severity", "check", "finding", "recommended_adjustment"):
+            if not isinstance(item.get(field), str) or not item[field].strip():
+                raise EvidenceError(f"improvement_log[{index}].{field} must be a nonempty string")
+        logged_slots.add(slot)
+    if qa_status == "PARTIAL" and not improvement_log:
+        raise EvidenceError("PARTIAL requires a non-empty improvement_log")
     records = qa.get("candidate_results")
     if not isinstance(records, list) or len(records) != 3:
         raise EvidenceError("candidate_results must contain exactly three entries")
@@ -200,6 +218,24 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             if any(dimensions[name].get("status") != "PASS"
                    for name in ("functional", "visual", "experience")):
                 raise EvidenceError(f"{slot} overall PASS requires all three quality dimensions to pass")
+    for record in records:
+        slot = record["slot_id"]
+        dimensions = record.get("quality_dimensions", {})
+        has_shortcoming = (
+            record.get("status") != "PASS"
+            or record.get("static_check_status") != "PASS"
+            or bool(record.get("failures"))
+            or bool(record.get("static_errors"))
+            or any(v.get("status") != "PASS" or v.get("errors")
+                   for v in record.get("viewports", []) if isinstance(v, dict))
+            or any(c.get("status") not in {"PASS", "NOT_REQUIRED"}
+                   for c in record.get("checks", []) if isinstance(c, dict))
+            or any(isinstance(dimensions.get(name), dict)
+                   and dimensions[name].get("status") != "PASS"
+                   for name in ("functional", "visual", "experience"))
+        )
+        if has_shortcoming and slot not in logged_slots:
+            raise EvidenceError(f"{slot} has QA shortcomings but no improvement_log entry")
     if seen != set(FINAL_FILES):
         raise EvidenceError("candidate_results must contain Forty, Landed, and Story exactly once")
     if qa_status == "PASS" and any(record.get("status") != "PASS" for record in records):
