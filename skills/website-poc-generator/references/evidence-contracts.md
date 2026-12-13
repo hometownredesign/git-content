@@ -314,6 +314,11 @@ The wire format is:
       "filename": "candidate-forty.html",
       "byte_count": 1234,
       "sha256": "<sha256-of-exact-final-html-bytes>",
+      "quality_dimensions": {
+        "functional": {"status": "PARTIAL", "evidence": "Interaction review incomplete."},
+        "visual": {"status": "PARTIAL", "evidence": "Visual review incomplete."},
+        "experience": {"status": "PARTIAL", "evidence": "Mobile journey review incomplete."}
+      },
       "viewports": [
         {"name": "desktop", "status": "PASS", "errors": []},
         {"name": "tablet", "status": "UNVERIFIED", "errors": []},
