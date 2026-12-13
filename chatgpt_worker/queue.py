@@ -103,7 +103,7 @@ def complete(job: dict[str, Any], lock: dict[str, Any], now: datetime,
         candidate = candidates[slot]
         if (not isinstance(candidate, dict) or candidate.get("filename") != filename
                 or candidate.get("delivery_status") != "VERIFIED"
-                or candidate.get("qa_status") not in {"PASS", "PARTIAL", "FAIL", "BLOCKED", "UNVERIFIED"}):
+                or candidate.get("qa_status") not in {"PASS", "PARTIAL"}):
             raise QueueConflict(f"Candidate {slot} is missing verified delivery metadata")
         if qa_status == "PASS" and candidate.get("qa_status") != "PASS":
             raise QueueConflict(f"Candidate {slot} did not pass required quality QA")
