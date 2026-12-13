@@ -78,6 +78,7 @@ def make_package(root: Path) -> None:
             "sha256": digest,
             "qa_html_sha256": digest,
             "package_status": "PASS",
+            "delivery_status": "VERIFIED",
             "candidate_id": candidate_id,
         }
 
