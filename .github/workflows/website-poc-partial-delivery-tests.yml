@@ -9,6 +9,9 @@ on:
       - "skills/website-poc-generator/**"
       - ".github/workflows/website-poc-partial-delivery-tests.yml"
       - ".github/workflows/verify-worker-evidence.yml"
+      - ".github/workflows/evidence-artifact-fixture.yml"
+      - "chatgpt_worker/scripts/create_evidence_fixture.py"
+      - "chatgpt_worker/scripts/assert_evidence_fixture.py"
   workflow_dispatch:
 
 permissions:
