@@ -107,6 +107,45 @@ machine here. This runtime matrix governs runtime capability discovery,
 transient Python/tool-service recovery, and safe continuation when those
 capabilities are interrupted.
 
+### End-to-end publication continuation
+
+The evidence contract governs the complete publication transaction. This
+runtime matrix additionally requires that transient runtime/tool failures do
+not collapse a required delivery phase into a terminal job outcome.
+
+Once the worker owns a valid lock and the actual publication capability
+preflight is READY, keep the same-run workflow moving through candidate
+publication, QA finalization, QA publication, and nonce authorization. A
+local Python-to-tool argument construction failure is not evidence that
+GitHub rejected the write. Re-read the saved bytes, rebuild the payload and
+argument object in a fresh bounded cell, validate byte count/hash/base64
+round-trip, then make the corrected tool call immediately. Do not manually
+transcribe, interpolate, or reconstruct the payload from displayed output.
+
+Use a durable operation ledger for blob, tree, commit, and ref-update steps.
+After every successful operation, persist its returned SHA and input digest.
+When a later operation fails, resume from the latest verified object and
+retry only the failed layer. For ambiguous API responses, inspect the target
+ref/path before deciding whether to retry. Apply this recovery equally to the
+final `native-qa.json`; do not leave it as a local-only artifact after
+candidate publication.
+
+If a runtime cell is interrupted, split the remaining operation into a
+smaller cell and resume from the checkpoint. If the invocation itself ends
+before delivery is complete, the next authorized invocation must revalidate
+the live job/lock and continue the same assignment from the first incomplete
+phase. Do not regenerate verified candidates, re-run completed digest-matched
+QA, or claim completion based on candidate publication alone.
+
+Do not use an unbounded retry loop. Use the bounded operation-specific
+correction in the evidence contract, then preserve the exact failure and
+continue independent safe work. A genuine runtime/account hard limit or lost
+lock may require yielding; ordinary construction errors and recoverable
+publication failures do not. After nonce publication, use read-only job-record
+status checks where available to distinguish awaiting verifier finalization
+from confirmed completion; never modify queue state or inspect downstream
+Actions.
+
 ## Native QA implementation
 
 Write a compact Python cell in the active session using standard-library HTML parsing and installed Playwright. The cell must consume the exact saved HTML bytes, verify their hash before and after QA, and emit per-candidate results. It must not import repository scripts or require files from Codex. The complete required check set is in [QA requirements](qa-requirements.md).
