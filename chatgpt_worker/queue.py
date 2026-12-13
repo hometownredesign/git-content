@@ -91,16 +91,22 @@ def complete(job: dict[str, Any], lock: dict[str, Any], now: datetime,
         raise QueueConflict("Result does not match the current lock ID")
     if not allow_expired_lock and parse_time(lock.get("expires_at_utc")) <= now:
         raise QueueConflict("In-progress lock has expired")
-    if not isinstance(result_record, dict) or result_record.get("qa_status") != "PASS":
-        raise QueueConflict("Only a complete PASS result can finish a generation job")
+    if not isinstance(result_record, dict) or result_record.get("qa_status") not in {"PASS", "PARTIAL"}:
+        raise QueueConflict("Only a verified PASS or PARTIAL delivery can finish a generation job")
+    if result_record.get("delivery_status") != "VERIFIED":
+        raise QueueConflict("Candidate delivery integrity has not been verified")
+    qa_status = result_record["qa_status"]
     candidates = result_record.get("candidates")
     if not isinstance(candidates, dict) or set(candidates) != set(FINAL_FILES):
         raise QueueConflict("Result must contain exactly Forty, Landed, and Story")
     for slot, filename in FINAL_FILES.items():
         candidate = candidates[slot]
         if (not isinstance(candidate, dict) or candidate.get("filename") != filename
-                or candidate.get("qa_status") != "PASS"):
-            raise QueueConflict(f"Candidate {slot} is missing or did not pass")
+                or candidate.get("delivery_status") != "VERIFIED"
+                or candidate.get("qa_status") not in {"PASS", "PARTIAL", "FAIL", "BLOCKED", "UNVERIFIED"}):
+            raise QueueConflict(f"Candidate {slot} is missing verified delivery metadata")
+        if qa_status == "PASS" and candidate.get("qa_status") != "PASS":
+            raise QueueConflict(f"Candidate {slot} did not pass required quality QA")
         size, digest = candidate.get("bytes"), candidate.get("sha256")
         if (isinstance(size, bool) or not isinstance(size, int) or size <= 0
                 or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)):
@@ -109,7 +115,8 @@ def complete(job: dict[str, Any], lock: dict[str, Any], now: datetime,
     updated["result"] = deepcopy(result_record)
     updated["status"] = "completed"
     updated["updated_at_utc"] = timestamp(now)
-    updated.setdefault("handoff", {})["status"] = "pending"
+    # Partial delivery is terminal for generation, but not approved for content-post.
+    updated.setdefault("handoff", {})["status"] = "pending" if qa_status == "PASS" else "not_ready"
     return updated
 
 
