@@ -117,10 +117,10 @@ together; read back and verify all four exact files; revalidate live
 assignment/lock; send nonce once; confirm verifier completion from the
 authoritative job record.
 
-Do not create a separate QA-finalizer workflow, wait for an Action round trip,
-or use a poller/continuation worker. Do not omit native-qa.json from the
-candidate commit or publish it in a later commit. Do not send the nonce after
-only the HTML files are committed.
+Do not create a separate QA-finalizer workflow or poller/continuation worker:
+the existing post-nonce workflow has a distinct finalizer job. Do not omit
+native-qa.json from the candidate commit or publish it in a later commit. Do
+not send the nonce after only the HTML files are committed.
 
 Preserve verified blob SHAs and commits. If a candidate is repaired, update
 its report digest and republish the complete four-file set in one new
@@ -129,12 +129,14 @@ successful Git objects and resume from the last verified object; do not
 regenerate already verified candidates. Never write into a stale
 lock-scoped directory.
 
-The existing post-nonce GitHub validator independently retrieves and
+The post-nonce GitHub Actions validation job independently retrieves and
 certifies the four committed files. It verifies byte counts, SHA-256 values,
 Git blob identities, report schema, job/lock identity, candidate digest
 references, delivery-safety attestations, and improvement-log completeness.
-It then generates the manifest, uploads the evidence package as a seven-day GitHub Actions artifact, and completes the
-verifier handoff. The validator does not generate or repair native-qa.json.
+It then generates the manifest and uploads the evidence package as a seven-day
+GitHub Actions artifact. A distinct finalizer job downloads the artifact,
+rechecks the private commit and live assignment/lock, and completes the fenced
+job. The validator does not generate or repair native-qa.json.
 
 While ownership is valid, keep working through safe, required phases. If the
 invocation is interrupted, preserve the checkpoint and let the next authorized
@@ -432,7 +434,7 @@ Never publish worker deliverables or verifier evidence to a private `temp` branc
 Verify all four returned blob IDs; require exact read-back bytes for the three
 HTML files and semantic JSON read-back for `native-qa.json` before sending the nonce.
 
-The post-nonce GitHub Actions validation job independently checks the worker QA report and three candidate files from the pinned private results commit. It validates the report, compares each candidate's actual byte count and SHA-256 with the report, certifies delivery safety and improvement-log completeness, records the QA report's own byte count/SHA-256 in the evidence manifest, and uploads the evidence package as a seven-day Actions artifact. A distinct downstream finalizer Actions job downloads that artifact, rechecks its manifest and metadata, confirms the private branch still matches the validated commit, independently revalidates the live assignment and lock, and completes the fenced job. The worker does not create, upload, or manage the artifact and does not inspect or trigger downstream Actions.
+The post-nonce GitHub Actions validation job independently checks the worker QA report and three candidate files from the pinned private results commit. It validates the report, compares each candidate's actual byte count and SHA-256 with the report, certifies delivery safety and improvement-log completeness, records the QA report's own byte count/SHA-256 in the evidence manifest, and uploads the evidence package as a seven-day Actions artifact. A distinct downstream finalizer Actions job downloads that artifact, rechecks its manifest and metadata, confirms the private branch still matches the validated commit, independently revalidates the live assignment and lock, and completes the fenced job. The worker does not create, upload, or manage the artifact, call an Actions dispatch API, or inspect downstream Actions. Its only signal is the authorized opaque nonce update to `signal.json` on the existing `worker-evidence-ready` branch; that push triggers the workflow.
 
 The worker report may record PASS only when it records
 all required checks passing. PARTIAL is accepted when delivery safety passes
