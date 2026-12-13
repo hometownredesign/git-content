@@ -635,6 +635,9 @@
             "NOT_REQUIRED"
           ]
         },
+        "quality_dimensions": {
+          "$ref": "#/$defs/quality_dimensions"
+        },
         "checks": {
           "type": "array",
           "items": {
@@ -721,7 +724,8 @@
         "status",
         "checks",
         "blocking_failures",
-        "advisories"
+        "advisories",
+        "quality_dimensions"
       ],
       "additionalProperties": true
     },
@@ -1346,6 +1350,55 @@
         "finalized_at"
       ],
       "additionalProperties": true
+    },
+    "quality_indicator": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["PASS", "FAIL", "BLOCKED", "UNVERIFIED", "NOT_REQUIRED"]
+        },
+        "finding": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_paths": {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "required": ["status", "finding"],
+      "additionalProperties": false
+    },
+    "quality_dimension": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["PASS", "FAIL", "BLOCKED", "UNVERIFIED", "NOT_REQUIRED"]
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "indicators": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {"$ref": "#/$defs/quality_indicator"}
+        }
+      },
+      "required": ["status", "evidence", "indicators"],
+      "additionalProperties": false
+    },
+    "quality_dimensions": {
+      "type": "object",
+      "properties": {
+        "functional": {"$ref": "#/$defs/quality_dimension"},
+        "visual": {"$ref": "#/$defs/quality_dimension"},
+        "experience": {"$ref": "#/$defs/quality_dimension"}
+      },
+      "required": ["functional", "visual", "experience"],
+      "additionalProperties": false
     },
     "design_score": {
       "type": "object",
