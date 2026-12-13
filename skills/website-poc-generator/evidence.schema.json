@@ -2243,8 +2243,7 @@
               "failed_check_ids",
               "failure_summary",
               "evidence_paths",
-              "retention",
-              "delivery_status"
+              "retention"
             ],
             "additionalProperties": true
           }
