@@ -575,14 +575,24 @@ class GitJobStore:
                 or not results_root.is_relative_to(checkout.resolve())
                 or not result_root.is_relative_to(results_root)):
             raise QueueConflict("Private site results folder resolves outside the results tree")
+        if (result_record.get("qa_status") not in {"PASS", "PARTIAL"}
+                or result_record.get("delivery_status") != "VERIFIED"):
+            raise QueueConflict("Completed result has no verified candidate delivery status")
         candidates = result_record.get("candidates")
         if not isinstance(candidates, dict) or set(candidates) != set(FINAL_FILES):
             raise QueueConflict("Result must contain exactly Forty, Landed, and Story")
         for slot, candidate in candidates.items():
-            if not isinstance(candidate, dict) or candidate.get("filename") != FINAL_FILES[slot]:
-                raise QueueConflict(f"Candidate file metadata for {slot} is invalid")
+            if (not isinstance(candidate, dict) or candidate.get("filename") != FINAL_FILES[slot]
+                    or candidate.get("delivery_status") != "VERIFIED"
+                    or candidate.get("qa_status") not in {"PASS", "PARTIAL", "FAIL", "BLOCKED", "UNVERIFIED"}):
+                raise QueueConflict(f"Candidate delivery metadata for {slot} is invalid")
+            if result_record.get("qa_status") == "PASS" and candidate.get("qa_status") != "PASS":
+                raise QueueConflict(f"Candidate quality status for {slot} conflicts with overall PASS")
             relative = run_path / candidate["filename"]
-            candidate_path = checkout.joinpath(*relative.parts).resolve()
+            raw_candidate_path = checkout.joinpath(*relative.parts)
+            if raw_candidate_path.is_symlink():
+                raise QueueConflict(f"Candidate file for {slot} cannot be a symbolic link")
+            candidate_path = raw_candidate_path.resolve()
             if not candidate_path.is_relative_to(result_root):
                 raise QueueConflict("Candidate file path escaped this job's private results folder")
             try:
