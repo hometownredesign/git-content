@@ -72,6 +72,14 @@ def main() -> int:
         job = read_json(private_job_path)
         qa_path = args.evidence_root / "evidence" / args.job_id / f"lock-{args.lock_id}" / "native-qa.json"
         qa_bytes = qa_path.read_bytes()
+        qa = read_json(qa_path)
+        qa_status = qa.get("native_qa_status")
+        if qa_status not in {"PASS", "PARTIAL"} or qa.get("delivery_status") != "VERIFIED":
+            raise QueueConflict("QA report does not authorize verified candidate delivery.")
+        qa_candidates = {item.get("slot_id"): item for item in qa.get("candidate_results", [])
+                         if isinstance(item, dict)}
+        if set(qa_candidates) != set(FINAL_FILES):
+            raise QueueConflict("QA report must describe exactly the three delivered candidate slots.")
 
         result_slug = job.get("result_slug")
         if not isinstance(result_slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", result_slug):
@@ -85,8 +93,13 @@ def main() -> int:
             payload = target.read_bytes()
             validate_candidate_html(payload, filename)
             digest = hashlib.sha256(payload).hexdigest()
+            qa_candidate = qa_candidates[slot]
+            if (qa_candidate.get("filename") != filename or qa_candidate.get("byte_count") != len(payload)
+                    or qa_candidate.get("sha256") != digest or qa_candidate.get("delivery_status") != "VERIFIED"):
+                raise QueueConflict(f"QA report delivery metadata does not match {filename}.")
             candidate_records[slot] = {"filename": filename, "bytes": len(payload), "sha256": digest,
-                                       "qa_status": "PASS"}
+                                       "delivery_status": "VERIFIED",
+                                       "qa_status": qa_candidate.get("status")}
 
         evidence_base = args.evidence_root / "evidence" / args.job_id / f"lock-{args.lock_id}"
         manifest_bytes = (evidence_base / "manifest.json").read_bytes()
@@ -109,7 +122,8 @@ def main() -> int:
         result = {
             "run_path": run_path,
             "lock_id": args.lock_id,
-            "qa_status": "PASS",
+            "qa_status": qa_status,
+            "delivery_status": "VERIFIED",
             "evidence_policy": "private_temp_branch_7d",
             "artifact_commit": commit,
             "qa_evidence": {"filename": "evidence/native-qa.json", "bytes": len(qa_bytes),
@@ -128,7 +142,9 @@ def main() -> int:
         }
         completed = store.complete_job(args.job_id, args.lock_id, result, datetime.now(timezone.utc))
         print(json.dumps({"status": "completed", "job_id": args.job_id,
-                          "lock_id": args.lock_id, "handoff": completed["handoff"]["status"]}, sort_keys=True))
+                          "lock_id": args.lock_id, "qa_status": qa_status,
+                          "delivery_status": "VERIFIED",
+                          "handoff": completed["handoff"]["status"]}, sort_keys=True))
         return 0
     except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError,
             QueueConflict, PurgeError, GitStoreError) as error:
