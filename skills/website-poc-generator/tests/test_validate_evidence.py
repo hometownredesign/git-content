@@ -121,7 +121,7 @@ def make_package(root: Path) -> None:
                     {"id": "contact_form_matches_source", "status": "PASS", "blocking": True, "summary": "No form was sourced or generated.", "evidence_paths": []},
                     {"id": "contact_form_send_cta_present", "status": "NOT_REQUIRED", "blocking": False, "summary": "No source form fields were reproduced.", "evidence_paths": []},
                     {"id": "no_file_upload_controls", "status": "PASS", "blocking": True, "summary": "No upload controls are present.", "evidence_paths": []},
-                    {"id": "accessible_mobile_hamburger", "status": "PASS", "blocking": True, "summary": "Three accessible menu bars are present.", "evidence_paths": []},
+                    {"id": "accessible_mobile_navigation", "status": "PASS", "blocking": True, "summary": "Three accessible menu bars are present.", "evidence_paths": []},
                 ] if filename == "static-qa.json" else []),
                 "blocking_failures": [], "advisories": [],
             }
@@ -320,7 +320,7 @@ class ValidateEvidenceTests(unittest.TestCase):
                 {"id": "contact_form_matches_source", "status": "PASS"},
                 {"id": "contact_form_send_cta_present", "status": "PASS"},
                 {"id": "no_file_upload_controls", "status": "PASS"},
-                {"id": "accessible_mobile_hamburger", "status": "FAIL"},
+                {"id": "accessible_mobile_navigation", "status": "FAIL"},
             ]}
             audit = Audit(root)
             audit.validate_contact_form_alignment(Path("static-qa.json"), qa, inputs_path, inputs, html_path)
@@ -342,7 +342,7 @@ class ValidateEvidenceTests(unittest.TestCase):
                 {"id": "contact_form_matches_source", "status": "FAIL"},
                 {"id": "contact_form_send_cta_present", "status": "PASS"},
                 {"id": "no_file_upload_controls", "status": "PASS"},
-                {"id": "accessible_mobile_hamburger", "status": "FAIL"},
+                {"id": "accessible_mobile_navigation", "status": "FAIL"},
             ]}
             audit = Audit(root)
             audit.validate_contact_form_alignment(Path("static-qa.json"), qa, Path("candidate-inputs.json"), inputs, html_path)
@@ -365,7 +365,7 @@ class ValidateEvidenceTests(unittest.TestCase):
                 {"id": "contact_form_matches_source", "status": "PASS"},
                 {"id": "contact_form_send_cta_present", "status": "PASS"},
                 {"id": "no_file_upload_controls", "status": "PASS"},
-                {"id": "accessible_mobile_hamburger", "status": "FAIL"},
+                {"id": "accessible_mobile_navigation", "status": "FAIL"},
             ]}
             audit = Audit(root)
             audit.validate_contact_form_alignment(Path("static-qa.json"), qa, Path("candidate-inputs.json"), inputs, html_path)
@@ -427,7 +427,7 @@ class ValidateEvidenceTests(unittest.TestCase):
                     {"id": "contact_form_matches_source", "status": "PASS"},
                     {"id": "contact_form_send_cta_present", "status": "PASS"},
                     {"id": "no_file_upload_controls", "status": "PASS"},
-                    {"id": "accessible_mobile_hamburger", "status": "FAIL"},
+                    {"id": "accessible_mobile_navigation", "status": "FAIL"},
                 ]
             }
             inputs = {"contact_and_form_requirements": {"source_contact_form_status": "PRESENT"}}
@@ -450,7 +450,7 @@ class ValidateEvidenceTests(unittest.TestCase):
                 {"id": "contact_form_matches_source", "status": "PASS"},
                 {"id": "contact_form_send_cta_present", "status": "PASS"},
                 {"id": "no_file_upload_controls", "status": "PASS"},
-                {"id": "accessible_mobile_hamburger", "status": "FAIL"},
+                {"id": "accessible_mobile_navigation", "status": "FAIL"},
             ]}
             inputs = {"contact_and_form_requirements": {"source_contact_form_status": "PRESENT"}}
             audit = Audit(root)
@@ -476,7 +476,7 @@ class ValidateEvidenceTests(unittest.TestCase):
                 {"id": "contact_form_matches_source", "status": "PASS"},
                 {"id": "contact_form_send_cta_present", "status": "PASS"},
                 {"id": "no_file_upload_controls", "status": "PASS"},
-                {"id": "accessible_mobile_hamburger", "status": "FAIL"},
+                {"id": "accessible_mobile_navigation", "status": "FAIL"},
             ]}
             inputs = {"contact_and_form_requirements": {"source_contact_form_status": "PRESENT"}}
             audit = Audit(root)
