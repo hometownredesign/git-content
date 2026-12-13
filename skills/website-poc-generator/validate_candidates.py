@@ -166,7 +166,7 @@ class DocumentCheck(HTMLParser):
         if self._active_mobile_menu_button is not None:
             self._active_mobile_menu_button["visible_text"] += data
 
-    def has_accessible_mobile_hamburger(self) -> bool:
+    def has_accessible_mobile_menu_button(self) -> bool:
         known_ids = set(self.ids)
         menu_buttons = [button for button in self.mobile_menu_buttons if button["in_header"]]
         return len(menu_buttons) == 1 and any(
@@ -179,7 +179,6 @@ class DocumentCheck(HTMLParser):
                 or (button["labelledby"] and all(label_id in known_ids for label_id in button["labelledby"]))
             )
             and re.search(r"(?:^|[\s_-])(?:menu|nav)(?:$|[\s_-])", button["class"]) is not None
-            and len(button["bars"]) == 3
             and " ".join(button["visible_text"].split()).lower() != "menu"
             for button in self.mobile_menu_buttons
         )
@@ -229,10 +228,10 @@ def check(path: Path) -> list[str]:
             f"found {parser.file_upload_controls} file input(s) and "
             f"{len(parser.upload_option_issues)} upload label/control marker(s)"
         )
-    if not parser.has_accessible_mobile_hamburger():
+    if not parser.has_accessible_mobile_menu_button():
         issues.append(
-            'Mobile menu must use one accessible header button with aria-controls, aria-expanded, '
-            'type="button", and exactly three direct <span aria-hidden="true"> bars'
+            'Collapsed mobile navigation needs one accessible header button with aria-controls, '
+            'aria-expanded, and type="button"'
         )
     if parser.external_styles:
         issues.append("External stylesheet link(s): " + ", ".join(parser.external_styles))
