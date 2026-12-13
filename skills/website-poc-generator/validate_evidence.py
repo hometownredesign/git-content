@@ -676,6 +676,8 @@ class Audit:
                 for required_field in ("delivery_status", "delivered_count", "delivered_slots", "quality_incomplete_slots"):
                     if required_field not in ledger:
                         self.error(f"{self.rel(ledger_path)}: skill ledger is missing {required_field}")
+                if ledger.get("target_delivery_slots") != 3:
+                    self.error(f"{self.rel(ledger_path)}: skill target_delivery_slots must be 3")
                 expected = (3, 3, 6)
                 observed = (ledger.get("initial_attempt_limit"), ledger.get("continuation_attempt_limit"), ledger.get("max_total_attempts"))
                 if observed != expected:
