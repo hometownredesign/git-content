@@ -1,3 +1,48 @@
+## Required quality dimensions
+
+Every candidate must meet all three dimensions below. They are equally
+required; a strong result in one dimension does not compensate for a weak
+result in another. Evaluate the finished experience in the context of the
+business, its source material, audience, and chosen template.
+
+### Functional quality
+
+The site must be usable and dependable: navigation, links, CTAs, responsive
+behavior, accessible controls, and any represented interactions must work as
+intended. Forms must follow the source-evidence and no-submission rules. Do
+not include inert controls, misleading affordances, broken destinations, or
+behavior that depends on unavailable services.
+
+### Visual quality
+
+The site must look intentionally art-directed and professionally finished.
+Require a clear visual hierarchy, deliberate typography and spacing, coherent
+color use, strong section composition, readable contrast, and compelling
+visuals. Use relevant source imagery when suitable; when it is unavailable,
+create an equally intentional CSS, color, or typographic treatment rather
+than inserting unrelated or weak imagery. The three candidates must retain
+their distinct template identities and have meaningful layout/content
+differences—not merely different colors.
+
+### Experience quality
+
+The complete journey must feel considered, engaging, and appropriate to the
+business. Require clear content flow, useful feedback and affordances,
+cohesive transitions, and purposeful interaction or motion where they improve
+comprehension, orientation, or delight. Select techniques to suit the brand
+and content: scroll reveals, animation, hover states, micro-interactions,
+video, and WebGL are possible tools, not universal checklist items. A
+deliberately calm or static experience can pass when that is the strongest
+choice and the page still feels polished and engaging; omitting effects by
+default or leaving the experience flat, awkward, or unfinished does not pass.
+All motion must respect reduced-motion preferences and must not impair
+accessibility, performance, readability, or core usability.
+
+A candidate passes only when all three dimensions are independently reviewed
+and meet the quality bar. Record concise evidence and any repair made for
+each dimension in the candidate's QA result. Do not claim PASS when a
+dimension was not meaningfully assessed.
+
 ### 5. Generate candidates
 Create three distinct complete documents from the same verified source brief. Each must include:
 - `<!doctype html>`, `<html>`, `<head>`, and `<body>`; useful title and meta description; semantic sections and logical heading hierarchy.
