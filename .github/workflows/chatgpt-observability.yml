@@ -1,0 +1,92 @@
+name: Refresh private Git Content worker dashboard
+run-name: Refresh Git Content worker dashboard
+
+on:
+  schedule:
+    - cron: "23 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: git-content-worker-observability
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out dashboard builder
+        uses: actions/checkout@v5
+        with:
+          ref: chatgpt
+          path: dashboard-builder
+
+      - name: Check out private worker source (read only)
+        uses: actions/checkout@v5
+        with:
+          repository: hometownredesignsites/git-content-private
+          ref: chatgpt-worker
+          path: content-data
+          token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
+          persist-credentials: false
+
+      - name: Enforce private source branch
+        working-directory: content-data
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git branch --show-current)" = "chatgpt-worker"
+          git remote get-url origin | grep -q 'hometownredesignsites/git-content-private'
+
+      - name: Identify latest worker-data commit
+        id: source
+        working-directory: content-data
+        shell: bash
+        run: |
+          SOURCE_SHA="$(git log -1 --format=%H -- private_automation/queue/generation/jobs private_automation/queue/generation/current-todo results)"
+          SOURCE_AT="$(git log -1 --format=%cI -- private_automation/queue/generation/jobs private_automation/queue/generation/current-todo results)"
+          if [ -z "$SOURCE_SHA" ]; then
+            SOURCE_SHA="$(git rev-parse HEAD)"
+            SOURCE_AT="$(git log -1 --format=%cI HEAD)"
+          fi
+          echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "at=$SOURCE_AT" >> "$GITHUB_OUTPUT"
+
+      - name: Build report from private worker checkout
+        run: |
+          python dashboard-builder/private_automation/build_content_dashboard.py \
+            --content content-data \
+            --output dashboard-build/observability/chatgpt \
+            --source-commit "${{ steps.source.outputs.sha }}" \
+            --source-commit-at "${{ steps.source.outputs.at }}"
+
+      - name: Publish report to isolated private reporting branch
+        env:
+          REPORT_TOKEN: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p report-repo
+          cd report-repo
+          git init -b chatgpt-observability
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:$REPORT_TOKEN@github.com/hometownredesignsites/git-content-private.git"
+          if git fetch --quiet origin chatgpt-observability 2>/dev/null; then
+            git reset --hard FETCH_HEAD
+          else
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p observability
+          rm -rf observability/chatgpt
+          cp -R "$GITHUB_WORKSPACE/dashboard-build/observability/chatgpt" observability/
+          git add observability/chatgpt
+          if git diff --cached --quiet; then
+            echo "Dashboard is unchanged."
+            exit 0
+          fi
+          git commit -m "observability: refresh Git Content worker dashboard"
+          git push origin HEAD:chatgpt-observability
