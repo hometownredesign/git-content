@@ -69,6 +69,8 @@ def main() -> int:
     parser.add_argument("--artifact-url", required=True)
     parser.add_argument("--artifact-created-at", required=True)
     parser.add_argument("--artifact-expires-at", required=True)
+    parser.add_argument("--repository-url", default="https://github.com/hometownredesignsites/git-content-private.git")
+    parser.add_argument("--branch", default="chatgpt-worker")
     args = parser.parse_args()
     try:
         if not args.artifact_name.strip() or not args.artifact_id.strip() or not args.artifact_url.strip():
@@ -123,7 +125,7 @@ def main() -> int:
             if target.is_symlink() or not target.is_file():
                 raise QueueConflict("A manifest-listed evidence file is missing or unsafe.")
             evidence_total_bytes += target.stat().st_size
-        store = GitJobStore("https://github.com/hometownredesignsites/git-content-private.git", "chatgpt-worker")
+        store = GitJobStore(args.repository_url, args.branch)
         commit = subprocess.run(["git", "-C", str(args.private_root), "rev-parse", "HEAD"],
                                 check=True, capture_output=True, text=True).stdout.strip()
         result = {
