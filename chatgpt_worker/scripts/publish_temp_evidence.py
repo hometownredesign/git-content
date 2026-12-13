@@ -135,9 +135,9 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             html_source = payload.decode("utf-8")
         except UnicodeDecodeError as error:
             raise EvidenceError(f"{slot} candidate is not valid UTF-8") from error
-        if not re.match(r"<!doctype\\s+html\\s*>", html_source.lstrip("\\ufeff \\t\\r\\n"), re.IGNORECASE):
+        if not re.match(r"<!doctype\s+html\s*>", html_source.lstrip("\ufeff \t\r\n"), re.IGNORECASE):
             raise EvidenceError(f"{slot} candidate is missing the HTML5 doctype")
-        if not re.search(r"<html(?:\\s|>)", html_source, re.IGNORECASE):
+        if not re.search(r"<html(?:\s|>)", html_source, re.IGNORECASE):
             raise EvidenceError(f"{slot} candidate has no HTML document root")
         if isinstance(record.get("byte_count"), bool) or record.get("byte_count") != len(payload):
             raise EvidenceError(f"{slot} byte_count does not match its published HTML bytes")
