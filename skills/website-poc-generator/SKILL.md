@@ -76,24 +76,32 @@ Use the following compact sequence. Open linked references at the phase where th
 
 ### 0. Preflight and execution profile
 
-This is the run state machine: **refresh instructions → confirm assignment → preflight and verify the GitHub upload tool → acquire/resume lock → minimum candidate gate → publish candidate HTML checkpoint → available QA and bounded repairs → publish final PASS/PARTIAL QA report → nonce**. The validator GitHub Action then validates the committed inputs, creates the manifest, and publishes the evidence package before the existing verifier runs. The worker does not assemble or publish that package.
+The queue lifecycle is: **refresh instructions → confirm assignment → verify candidate-publication capability and the GitHub Actions QA finalizer → acquire/resume lock → generate and safety-check candidates → publish the three candidate HTML files → GitHub Actions retrieves and verifies the exact committed candidate bytes, runs authoritative QA, generates and commits `native-qa.json` beside the candidates → worker verifies the Action result → nonce → existing verifier**.
 
-In queue mode, after confirming the assigned job but **before acquiring or replacing the global lock**, perform a fresh output/Python preflight and inspect the actual GitHub tool schema. Use the normal Python execution environment for file reads, byte hashing, and UTF-8 preparation. `python_user_visible.exec` is not a worker dependency or prerequisite; its unavailability must never stop or block a run when normal Python is available.
+The worker publishes exactly three candidate HTML files. It does **not** upload, create, serialize, reconstruct, or commit `native-qa.json`. The QA-finalizer GitHub Action is the sole author and publisher of the final report. This removes the unsupported Python-to-GitHub report handoff: the Action reads the exact candidate blobs from the private results repository and performs its own byte, digest, static, parser, browser, viewport, interaction, and report-generation work in its own runner.
 
-The publication route is `READY` only if the available `create_blob` action accepts a string `content` value with `encoding: "utf-8"` and `fetch_blob` can read back a created blob by SHA as UTF-8 text. If the action or field is absent, record the observed schema and stop before acquiring a new lock or generating production candidates. Do not seek a separate file bridge.
+Before acquiring or replacing the global lock, inspect the actual candidate-publication tool schema and confirm the required GitHub Actions QA-finalizer workflow is present, enabled, and configured for the private results repository/branch. The finalizer must be triggered automatically by the candidate checkpoint commit (or an explicitly documented equivalent), have authorized read/write access to the private results branch and read access to the live queue/lock records, and be able to run the required Node/HTML parser/Playwright/Chromium checks. Record the exact workflow path, trigger, permissions, and observed capability in the local run checkpoint. If the workflow is absent, disabled, lacks permissions, or cannot be inspected, stop before acquiring/replacing a lock or generating production candidates. Do not pretend the existing post-nonce evidence validator is the QA finalizer; it runs later and cannot create the prerequisite report.
 
-**Use one identical text-file upload path for all four publication files.** The three candidate HTML files are the proven reference implementation. Publish the final `native-qa.json` by repeating the same direct `mcp__GitHub__create_blob` call with the same argument shape, repository/account selection, UTF-8 encoding, immediate returned-SHA checkpoint, `mcp__GitHub__fetch_blob` read-back, and subsequent tree/commit/ref flow. Only the source/destination path and retained file content differ. Do not create a JSON-specific uploader, serializer, wrapper, or alternate GitHub API route. Do not parse and re-serialize the finalized QA report at upload time; validate it, save it once, then read and upload its exact saved bytes just like HTML.
+The candidate publication route remains subject to the actual invocation's inspected GitHub tool schema and the evidence contract. Do not infer tool arguments from an older session. Preserve exact candidate bytes and verify returned Git blob IDs/read-back before creating the candidate checkpoint commit. The prior `create_blob` schema discrepancy must be resolved by an actually supported candidate-publication call shape; do not invent or silently omit required arguments.
 
-For every file, read saved bytes, decode strict UTF-8, retain the complete decoded string, and verify `content.encode("utf-8") == raw_bytes`. Calculate byte count and SHA-256 from the original bytes. Record character count and UTF-8 byte count separately; never compare them as interchangeable measurements.
+After candidate publication, do not attempt to transfer Python variables, report strings, local files, Library files, transcript output, or manually reconstructed JSON into a GitHub connector call. Do not use `create_blob`, `create_file`, or the Contents API to publish the final QA report. Do not call a workflow-dispatch tool unless its exact schema is actually exposed and the finalizer contract explicitly requires it. The candidate commit is the finalizer's input and automatic trigger.
 
-**Exact-content tool handoff is mandatory.** Keep the decoded content as one complete runtime value from Python preparation through the GitHub call. Pass that value unchanged as `create_blob.content` in one direct call. Do not route it through a printed preview, transcript excerpt, summary, manually copied text, reconstructed JSON object, field-by-field mapping, interpolation, concatenation, or any other intermediate representation. In particular, never rebuild `native-qa.json` from selected fields: upload the exact finalized file bytes, including every candidate result and improvement-log entry. If the runtime cannot carry the complete retained string into the tool argument without manual reconstruction or truncation, do not issue a partial call; report the handoff limitation and preserve the saved file for resumption.
+The QA finalizer must:
+- Read the live assigned job and current lock from the authoritative private queue records; reject stale, expired, mismatched, or superseded ownership.
+- Resolve the candidate checkpoint commit and exact lock-scoped directory from the live assignment/lock, not from a worker-supplied guessed path.
+- Retrieve all three candidate blobs directly from GitHub, verify their Git blob IDs, byte counts, SHA-256 values, UTF-8 validity, and standalone HTML structure, and bind every QA result to those exact digests.
+- Run the authoritative static/parser and browser QA against the retrieved exact files at 1440×900, 768×900, and 390×844, including applicable functional/contact interactions, visual checks, and experience/usability checks. Use the same actual browser-rendered files for all measurements; do not rebuild or normalize candidate HTML.
+- Generate `native-qa.json` itself from verified candidate bytes, live job/lock metadata, and checks actually executed. Include the complete candidate results, source-grounding/contact-safety findings it can independently establish, and an actionable `improvement_log` for every failed, blocked, or unverified quality finding. If a check cannot be performed, record BLOCKED/UNVERIFIED; never infer PASS.
+- Set `native_qa_status` to PASS only when all required checks pass; otherwise use PARTIAL when delivery safety passes, or FAIL/BLOCKED when a delivery-safety or ownership gate fails.
+- Compute the report byte count, SHA-256, and Git blob SHA from the final report bytes inside the Action runner. Commit `native-qa.json` into the same lock-scoped directory as the three candidate HTML files, preserving the candidate blobs unchanged.
+- Re-read the committed report and all three candidate blobs and independently verify exact bytes, hashes, report schema, job/lock identity, candidate references, and the improvement log before marking QA publication verified.
+- Revalidate lock ownership immediately before committing. If ownership changed or expired, do not write under the old lock; leave the candidate checkpoint intact and let the next authorized worker reclaim and trigger a new finalization for the new lock-scoped path.
 
-Before the call, retain the expected Git blob SHA computed from the original bytes. Immediately pass the unchanged retained string as `create_blob.content` with `encoding: "utf-8"`; never manually transcribe, interpolate, concatenate, or reconstruct it from a preview. Use the same `prepare_utf8_blob_payload(path)` helper for each file when available; it prepares the payload but does not replace the direct GitHub call. After the call, compare the returned Git blob SHA with the expected Git blob SHA and read the blob back with `fetch_blob`. Both the returned SHA and exact read-back bytes/SHA-256 must match before using the blob in a tree. A mismatch means the handoff is not trustworthy: do not commit that blob; reload the original saved bytes and use the single corrected attempt defined in the evidence contract.
+The worker waits for the finalizer associated with the candidate checkpoint commit and inspects its run/result through supported read-only GitHub Actions interfaces. Do not send the nonce until the Action has committed and independently verified `native-qa.json` alongside the three candidates. The existing post-nonce validator remains responsible for manifest/evidence-package creation and the existing verifier handoff; it does not replace the pre-nonce QA finalizer.
 
-Use [the evidence contract](references/evidence-contracts.md) for the worker's two publication deliverables (candidate HTML and `native-qa.json`), exact-byte transfer, returned Git blob SHA handling, bounded retries, and nonce authorization. The Action owns all final evidence-package and manifest creation/publication.
+The worker still performs its available in-session QA for rapid feedback and repair decisions. Those observations and screenshots remain local-only and advisory; they are not uploaded or treated as the authoritative final report. The Action's QA is authoritative because it runs against the exact committed candidate blobs. If Action QA finds a safe, low-risk defect, do not silently edit committed candidates in the Action. Return the finding to the worker; any candidate repair requires a new candidate checkpoint commit and a fresh finalizer run against the new exact digests.
 
-Do not infer this invocation's capabilities from a prior worker's failure. If a momentary rate limit prevents the output preflight cell from running, continue read-only assignment checks and source research while respecting its retry interval, then rerun a fresh minimal output-canary cell up to the three-attempt limit in the runtime matrix. Do not acquire/replace a lock, generate candidates, or write production state until required preflight checks pass. If the service explicitly reports an account-quota reset window, do not retry during that window or acquire a lock; leave the assignment available for the normal scheduled workflow. Before source research, create a fresh writable output directory and perform one marker write/read/delete. Check Python, Playwright, and worker-installed native Chromium once using the explicit executable-path procedure in the runtime matrix; never launch Playwright's managed browser. In queue mode, follow [the single-lock workflow](references/worker-lock-protocol.md). For exact-byte upload, retries, and response handling, follow [the evidence contract](references/evidence-contracts.md); for handoff failures and same-run recovery, follow [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). Perform only the in-session QA in [QA requirements](references/qa-requirements.md), using short, phase-specific Python cells. Validate QA code; distinguish harness errors from candidate failures; checkpoint results per candidate and viewport; and rerun affected checks against exact saved bytes after corrections. Do not fetch GitHub runner chunks, transfer repository scripts into Python Run, invoke workflow validators, or attempt the official 27-check suite. Test exact saved bytes at 1440×900 and 390×844; also measure contact layout at 768×900. Tie every QA result and any locally captured screenshot to the exact candidate SHA-256. Screenshots are local QA artifacts only; never upload them or treat them as worker publication deliverables. When a contact form exists, capture and inspect focused desktop and mobile contact screenshots. If QA capability is unavailable while storage is available, continue safe generation, record only dependent checks as BLOCKED, and publish a PARTIAL report plus nonce once all three candidates pass delivery safety and exact-byte publication is verified.
-
+Do not infer capabilities from a prior invocation. Before source research, create a fresh writable output directory and perform one marker write/read/delete. Check Python, Playwright, and worker-installed native Chromium once using the explicit executable-path procedure in the runtime matrix; never launch Playwright's managed browser for worker-local QA. In queue mode, follow [the single-lock workflow](references/worker-lock-protocol.md). For candidate publication, retries, and response handling, follow [the evidence contract](references/evidence-contracts.md); for runtime recovery, follow [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). Perform only in-session advisory QA in [QA requirements](references/qa-requirements.md), using short, phase-specific Python cells. Validate QA code; distinguish harness errors from candidate failures; checkpoint results per candidate and viewport; and rerun affected checks against exact saved bytes after corrections. Screenshots are local QA artifacts only; never upload them or treat them as worker publication deliverables.
 
 ### Access failures: recover and continue
 
@@ -104,35 +112,36 @@ Distinguish **continue-work limitations** from **hard stops**. An optional sourc
 ### Mandatory end-to-end completion and recovery
 
 Candidate HTML publication is an intermediate checkpoint, not job completion.
-Follow the authoritative end-to-end delivery state machine in
-[the evidence contract](references/evidence-contracts.md). The required
-sequence is candidate files committed and verified, final `native-qa.json`
-finalized, QA report committed and verified, nonce sent, and verifier
-completion confirmed by the authoritative job record.
+The QA-finalizer GitHub Action—not the worker—creates, commits, and verifies
+`native-qa.json` beside the three candidates. The required sequence is:
+candidate files committed and verified; finalizer run succeeds; final
+`native-qa.json` committed and read-back verified; worker confirms the
+finalizer result; nonce sent; verifier completion confirmed by the
+authoritative job record.
 
-**Do not stop after candidate publication.** A QA-report publication failure
-must resume at QA publication; it must not trigger candidate regeneration,
-selection of another customer, or a terminal PARTIAL/BLOCKED response while
-the current lock is valid and a supported recovery route remains. Treat
-PARTIAL as the QA quality classification, not as a reason to skip required
-publication or handoff. A PARTIAL report is publishable and must proceed
-through nonce authorization exactly like PASS when delivery-safety and
-exact-byte gates pass.
+**Do not attempt worker-side QA-report publication.** Never prepare a Python
+string for a GitHub report upload, manually copy report text, reconstruct JSON,
+or use a second connector/API route. If the finalizer is missing or fails,
+preserve the candidate checkpoint and report the exact workflow/run failure.
+Do not send a nonce, claim QA publication, or write into a stale lock-scoped
+directory. Resume only after revalidating the live assignment and lock.
 
-For every required GitHub operation (candidate/QA blob, tree, commit, ref
-update, and verification), checkpoint the last successful object and resume
-from it. Distinguish local call-construction errors from issued API calls.
-Rebuild a malformed call from saved bytes and make the corrected attempt;
-for an API rejection, correct the observed cause and use the bounded API
-recovery. Apply this to `native-qa.json` with the same rigor as candidate
-files. Never discard verified blob SHAs or re-upload successful candidates
-because a later step failed.
+The Action must independently compute byte counts and SHA-256 from raw
+candidate bytes retrieved from GitHub, compute Git blob identities, generate
+the report from those exact inputs, and verify the committed report by
+read-back. The worker must verify the Action's successful run and the
+resulting report commit/read-back before nonce authorization. A successful
+workflow dispatch or an upload attempt alone is not verification.
 
-While ownership is valid, keep working through all safe, required phases.
-If the invocation is interrupted by a hard runtime boundary, preserve the
-checkpoint and let the next authorized invocation resume the same job after
-revalidating assignment and lock. Do not acquire another customer's job.
-Stop production writes immediately if ownership changes or expires.
+Preserve verified candidate blob SHAs and commits. Do not regenerate or
+re-upload candidates because the finalizer failed. If a candidate is repaired,
+the repair creates a new candidate checkpoint and invalidates prior QA for
+that candidate; the finalizer must rerun against the new checkpoint.
+
+While ownership is valid, keep working through safe, required phases. If the
+invocation is interrupted, preserve the checkpoint and let the next authorized
+invocation resume the same job after revalidating assignment and lock. Stop
+production writes immediately if ownership changes or expires.
 
 After nonce publication, do not mutate queue state or inspect/manipulate
 downstream Actions. Use bounded read-only checks of the authoritative job
