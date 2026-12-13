@@ -55,7 +55,7 @@ def prepare_utf8_blob_payload(path: Path) -> tuple[str, dict[str, object]]:
         "character_count": len(content),
         "sha256": hashlib.sha256(raw).hexdigest(),
         "expected_git_blob_sha": hashlib.sha1(
-            b"blob " + str(len(raw)).encode("ascii") + b"\\0" + raw
+            b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw
         ).hexdigest(),
         "encoding": "utf-8",
     }
