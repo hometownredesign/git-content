@@ -49,8 +49,8 @@ This candidate checkpoint is a required publication stage, not an optional
 recovery suggestion. Upload all three HTML files together before proceeding
 to full browser QA. Do not finish a queue run with candidate files only in
 local storage. Create one GitHub blob per file, passing the complete
-runtime-generated base64 as the action's `content` string. Supplying the
-unchanged Python result as the next tool argument is the required handoff; it
+UTF-8 text as the action's `content` string with `encoding: "utf-8"`. Supplying
+the unchanged decoded string as the next tool argument is the required handoff; it
 is the intended route and does not require a separate file bridge.
 A presumed size or encoding limitation is not a reason to skip the call.
 
@@ -126,7 +126,7 @@ the same observation in the final `native-qa.json` `run_state_snapshot`.
 Do not record credentials, tokens, headers, or unrelated account data. If the
 inventory or full schema cannot be inspected, record that exact limitation;
 do not infer that the tool is absent. Mark publication unavailable only when
-the actual invocation's inspected schema proves no supported base64 content
+the actual invocation's inspected schema proves no supported UTF-8 content
 route exists. If the tool is present and schema-compatible, proceed with the
 direct transfer below.
 
