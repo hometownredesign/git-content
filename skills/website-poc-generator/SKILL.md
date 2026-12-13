@@ -91,6 +91,45 @@ Do not treat a blocked website, unavailable Web Search tool, or failed remote-im
 
 Distinguish **continue-work limitations** from **hard stops**. An optional source or image route failing means record the limitation and continue. A transient Python/tool-service error uses the bounded recovery in the runtime matrix; do not abandon completed work or rerun the same failed request unchanged. A changed assignment, competing unexpired lock, or unavailable output storage blocks production writes. If verified inputs are too limited to write truthful business content, do not upload candidates. The candidate checkpoint is the primary delivery milestone. Once all three files pass the delivery-safety gate and are committed with verified bytes, finish the QA report with the actual outcome: `PASS` if every required quality check passes, otherwise `PARTIAL`. Publish the finalized report and send the nonce for either outcome. Visual, experience, browser, and non-safety static QA findings must remain visible but must not block delivery. Never send the nonce if the assignment/lock is stale, a candidate is missing or unsafe, source-grounded content or core contact actions are unsafe, or exact bytes/digests cannot be verified.
 
+### Mandatory end-to-end completion and recovery
+
+Candidate HTML publication is an intermediate checkpoint, not job completion.
+Follow the authoritative end-to-end delivery state machine in
+[the evidence contract](references/evidence-contracts.md). The required
+sequence is candidate files committed and verified, final `native-qa.json`
+finalized, QA report committed and verified, nonce sent, and verifier
+completion confirmed by the authoritative job record.
+
+**Do not stop after candidate publication.** A QA-report publication failure
+must resume at QA publication; it must not trigger candidate regeneration,
+selection of another customer, or a terminal PARTIAL/BLOCKED response while
+the current lock is valid and a supported recovery route remains. Treat
+PARTIAL as the QA quality classification, not as a reason to skip required
+publication or handoff. A PARTIAL report is publishable and must proceed
+through nonce authorization exactly like PASS when delivery-safety and
+exact-byte gates pass.
+
+For every required GitHub operation (candidate/QA blob, tree, commit, ref
+update, and verification), checkpoint the last successful object and resume
+from it. Distinguish local call-construction errors from issued API calls.
+Rebuild a malformed call from saved bytes and make the corrected attempt;
+for an API rejection, correct the observed cause and use the bounded API
+recovery. Apply this to `native-qa.json` with the same rigor as candidate
+files. Never discard verified blob SHAs or re-upload successful candidates
+because a later step failed.
+
+While ownership is valid, keep working through all safe, required phases.
+If the invocation is interrupted by a hard runtime boundary, preserve the
+checkpoint and let the next authorized invocation resume the same job after
+revalidating assignment and lock. Do not acquire another customer's job.
+Stop production writes immediately if ownership changes or expires.
+
+After nonce publication, do not mutate queue state or inspect/manipulate
+downstream Actions. Use bounded read-only checks of the authoritative job
+record when available to distinguish `NONCE_SENT / AWAITING_VERIFIER` from
+`VERIFIER_COMPLETED`. Never call the job complete before the verifier
+confirms it. The final response must state the exact furthest verified phase.
+
 ### A failed step does not end the run
 
 ### Durable worker failure events
