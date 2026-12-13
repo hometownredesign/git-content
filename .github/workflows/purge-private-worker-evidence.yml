@@ -43,10 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python worker-code/chatgpt_worker/scripts/discover_temp_evidence.py \\
-            --private-root private-worker \\
-            --private-commit "$(git -C private-worker rev-parse HEAD)" \\
-            --github-output "$GITHUB_OUTPUT"
+          python worker-code/chatgpt_worker/scripts/discover_temp_evidence.py --private-root private-worker --private-commit "$(git -C private-worker rev-parse HEAD)" --github-output "$GITHUB_OUTPUT"
 
   verify-upload:
     needs: discover_evidence
@@ -96,13 +93,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python worker-code/chatgpt_worker/scripts/publish_temp_evidence.py \\
-            --private-root private-worker \\
-            --evidence-root private-evidence \\
-            --job-id "$JOB_ID" \\
-            --lock-id "$LOCK_ID" \\
-            --expected-qa-sha256 "$QA_SHA256" \\
-            --github-output "$GITHUB_OUTPUT"
+          python worker-code/chatgpt_worker/scripts/publish_temp_evidence.py --private-root private-worker --evidence-root private-evidence --job-id "$JOB_ID" --lock-id "$LOCK_ID" --expected-qa-sha256 "$QA_SHA256" --github-output "$GITHUB_OUTPUT"
 
       - name: Retain verifier evidence as a seven-day Actions artifact
         id: upload-evidence
@@ -138,12 +129,4 @@ jobs:
           export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
           export GIT_CONFIG_VALUE_0="$auth_header"
           unset auth_header
-          python worker-code/chatgpt_worker/scripts/finalize_verified_job.py \\
-            --private-root private-worker \\
-            --evidence-root private-evidence \\
-            --job-id "$JOB_ID" \\
-            --lock-id "$LOCK_ID" \\
-            --expected-manifest-sha256 "$MANIFEST_SHA256" \\
-            --artifact-name "$EVIDENCE_ARTIFACT_NAME" \\
-            --artifact-id "$EVIDENCE_ARTIFACT_ID" \\
-            --artifact-url "$EVIDENCE_ARTIFACT_URL"
+          python worker-code/chatgpt_worker/scripts/finalize_verified_job.py --private-root private-worker --evidence-root private-evidence --job-id "$JOB_ID" --lock-id "$LOCK_ID" --expected-manifest-sha256 "$MANIFEST_SHA256" --artifact-name "$EVIDENCE_ARTIFACT_NAME" --artifact-id "$EVIDENCE_ARTIFACT_ID" --artifact-url "$EVIDENCE_ARTIFACT_URL"
