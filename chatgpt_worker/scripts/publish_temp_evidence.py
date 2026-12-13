@@ -34,6 +34,34 @@ class EvidenceError(ValueError):
     pass
 
 
+def prepare_utf8_blob_payload(path: Path) -> tuple[str, dict[str, object]]:
+    """Read exact file bytes and prepare a GitHub UTF-8 blob argument.
+
+    The returned string is the complete content value to pass unchanged to
+    create_blob(encoding="utf-8"). All integrity measurements are calculated
+    from the original bytes, never from Python character counts.
+    """
+    if path.is_symlink() or not path.is_file():
+        raise EvidenceError(f"blob source is missing or unsafe: {path}")
+    raw = path.read_bytes()
+    try:
+        content = raw.decode("utf-8", errors="strict")
+    except UnicodeDecodeError as error:
+        raise EvidenceError(f"blob source is not valid UTF-8: {error}") from error
+    if content.encode("utf-8", errors="strict") != raw:
+        raise EvidenceError("UTF-8 payload round-trip did not reproduce the exact source bytes")
+    metadata = {
+        "byte_count": len(raw),
+        "character_count": len(content),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "expected_git_blob_sha": hashlib.sha1(
+            b"blob " + str(len(raw)).encode("ascii") + b"\\0" + raw
+        ).hexdigest(),
+        "encoding": "utf-8",
+    }
+    return content, metadata
+
+
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     value: dict[str, object] = {}
     for key, item in pairs:
