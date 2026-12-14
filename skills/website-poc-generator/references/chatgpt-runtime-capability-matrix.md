@@ -42,8 +42,11 @@ Do not execute the source-research or generation cells unless `output_storage_ok
 5. Can this exact worker invocation complete the Base64 Files-to-GitHub
    publication route? Inspect the actual tool inventory and full schemas.
    Confirm `create_blob` accepts repository, string content, and
-   `encoding: "base64"`; inspect `fetch_blob` and establish the actual
-   returned content/encoding contract before decoding. The evidence contract
+   `encoding: "base64"`. The currently verified `fetch_blob` connector returns
+   decoded UTF-8 text in its `content` field and exposes no separate encoding
+   field; re-encode that returned string as UTF-8 bytes for exact byte
+   comparison. If the live schema/behavior differs, inspect the actual
+   response and prove a byte-preserving decode path before proceeding. The evidence contract
    defines the Python raw-bytes → unwrapped Base64 text file → Files upload/read
    → exact Base64 text comparison → GitHub Base64 blob → decoded byte
    comparison. Record observed tool names, required/optional arguments,

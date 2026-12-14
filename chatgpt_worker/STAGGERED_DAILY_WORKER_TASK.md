@@ -28,9 +28,17 @@ they never search the full queue or choose a customer.
    - [Candidate/evidence publication, digests, retries, and nonce](../skills/website-poc-generator/references/evidence-contracts.md)
    - [Candidate repair and bounded regeneration](../skills/website-poc-generator/references/recovery-procedures.md)
    - [Runtime preflight and tool recovery](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md)
-5. Process only the assigned job. Never select another job, alter queue
-   completion state, clear another worker's lock, or perform downstream
-   verification, promotion, deployment, or content-post handoff.
+5. Process the assigned job through the complete authorized lifecycle in the
+   generation worker contract: preflight, lock-safe generation and QA,
+   four-file publication, committed-file read-back, production Files Library
+   staging cleanup and confirmation, final ownership revalidation, and one
+   nonce handoff. Do not stop after candidates are generated or committed
+   while a required safe phase remains. Pause only for a genuine hard blocker
+   (such as lost ownership, an unsafe candidate, unavailable required storage,
+   or an unresolvable capability/permission failure); preserve verified work
+   and report the exact blocker and resumable phase. Never select another job,
+   alter queue completion state, clear another worker's lock, or perform
+   downstream verification, promotion, deployment, or content-post handoff.
 
 ## Authority and change control
 

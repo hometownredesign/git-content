@@ -39,7 +39,9 @@ For each of the four files, calculate raw byte count and SHA-256 from the final 
 
 After the commit, read back all four files. For the three HTML candidates, verify exact byte equality, byte counts, SHA-256 values, and Git blob IDs. For `native-qa.json`, verify Git blob identity, duplicate-key-safe JSON parsing, semantic equality with the locally validated report, schema, job/lock identity, candidate references/digests, and improvement-log completeness. Record the committed report's actual byte count and SHA-256 from read-back. Preserve the four blob SHAs, commit SHA, and per-file verification results in the local checkpoint. The four-file commit is the single candidate-and-QA publication checkpoint.
 
-The worker must not send the nonce until all four files are committed and independently read-back verified and the live assignment/lock is still current. Then send the nonce once. The existing post-nonce GitHub validator independently retrieves the worker QA report and three candidate files from the private results commit. It verifies the QA report's byte count and SHA-256, validates report schema and job/lock identity, reads each candidate's actual bytes, verifies byte count, SHA-256, UTF-8 validity, and HTML5 structure, and compares candidate byte counts and SHA-256 values with the report. It checks delivery-safety attestations and improvement-log completeness, records the QA report's own byte count and SHA-256 in the manifest, and uploads the evidence package as a seven-day Actions artifact before finalization. The worker's pre-nonce read-back verifies each returned Git blob ID, exact HTML bytes, and semantic equality of the parsed QA report. The validator does not generate or repair native-qa.json.
+Before sending the nonce, delete all temporary Files Library staging content created for this production transfer, including the folder containing the four Base64 text files. Confirm the folder/files are absent using the deletion result or a subsequent read-only listing. This production cleanup must occur after Git read-back verification but before the final live assignment/lock check and nonce. If deletion fails or cannot be confirmed, keep the verified Git commit intact, do not send the nonce, and perform bounded cleanup recovery while ownership remains valid. Never delete unrelated Library content or the actual local candidate deliverables.
+
+The worker must not send the nonce until all four files are committed and independently read-back verified, all production-transfer staging content has been deleted and cleanup confirmed, and the live assignment/lock is still current. Then send the nonce once. The existing post-nonce GitHub validator independently retrieves the worker QA report and three candidate files from the private results commit. It verifies the QA report's byte count and SHA-256, validates report schema and job/lock identity, reads each candidate's actual bytes, verifies byte count, SHA-256, UTF-8 validity, and HTML5 structure, and compares candidate byte counts and SHA-256 values with the report. It checks delivery-safety attestations and improvement-log completeness, records the QA report's own byte count and SHA-256 in the manifest, and uploads the evidence package as a seven-day Actions artifact before finalization. The worker's pre-nonce read-back verifies each returned Git blob ID, exact HTML bytes, and semantic equality of the parsed QA report. The validator does not generate or repair native-qa.json.
 
 The worker never publishes screenshots, evidence/index.md, run-state.json, archives, or other local QA sidecars. Those remain local-only. Preserve successful Git objects and resume from the last verified object after interruption; do not regenerate already verified candidates solely because a later validation or verifier phase failed.
 
@@ -88,12 +90,16 @@ omits a terminal newline from ordinary text.
    repository, string `content`, and `encoding: "base64"`. Pass the complete
    retrieved Base64 string with that encoding. Do not pass original file text,
    a local path, or an invented encoding.
-5. Fetch the created blob with `mcp__GitHub__fetch_blob`. Inspect the actual
-   response schema/encoding and decode the returned content according to that
-   contract; do not assume the response is Base64 or UTF-8 without evidence.
-   Compare decoded bytes with the original saved bytes using byte-for-byte
-   equality, raw byte count, and SHA-256. Confirm the returned blob SHA is
-   the one recorded for the tree. Never create a tree for a file that fails.
+5. Fetch the created blob with `mcp__GitHub__fetch_blob`. The currently
+   verified connector returns decoded UTF-8 text in the response `content`
+   field; the response schema has no separate encoding field. Re-encode that
+   returned string as UTF-8 bytes, then compare those bytes with the original
+   saved bytes using byte-for-byte equality, raw byte count, and SHA-256.
+   Confirm the returned blob SHA is the one recorded for the tree. Never
+   create a tree for a file that fails. If the live schema or observed response
+   changes, inspect the actual response and establish a byte-preserving decode
+   path before continuing; do not infer Base64 from the absence of an encoding
+   field.
 6. For JSON, additionally parse the original and decoded bytes with strict
    UTF-8 and duplicate-key rejection, then compare parsed values recursively:
    object keys and scalar values must match, object-key order and insignificant
@@ -107,12 +113,12 @@ omits a terminal newline from ordinary text.
    decoded byte equality/count/hash, and JSON semantic comparison where
    applicable. Create only unreferenced Git blobs: no tree, commit, branch
    update, or production result path may be touched.
-8. Delete the temporary Library folder after the isolated test or after the
-   production handoff no longer needs it. Confirm deletion from the Files
-   result or a subsequent read-only listing. A 401, other deletion error, or
-   ambiguous/unconfirmed cleanup is a hard pre-lock failure. Do not repeatedly
-   create temporary folders while cleanup remains unauthorized. Temporary
-   Library copies are transfer intermediates, not production deliverables.
+8. Delete the temporary Library folder after the isolated test. Confirm
+   deletion from the Files result or a subsequent read-only listing. A 401,
+   other deletion error, or ambiguous/unconfirmed cleanup is a hard pre-lock
+   failure. Do not repeatedly create temporary folders while cleanup remains
+   unauthorized. Temporary Library copies are transfer intermediates, not
+   production deliverables.
 
 Never append a newline, normalize line endings, strip whitespace, repair a
 payload, or reconstruct file contents to make a check pass. A failed Base64

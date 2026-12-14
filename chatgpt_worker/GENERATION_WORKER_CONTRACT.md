@@ -44,18 +44,24 @@ pointers or high-level sequence elsewhere.
    then publish all three candidate HTML files and native-qa.json together in
    one tree/commit using the evidence contract. Read back and verify all four
    files before authorizing the public nonce.
-8. Send the authorized nonce once after the four-file commit and exact
-   read-back pass by updating the opaque `signal.json` on the existing public
+8. Delete every temporary Files Library staging folder/file created for this
+   production transfer, including the folder containing the four Base64 text
+   files. Confirm deletion using the Files result or a subsequent read-only
+   listing. If cleanup fails or is unconfirmed, retain the verified Git commit,
+   do not send the nonce, and use bounded cleanup recovery while ownership is
+   valid. Do not delete unrelated Library content or local candidate outputs.
+9. Revalidate the live assignment and lock, then send the authorized nonce
+   once by updating the opaque `signal.json` on the existing public
    `worker-evidence-ready` branch. That signal contains no customer data; its
    push is the configured GitHub Actions workflow trigger. Do not call an
    Actions workflow-dispatch API or otherwise operate the workflow.
-9. GitHub Actions independently validates the four-file commit and worker QA
+10. GitHub Actions independently validates the four-file commit and worker QA
    report, creates the manifest/evidence package in its own workspace, and
    uploads that package as a seven-day Actions artifact. A distinct finalizer
    Actions job downloads that artifact, revalidates the live assignment and
    lock, and completes the fenced job. The verifier owns job completion,
    matching lock/inbox cleanup, and dispatch of the next assignment.
-10. After nonce publication, use bounded read-only checks of the authoritative
+11. After nonce publication, use bounded read-only checks of the authoritative
     private job record (when available) to distinguish `NONCE_SENT`,
     `AWAITING_VERIFIER`, and `VERIFIER_COMPLETED`. Never mutate queue state or
     inspect/manipulate downstream Actions. Report success only after the
@@ -96,7 +102,9 @@ and publishes it in the same commit as the three candidate HTML files. The
 worker verifies exact decoded bytes, byte counts, SHA-256 values, and Git blob IDs
 for all four files; native-qa.json additionally passes duplicate-key-safe
 parsing, semantic equality, report schema, job/lock identity, candidate
-references, and improvement-log completeness before the nonce.
+references, and improvement-log completeness. The worker also deletes and confirms removal
+of all production-transfer Files Library staging content before the final
+live assignment/lock check and nonce.
 
 The worker's responsibility ends at the authorized nonce handoff. GitHub
 Actions—not the worker—independently certifies the exact four-file publication,
