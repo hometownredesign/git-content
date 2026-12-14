@@ -30,23 +30,46 @@ account identifier is available.
 
 1. Read the live assignment and job record. If there is no `assigned` job,
    do nothing. Never choose from the full queue.
-2. Read `in-progress.json`.
-   - If an unexpired lock matches this job and the worker email matches this
-     account (or the display name matches when email is unavailable), resume
-     with that exact `worker_id` and `lock_id`. Do not rewrite the lock or
-     start overlapping work in this account.
-   - If another account owns an unexpired lock, stand down.
+2. Resolve the private `chatgpt-worker` branch head and inspect a
+   complete recursive Git tree (or an equivalent branch-pinned listing of
+   `current-todo/`) before reading the live lock. Distinguish **path absence**
+   from **read failure**:
+   - If the exact path
+     `private_automation/queue/generation/current-todo/in-progress.json`
+     is absent from the verified tree/listing, there is no current lock.
+     Treat this as the normal **no lock exists** state and proceed to create a
+     fresh lock. Do not attempt to fetch a nonexistent file and do not report
+     its 404 as an access failure.
+   - If the path is present in the tree, retrieve that exact file pinned to
+     the same resolved head. Try the GitHub connector file operation, then
+     the Contents API, then raw content. A 404/error from one route is only
+     that route's failure; continue to the next route. Verify returned path,
+     blob SHA, and exact content against the tree entry. If every supported
+     route fails or content cannot be verified, stop before production writes
+     and report the path, head SHA, expected blob SHA, and each error.
+   - If the tree/listing is unavailable, incomplete, or truncated such that
+     absence cannot be established, do not infer that the lock is missing.
+     Retry using a supported complete tree or exact directory listing. If
+     absence still cannot be established, stop and report the tree/listing
+     failure; never create a lock based only on a failed file fetch.
+   - If the verified lock exists, apply the matching-owner and expiry rules
+     below.
    - If no lock exists, create one with fresh UUIDs for `worker_id` and
      `lock_id`.
    - If an expired lock exists, first verify that the live assignment and job
      record still identify that same job as `assigned`. Replace it with a
      lock containing fresh UUIDs and a new 90-minute expiry.
 3. Commit a new or replacement lock to the existing private branch using a
-   non-forced update. That compare-and-swap is the acquisition/reclaim point.
-   If the update conflicts, reread the live assignment and lock. If another
-   unexpired lock won, stand down. If the same expired lock remains for the
-   same assigned job, rebuild against the latest branch head with a fresh
-   lock ID and retry; never replay a stale commit.
+   non-forced update. For a missing lock, the commit must add the exact
+   `in-progress.json` path; for an expired lock, it must replace the observed
+   blob. That non-forced branch update is the acquisition/reclaim point and
+   prevents two workers from both winning from the same branch head. If the
+   update conflicts, reread the branch head, live assignment, and lock tree
+   state. If another unexpired lock won, stand down. If the path is still
+   absent and the same job remains assigned, rebuild the add operation against
+   the latest branch head with fresh UUIDs and retry. If the same expired lock
+   remains for the same assigned job, rebuild against the latest branch head
+   with a fresh lock ID and retry. Never replay a stale commit.
 4. Save the live job ID, lock ID, output directory, candidate digests, and
    completed phases in the local `evidence/run-state.json` checkpoint before
    production work.
