@@ -33,15 +33,28 @@ queue state; report the exact failed read so the instructions can be refreshed.
 
 Private queue documentation retrieval is governed by the scheduled
 worker entrypoint's **resilient private documentation retrieval** procedure.
-Before reading an assignment or lock, retrieve the canonical queue README and
-all three schemas from the live private `chatgpt-worker` branch. A failed
-`fetch_file` call is not proof that a file is missing: use the documented
-Contents API and raw-content fallbacks, pinned to the same resolved branch
-head, and verify the exact content against the branch tree's blob SHA. Do not
-guess paths, change branches, or use cached documentation. Stop without
-production-state access only when a required file is absent from the verified
-tree or all documented retrieval methods fail verification; report the exact
-path, head, attempts, and errors.
+Before reading an assignment or live lock, retrieve the canonical queue README
+and all three schemas from the live private `chatgpt-worker` branch. A failed
+`fetch_file` call for a file listed in the verified tree is not proof that
+the file is missing: use the documented Contents API and raw-content
+fallbacks, pinned to the same resolved branch head, and verify the exact
+content against the tree's blob SHA. Do not guess paths, change branches, or
+use cached documentation.
+
+Do not confuse the required `schemas/in-progress.schema.json` documentation
+with the live `current-todo/in-progress.json` lock. The schema is required;
+the live lock file is legitimately absent when no worker owns the assignment.
+After the documentation gate, inspect a complete branch-pinned tree or exact
+`current-todo/` listing. If the live lock path is absent from that verified
+listing, treat the state as **no lock exists** and follow the single-lock
+protocol to create a fresh lock through its non-forced atomic branch update.
+Do not attempt to fetch a path the tree proves absent, and do not report that
+404 as a private-repository access failure. If the path is present, retrieve
+and verify it; a failed route must fall through to the other documented
+routes. If the tree cannot establish presence or absence, or a present file
+cannot be retrieved and verified, stop before production writes and report
+the exact path, branch head, attempts, and errors. Never infer absence from a
+failed fetch or infer absence from an incomplete/truncated tree.
 
 ## Invocation intent
 
