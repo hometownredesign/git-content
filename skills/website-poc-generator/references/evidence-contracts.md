@@ -35,7 +35,7 @@ The worker generates native-qa.json locally after completing its available QA ag
 
 Before publication, parse native-qa.json with duplicate-key rejection and validate its schema, job/lock identity, source host, exactly three unique candidate slots and filenames, candidate byte counts and SHA-256 values, delivery-safety checks, and improvement-log completeness. Save and parse the report again after writing it. Never silently sanitize ambiguous JSON.
 
-For each HTML candidate, calculate raw byte count and SHA-256 from the final saved bytes. Transfer strict UTF-8 text and require the returned Git blob SHA and read-back bytes to match exactly. For `native-qa.json`, locally validate the complete report, then pass its complete UTF-8 JSON text to `create_blob` as an opaque payload; do not summarize, rewrite, or manually reconstruct report fields. The connector's stored JSON serialization may differ in whitespace or object-key order. Read the created JSON blob back, parse it with duplicate-key rejection, and compare the parsed object semantically with the locally validated report. All keys and scalar values must match; object-key order and insignificant whitespace may differ; array order must not change. Revalidate schema, job/lock identity, source host, candidate filenames/counts/SHA-256 values, delivery-safety attestations, and improvement-log completeness. Calculate and record the committed JSON's actual byte count and SHA-256 from read-back; do not require these to equal the local serialization's raw byte count/hash. Use the actual inspected, authorized GitHub publication interface. Once each blob passes its applicable verification, create one tree and one commit containing all four files. Update the private `chatgpt-worker` results branch with the existing non-forced, concurrency-safe ref-update procedure. Do not update, publish to, check out, or depend on private branch `temp`; verifier evidence is stored as a seven-day GitHub Actions artifact. Do not publish the QA report in a later commit or use a separate report uploader, workflow, or poller.
+For each of the four files, calculate raw byte count and SHA-256 from the final saved bytes. Base64-encode the raw bytes without line wrapping or a terminal newline, and transfer that ASCII Base64 text through Files. Retrieve the transfer file and require its complete text to match the original Base64 string character-for-character; do not use Files' rendering of the original HTML/JSON text as byte-integrity evidence. Call `mcp__GitHub__create_blob` with the complete Base64 string and `encoding: "base64"`. Fetch each blob with `mcp__GitHub__fetch_blob`; inspect the returned encoding contract and decode accordingly. Require the decoded bytes to equal the original saved bytes exactly, including terminal-newline state, byte count, and SHA-256. Also require the returned Git blob SHA to be the one recorded for the tree. For `native-qa.json`, parse both original and decoded bytes with duplicate-key rejection and compare the parsed values semantically: all keys and scalar values must match; object-key order and insignificant whitespace may differ; array order must remain unchanged. Revalidate schema, job/lock identity, source host, candidate filenames/counts/SHA-256 values, delivery-safety attestations, and improvement-log completeness. Do not normalize, append a newline, repair, or reconstruct any payload. Once each blob passes its applicable verification, create one tree and one commit containing all four files. Update the private `chatgpt-worker` results branch with the existing non-forced, concurrency-safe ref-update procedure. Do not update, publish to, check out, or depend on private branch `temp`; verifier evidence is stored as a seven-day GitHub Actions artifact. Do not publish the QA report in a later commit or use a separate report uploader, workflow, or poller.
 
 After the commit, read back all four files. For the three HTML candidates, verify exact byte equality, byte counts, SHA-256 values, and Git blob IDs. For `native-qa.json`, verify Git blob identity, duplicate-key-safe JSON parsing, semantic equality with the locally validated report, schema, job/lock identity, candidate references/digests, and improvement-log completeness. Record the committed report's actual byte count and SHA-256 from read-back. Preserve the four blob SHAs, commit SHA, and per-file verification results in the local checkpoint. The four-file commit is the single candidate-and-QA publication checkpoint.
 
@@ -62,65 +62,73 @@ rejection; classify only from the actual exception or returned API result.
 
 ### Candidate blob integrity
 
-### Supported Python-to-GitHub transfer through Files
+### Supported Python-to-GitHub transfer through Files (Base64)
 
 When Python and the GitHub connector do not share a runtime, use the Files
-service as the supported file handoff. Do not copy, print, summarize, or
-reconstruct file payloads in chat or in a second runtime.
+service as the supported bridge for **Base64 text**, not for original HTML or
+JSON text. This preserves arbitrary source bytes even if the Files text reader
+omits a terminal newline from ordinary text.
 
-1. Python writes each complete artifact to its final local output path and
-   records its raw byte count and SHA-256.
-2. Import that exact saved file into a unique temporary Library folder with
-   `files__manage_library`. For a local file that has not been exported as a
-   Files snapshot, the upload operation is
-   `{operation:"upload", container_path:"/exact/local/path", destination_path:"/Worker-Handoff-<run-id>/<filename>"}`.
-   When a prior tool response supplies an exact `source_file_ref.file_id`,
-   pass that reference instead of `container_path`. Do not select a different
-   file by matching only its name.
-3. Retrieve the uploaded file through
-   `files__read({read:[{ref_id:"<returned file_id>",mode:"full"}]})`.
-   If the file reference is not visible, rediscover it with
-   `files__list({surface:"library",library_path:"/<temporary-folder>",include_folders:false})`
-   and use the returned `file_id`/reference. Join returned `content`
-   string chunks in order without editing them. The upload result's
-   `library_file_id`, `file_id`, path, MIME type, and size are metadata;
-   use exact returned IDs, not guessed paths or IDs.
-4. Pass the complete retrieved text directly to
-   `mcp__GitHub__create_blob({repository_full_name,content,encoding:"utf-8"})`.
-   The GitHub connector accepts UTF-8 text here; do not base64-encode this
-   Files-read text and do not pass a local path to GitHub. Use the returned
-   blob SHA in the tree.
-5. Read the blob with
-   `mcp__GitHub__fetch_blob({repository_full_name,blob_sha})`. For HTML,
-   compare fetched UTF-8 bytes with the original Python file bytes,
-   including length, SHA-256, and byte-for-byte equality. For
-   `native-qa.json`, parse both the local and fetched complete documents with
-   duplicate-key rejection, compare recursively (object key order and
-   insignificant whitespace ignored; array order preserved), and validate
-   report invariants. Never create a tree for a file that fails its
-   applicable verification.
-6. Delete the temporary Library folder after the isolated test or after the
-   production handoff no longer needs it, using
-   `files__manage_library({operations:[{operation:"delete",target:{kind:"folder",path:"/<temporary-folder>"},recursive:true}]})`.
-   Confirm the delete succeeded. Temporary Library copies are transfer
-   intermediates, not production deliverables.
+1. Python reads each exact saved artifact in binary mode, records raw byte
+   count and SHA-256, and computes standard Base64 text from those bytes.
+   The Base64 representation must be ASCII, unwrapped, and have no added
+   whitespace or terminal newline. Keep the original bytes and Base64 string
+   available in the same Python invocation for comparison.
+2. Write the Base64 string to a uniquely named local `.b64.txt` file without
+   adding a newline. Import that exact file into a unique temporary Library
+   folder with `files__manage_library`. Use the exact returned file ID and
+   metadata; never select a different file by matching only its name.
+3. Retrieve the uploaded Base64 file through `files__read` in full mode.
+   If the file reference is not visible, rediscover it with `files__list`
+   and use the exact returned reference. Join returned content chunks in order
+   without editing them. Require the retrieved string to equal the original
+   Base64 string character-for-character and confirm it contains only the
+   expected Base64 alphabet/padding. If it differs, stop; do not repair it.
+4. Inspect the live `mcp__GitHub__create_blob` schema. It must accept the
+   repository, string `content`, and `encoding: "base64"`. Pass the complete
+   retrieved Base64 string with that encoding. Do not pass original file text,
+   a local path, or an invented encoding.
+5. Fetch the created blob with `mcp__GitHub__fetch_blob`. Inspect the actual
+   response schema/encoding and decode the returned content according to that
+   contract; do not assume the response is Base64 or UTF-8 without evidence.
+   Compare decoded bytes with the original saved bytes using byte-for-byte
+   equality, raw byte count, and SHA-256. Confirm the returned blob SHA is
+   the one recorded for the tree. Never create a tree for a file that fails.
+6. For JSON, additionally parse the original and decoded bytes with strict
+   UTF-8 and duplicate-key rejection, then compare parsed values recursively:
+   object keys and scalar values must match, object-key order and insignificant
+   whitespace may differ, and array order is significant. Revalidate the
+   complete native-qa.json schema and all job/lock, candidate digest, delivery
+   safety, and improvement-log invariants.
+7. The isolated pre-lock test must include at least four fixtures: HTML with
+   and without a terminal newline, and JSON with and without a terminal
+   newline. Include non-ASCII UTF-8 text in the fixtures. For every fixture,
+   record original byte count/SHA-256, Base64 transport equality, blob SHA,
+   decoded byte equality/count/hash, and JSON semantic comparison where
+   applicable. Create only unreferenced Git blobs: no tree, commit, branch
+   update, or production result path may be touched.
+8. Delete the temporary Library folder after the isolated test or after the
+   production handoff no longer needs it. Confirm deletion from the Files
+   result or a subsequent read-only listing. A 401, other deletion error, or
+   ambiguous/unconfirmed cleanup is a hard pre-lock failure. Do not repeatedly
+   create temporary folders while cleanup remains unauthorized. Temporary
+   Library copies are transfer intermediates, not production deliverables.
 
-The Files text reader may omit a terminal newline from returned text while
-Library metadata still reports the original file size. Therefore never assume
-that a successful read is byte-exact: compare retrieved UTF-8 byte length and
-bytes to the original saved HTML. If they differ, do not append a newline,
-normalize, or otherwise repair the payload; that file has not passed
-exact-byte transfer. The isolated fixture test should include representative
-HTML and JSON, create only unreferenced Git blobs (no tree, commit, branch
-update, or production result path), fetch both blobs, and verify exact HTML
-bytes plus duplicate-key-safe JSON semantic equality. A worker must test this
-supported Files route before declaring publication unavailable. Python and
-GitHub need not share a runtime; Files is the supported transfer bridge.
+Never append a newline, normalize line endings, strip whitespace, repair a
+payload, or reconstruct file contents to make a check pass. A failed Base64
+text equality, Git blob read-back, decoded byte comparison, JSON semantic
+comparison, or cleanup check means the isolated preflight failed. Do not
+acquire or replace the production lock. Record exact tool names, schemas,
+arguments, response encoding, fixture outcomes, blob SHAs, cleanup result,
+and the precise failed stage in the local checkpoint. The method is not
+proven by tool inventory alone; the complete round trip must succeed in the
+current invocation.
 
-For each HTML candidate, calculate byte count and SHA-256 from original saved bytes. When the publication tool uses UTF-8 text, decode strictly and prove `content.encode("utf-8") == raw_bytes`. Keep character count and byte count as separate diagnostics. Compare the returned Git blob SHA with the locally expected Git blob SHA and read back the blob; require exact byte equality before tree creation.
-
-For `native-qa.json`, preserve the complete validated JSON text as the upload payload and create its blob using UTF-8. Do not require its raw serialized bytes or Git blob SHA to match Python's local serialization. Fetch the blob back and parse both local and fetched reports with duplicate-key rejection. Compare the parsed JSON values recursively: object keys and scalar values must be identical, object-key order and insignificant whitespace are irrelevant, and array order is significant. Recheck all required report invariants and candidate digests. Record the committed representation's byte count and SHA-256 from the fetched content. If semantic comparison or any invariant fails, do not create the tree or send the nonce. Preserve verified blobs and resume from the last successful Git object if tree, commit, or ref update fails.
-
+For each production file, repeat the same verified Base64 bridge and decoded
+byte checks before adding its blob to the single four-file tree/commit. After
+the commit, read back all four committed files and repeat decoded byte count,
+SHA-256, exact-byte, and blob-identity checks; for JSON also repeat
+duplicate-key-safe parsing and semantic/invariant checks.
 Branch-ref updates use non-forced compare-and-swap semantics against the
 captured branch head. On conflict, reread the branch head and live lock,
 rebuild only the tree/commit layer, and never force-update or blindly

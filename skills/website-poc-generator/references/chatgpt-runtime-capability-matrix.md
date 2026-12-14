@@ -39,24 +39,26 @@ Do not execute the source-research or generation cells unless `output_storage_ok
 2. Is Python Run available, and can it read the exact saved bytes and calculate SHA-256?
 3. Is Playwright importable, and can it drive the worker's native Chromium executable? Playwright is the automation client; its managed browser download is not the browser for this worker. Locate only a browser installed in the worker environment, preferring an explicitly configured `CHROMIUM_PATH`, then `shutil.which()` for `chromium`, `chromium-browser`, `google-chrome`, `google-chrome-stable`, or `chrome`, then the platform's standard system-browser locations. Resolve the path, verify it exists and is executable, and reject paths inside a Playwright package or browser cache. Launch only that exact path with async Playwright, for example `await p.chromium.launch(headless=True, executable_path=native_chromium_path)`. Never call `p.chromium.launch()` without `executable_path`, and never fall back to Playwright's managed browser. Do not install or download a browser. Read `browser.version` and smoke-test with `page.set_content()`; do not use local HTTP navigation for this check. Record the resolved executable path and browser version. If no worker-installed executable is found or it fails to launch, record the discovery result and exact launch error, continue all independent static and delivery-safety checks, and mark browser-dependent checks BLOCKED. When local browser checks are unavailable, record those local checks as BLOCKED and continue candidate delivery if all delivery-safety gates pass. Do not report local browser PASS or overall QA PASS when browser-dependent checks are blocked. Record the actual local browser capability and check outcomes in native-qa.json.
 4. Can the selected Chromium accept the exact HTML using `page.set_content()`, set 1440×900 and 390×844 viewports for the full check set, measure contact layout at 768×900, and save local QA screenshots? Screenshots remain local-only; the worker never uploads them.
-5. Can this exact worker invocation publish raw-byte payloads to the assigned
-   private repository? Inspect the actual GitHub tool inventory and the full
-   schema for the blob-creation action. Confirm that the exposed `create_blob` action accepts the target
-   repository, a string `content`, and `encoding: "utf-8"`. Also inspect the
-   `fetch_blob` action and confirm it accepts the repository plus a returned
-   blob SHA and returns UTF-8 text for exact read-back verification.
-   Record the exact observed tool name, availability, required/optional
-   argument names, content type, supported encoding values, and any exposed
-   schema/version metadata in `evidence/run-state.json` under
-   `publication_capability`; carry the same observation into
-   `native-qa.json` `run_state_snapshot`. Sanitize the record: never include
-   credentials, tokens, headers, or unrelated account data. Do not infer
-   capability from a prior invocation or from the fact that GitHub is
-   connected. The evidence contract owns the exact inspection criteria and
-   publication flow. If the actual tool is present and schema-compatible,
-   proceed; do not require a local-path argument or a separate file bridge.
-   If inventory/schema inspection is unavailable, record the precise
-   limitation rather than declaring the tool absent.
+5. Can this exact worker invocation complete the Base64 Files-to-GitHub
+   publication route? Inspect the actual tool inventory and full schemas.
+   Confirm `create_blob` accepts repository, string content, and
+   `encoding: "base64"`; inspect `fetch_blob` and establish the actual
+   returned content/encoding contract before decoding. The evidence contract
+   defines the Python raw-bytes → unwrapped Base64 text file → Files upload/read
+   → exact Base64 text comparison → GitHub Base64 blob → decoded byte
+   comparison. Record observed tool names, required/optional arguments,
+   supported encodings, response encoding, blob read-back route, and test
+   results in `evidence/run-state.json` under `publication_capability`;
+   carry the relevant sanitized observation into `native-qa.json`
+   `run_state_snapshot`. Never include credentials, tokens, headers, or
+   unrelated account data. Do not infer capability from a prior invocation or
+   mere GitHub connectivity. The complete isolated test must pass before lock
+   acquisition, including HTML and JSON fixtures with and without terminal
+   newlines, non-ASCII UTF-8, exact Base64 transfer, decoded byte
+   count/SHA-256/equality, JSON duplicate-key-safe semantic equality, and
+   confirmed temporary Library cleanup. Tool inventory alone does not prove
+   the route. If schema inspection, round-trip verification, or cleanup fails,
+   record the exact limitation and stop before production lock acquisition.
 
 Use the active notebook event loop correctly: `await main()` when it is already running; do not call `asyncio.run()` in a running loop. Prefer `async with async_playwright() as p:` so the Playwright manager is cleaned up by its context manager. Close the browser in a `finally` block, but do not additionally call `p.stop()` from that pattern. Read `browser.version` as the documented string property, without calling or awaiting it. Do not wait for network idle. Record observed worker-runtime capabilities once in the local `evidence/run-state.json`; the worker records its observed runtime/browser capabilities in `native-qa.json`.
 
@@ -97,9 +99,9 @@ For resilience to cell timeouts, separate generation, static validation, and bro
 
 The worker publishes four files in one lock-scoped candidate checkpoint: candidate-forty.html, candidate-landed.html, candidate-story.html, and native-qa.json. The report is generated locally from the exact final candidate bytes and QA actually performed.
 
-Before production lock acquisition, inspect the actual GitHub publication tool inventory and complete schema. This inspection includes the supported Files-service bridge when Python and GitHub run in separate environments; do not declare publication unavailable until the isolated Python → `files__manage_library` upload → `files__read` → `mcp__GitHub__create_blob` → `mcp__GitHub__fetch_blob` test has been attempted with representative HTML and JSON fixtures. Record the actual tool names, arguments, encoding, read-back behavior, exact HTML comparison, duplicate-key-safe JSON semantic comparison, and temporary Library cleanup. The detailed sequence and terminal-newline caveat are in [the evidence contract](evidence-contracts.md). Confirm that the supported route accepts the required UTF-8 content and can create multiple blobs, one tree, one commit, and a non-forced branch-ref update. Confirm exact blob read-back is available. Record the observed tool name, schema, required arguments, content/encoding contract, and read-back route in the local checkpoint. Do not infer capability from a prior invocation, invent missing arguments, or silently omit required parameters. If the publication interface cannot be verified, stop before acquiring or replacing the production lock.
+Before production lock acquisition, inspect the actual GitHub publication tool inventory and complete schemas. Prove the isolated Python raw-bytes → unwrapped Base64 text → Files upload/read → exact Base64 text comparison → `create_blob(encoding:"base64")` → `fetch_blob` decode/read-back route with four fixtures: HTML and JSON with and without terminal newlines, including non-ASCII UTF-8. Record original byte counts/SHA-256, exact Base64 equality, returned blob SHAs, response encoding, decoded byte equality/count/hash, duplicate-key-safe JSON semantic comparison, and confirmed temporary Library cleanup. The detailed procedure is in [the evidence contract](evidence-contracts.md). Tool inventory alone is not proof. Confirm the route can create multiple blobs, one tree, one commit, and a non-forced branch-ref update. Record observed schemas, arguments, encoding contract, read-back route, and results in the local checkpoint. Do not infer capability from a prior invocation, invent missing arguments, or silently omit required parameters. Any failed fixture, unverified response encoding, or unconfirmed cleanup is a hard stop before acquiring or replacing the production lock.
 
-For each of the four final files, compute raw byte count and SHA-256, verify strict UTF-8 round-trip where applicable, create the blob, and read it back exactly. Commit all four in one tree/commit. After updating the branch, read back all four files and independently verify exact bytes, byte counts, SHA-256 values, Git blob IDs, report schema, job/lock identity, candidate references, and improvement-log completeness. The worker sends the nonce only after all four files pass and the live assignment/lock remains current.
+For each of the four final files, compute raw byte count and SHA-256, Base64-encode the exact saved bytes without line wrapping or a terminal newline, transfer the Base64 text through Files, and require exact text equality after retrieval. Create the blob with `encoding:"base64"`; fetch it, decode according to the actual response contract, and require exact original-byte equality, byte count, SHA-256, and Git blob identity. For native-qa.json also require duplicate-key-safe parsing and semantic equality with the locally validated report, including schema, job/lock identity, candidate references, and improvement-log completeness. Commit all four in one tree/commit. After updating the branch, read back all four files and independently repeat the decoded-byte and JSON checks. The worker sends the nonce only after all four files pass and the live assignment/lock remains current.
 
 If blob creation, tree creation, commit creation, ref update, or read-back fails, classify the actual failing stage and preserve all successful Git object IDs. Resume from the last verified object; do not regenerate verified candidates or publish the report separately. A local call-construction error is not a GitHub API rejection. Use one bounded corrected attempt only when the actual exception identifies a correctable argument/construction issue; do not repeat an unchanged failed call.
 

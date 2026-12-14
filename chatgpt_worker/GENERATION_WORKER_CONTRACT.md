@@ -93,9 +93,10 @@ to production results/evidence refs, or send the public nonce.
 
 Candidate publication is not completion. The worker generates native-qa.json
 and publishes it in the same commit as the three candidate HTML files. The
-worker verifies exact bytes, byte counts, SHA-256 values, Git blob IDs, report
-schema, job/lock identity, candidate references, and improvement-log
-completeness for all four files before sending the nonce.
+worker verifies exact decoded bytes, byte counts, SHA-256 values, and Git blob IDs
+for all four files; native-qa.json additionally passes duplicate-key-safe
+parsing, semantic equality, report schema, job/lock identity, candidate
+references, and improvement-log completeness before the nonce.
 
 The worker's responsibility ends at the authorized nonce handoff. GitHub
 Actions—not the worker—independently certifies the exact four-file publication,
