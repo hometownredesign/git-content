@@ -62,6 +62,61 @@ rejection; classify only from the actual exception or returned API result.
 
 ### Candidate blob integrity
 
+### Supported Python-to-GitHub transfer through Files
+
+When Python and the GitHub connector do not share a runtime, use the Files
+service as the supported file handoff. Do not copy, print, summarize, or
+reconstruct file payloads in chat or in a second runtime.
+
+1. Python writes each complete artifact to its final local output path and
+   records its raw byte count and SHA-256.
+2. Import that exact saved file into a unique temporary Library folder with
+   `files__manage_library`. For a local file that has not been exported as a
+   Files snapshot, the upload operation is
+   `{operation:"upload", container_path:"/exact/local/path", destination_path:"/Worker-Handoff-<run-id>/<filename>"}`.
+   When a prior tool response supplies an exact `source_file_ref.file_id`,
+   pass that reference instead of `container_path`. Do not select a different
+   file by matching only its name.
+3. Retrieve the uploaded file through
+   `files__read({read:[{ref_id:"<returned file_id>",mode:"full"}]})`.
+   If the file reference is not visible, rediscover it with
+   `files__list({surface:"library",library_path:"/<temporary-folder>",include_folders:false})`
+   and use the returned `file_id`/reference. Join returned `content`
+   string chunks in order without editing them. The upload result's
+   `library_file_id`, `file_id`, path, MIME type, and size are metadata;
+   use exact returned IDs, not guessed paths or IDs.
+4. Pass the complete retrieved text directly to
+   `mcp__GitHub__create_blob({repository_full_name,content,encoding:"utf-8"})`.
+   The GitHub connector accepts UTF-8 text here; do not base64-encode this
+   Files-read text and do not pass a local path to GitHub. Use the returned
+   blob SHA in the tree.
+5. Read the blob with
+   `mcp__GitHub__fetch_blob({repository_full_name,blob_sha})`. For HTML,
+   compare fetched UTF-8 bytes with the original Python file bytes,
+   including length, SHA-256, and byte-for-byte equality. For
+   `native-qa.json`, parse both the local and fetched complete documents with
+   duplicate-key rejection, compare recursively (object key order and
+   insignificant whitespace ignored; array order preserved), and validate
+   report invariants. Never create a tree for a file that fails its
+   applicable verification.
+6. Delete the temporary Library folder after the isolated test or after the
+   production handoff no longer needs it, using
+   `files__manage_library({operations:[{operation:"delete",target:{kind:"folder",path:"/<temporary-folder>"},recursive:true}]})`.
+   Confirm the delete succeeded. Temporary Library copies are transfer
+   intermediates, not production deliverables.
+
+The Files text reader may omit a terminal newline from returned text while
+Library metadata still reports the original file size. Therefore never assume
+that a successful read is byte-exact: compare retrieved UTF-8 byte length and
+bytes to the original saved HTML. If they differ, do not append a newline,
+normalize, or otherwise repair the payload; that file has not passed
+exact-byte transfer. The isolated fixture test should include representative
+HTML and JSON, create only unreferenced Git blobs (no tree, commit, branch
+update, or production result path), fetch both blobs, and verify exact HTML
+bytes plus duplicate-key-safe JSON semantic equality. A worker must test this
+supported Files route before declaring publication unavailable. Python and
+GitHub need not share a runtime; Files is the supported transfer bridge.
+
 For each HTML candidate, calculate byte count and SHA-256 from original saved bytes. When the publication tool uses UTF-8 text, decode strictly and prove `content.encode("utf-8") == raw_bytes`. Keep character count and byte count as separate diagnostics. Compare the returned Git blob SHA with the locally expected Git blob SHA and read back the blob; require exact byte equality before tree creation.
 
 For `native-qa.json`, preserve the complete validated JSON text as the upload payload and create its blob using UTF-8. Do not require its raw serialized bytes or Git blob SHA to match Python's local serialization. Fetch the blob back and parse both local and fetched reports with duplicate-key rejection. Compare the parsed JSON values recursively: object keys and scalar values must be identical, object-key order and insignificant whitespace are irrelevant, and array order is significant. Recheck all required report invariants and candidate digests. Record the committed representation's byte count and SHA-256 from the fetched content. If semantic comparison or any invariant fails, do not create the tree or send the nonce. Preserve verified blobs and resume from the last successful Git object if tree, commit, or ref update fails.
