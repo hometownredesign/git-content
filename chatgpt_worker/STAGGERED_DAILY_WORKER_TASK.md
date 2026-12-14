@@ -14,10 +14,49 @@ they never search the full queue or choose a customer.
    - `skills/website-poc-generator/SKILL.md`.
    Follow the fetched versions, not cached or older copies. Record the branch
    and commit SHA when available; otherwise record fetched blob SHAs and the
-   metadata limitation. Read the live private queue README and schemas from
-   `git-content-private` before reading the assignment or lock. If current
-   instructions or required queue documentation cannot be fetched, make no
-   production changes and report the exact failed read.
+   metadata limitation.
+
+   **Retrieve private queue documentation resiliently before reading the
+   assignment or lock.** Use only
+   `hometownredesignsites/git-content-private`, branch
+   `chatgpt-worker`. First resolve that branch's current head SHA, then
+   inspect its recursive Git tree (or equivalent branch-pinned directory
+   listing) to establish the exact required paths and blob SHAs. The required
+   files are:
+   - `private_automation/queue/generation/README.md`
+   - `private_automation/queue/generation/schemas/job.schema.json`
+   - `private_automation/queue/generation/schemas/assignment.schema.json`
+   - `private_automation/queue/generation/schemas/in-progress.schema.json`
+
+   Retrieve each file in this order, pinned to the same resolved branch head:
+   1. The GitHub connector's repository-file fetch operation.
+   2. GitHub Contents API:
+      `https://api.github.com/repos/hometownredesignsites/git-content-private/contents/<URL-encoded-path>?ref=chatgpt-worker`
+   3. Raw content:
+      `https://raw.githubusercontent.com/hometownredesignsites/git-content-private/<head-sha>/<path>`
+      (a branch-pinned raw URL is acceptable only if the exact head SHA cannot
+      be used by the supported route).
+
+   A 404 or other error from one method is a failed attempt, not proof that
+   the file is absent. Continue through the fallbacks for that same exact
+   path; do not guess alternate paths or silently switch branches. Confirm
+   that each returned document is complete, readable, and matches the tree's
+   expected blob SHA. For Contents API responses, inspect the returned path,
+   SHA, encoding, and decoded content. For raw content, calculate the Git
+   blob SHA-1 from the exact bytes (`SHA1("blob " + byte_length + NUL + bytes)`)
+   and compare it with the tree entry. Do not normalize line endings or
+   otherwise alter content during verification.
+
+   Read and understand all four required private documents before reading
+   `assignment.json`, any lock, or other production queue state. Record the
+   private branch/head SHA, exact paths, expected blob SHAs, retrieval method
+   that succeeded, and failed-attempt errors. If a required path is absent
+   from the verified tree, or every supported retrieval method fails or
+   returns content that cannot be verified, stop without reading or modifying
+   assignments, locks, queue records, or production data; report the exact
+   path, branch/head, methods, and errors. Never substitute cached/stale
+   documentation.
+
 2. Read the live private assignment. If it is missing or not `assigned`,
    report `no assignment` and stop.
 3. Follow the generation worker contract for the invocation sequence and
@@ -49,4 +88,3 @@ respective detailed procedures. In case of overlap, follow the specialized
 reference for that operation; do not create a second procedure in this
 entrypoint. When changing a lease, publication, retry, digest, or recovery
 rule, update its authoritative reference first and keep this file as a pointer.
-
