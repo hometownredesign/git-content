@@ -47,15 +47,33 @@ they never search the full queue or choose a customer.
    and compare it with the tree entry. Do not normalize line endings or
    otherwise alter content during verification.
 
-   Read and understand all four required private documents before reading
-   `assignment.json`, any lock, or other production queue state. Record the
-   private branch/head SHA, exact paths, expected blob SHAs, retrieval method
-   that succeeded, and failed-attempt errors. If a required path is absent
-   from the verified tree, or every supported retrieval method fails or
-   returns content that cannot be verified, stop without reading or modifying
-   assignments, locks, queue records, or production data; report the exact
-   path, branch/head, methods, and errors. Never substitute cached/stale
-   documentation.
+   Read and understand all four required private documentation files
+   before reading `assignment.json`, the live lock, or other production queue
+   state. Record the private branch/head SHA, exact paths, expected blob SHAs,
+   retrieval method that succeeded, and failed-attempt errors. If a required
+   documentation file is absent from the verified tree, or every supported
+   retrieval method fails or returns content that cannot be verified, stop
+   without reading or modifying assignments, locks, queue records, or
+   production data; report the exact path, branch/head, methods, and errors.
+   Never substitute cached/stale documentation.
+
+   **Important distinction for the live lock file:** the required
+   `schemas/in-progress.schema.json` is documentation and must exist and be
+   retrieved like the other required schemas. The live
+   `current-todo/in-progress.json` is production state and may legitimately
+   not exist when no worker currently owns the assignment. After the
+   documentation gate and after reading the assigned job, inspect the
+   complete private branch tree or exact branch-pinned `current-todo/`
+   directory listing. If the live lock path is absent from that verified
+   listing, treat it as **no lock exists** and follow the lock protocol's
+   atomic fresh-lock creation procedure. Do not treat a 404 for a path proven
+   absent by the tree as an access failure. If the path is present, fetch it
+   and verify its blob SHA; a 404 from one fetch route is only a route failure,
+   so try the documented Contents API and raw-content fallbacks. If the tree
+   cannot prove presence or absence, or the path is present but no route can
+   return verifiable content, stop without production writes and report the
+   exact failure. Never create a lock merely because a file-fetch request
+   failed.
 
 2. Read the live private assignment. If it is missing or not `assigned`,
    report `no assignment` and stop.
