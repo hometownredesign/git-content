@@ -31,6 +31,18 @@ each account a separate update message. If none of the available GitHub read
 routes can fetch the current files, do not begin production work or modify
 queue state; report the exact failed read so the instructions can be refreshed.
 
+Private queue documentation retrieval is governed by the scheduled
+worker entrypoint's **resilient private documentation retrieval** procedure.
+Before reading an assignment or lock, retrieve the canonical queue README and
+all three schemas from the live private `chatgpt-worker` branch. A failed
+`fetch_file` call is not proof that a file is missing: use the documented
+Contents API and raw-content fallbacks, pinned to the same resolved branch
+head, and verify the exact content against the branch tree's blob SHA. Do not
+guess paths, change branches, or use cached documentation. Stop without
+production-state access only when a required file is absent from the verified
+tree or all documented retrieval methods fail verification; report the exact
+path, head, attempts, and errors.
+
 ## Invocation intent
 
 Classify the current invocation before acting:
