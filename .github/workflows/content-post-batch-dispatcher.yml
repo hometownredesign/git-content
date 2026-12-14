@@ -3,7 +3,7 @@ name: Dispatch and reconcile content-post batches
 on:
   schedule:
     # Reconcile hourly and dispatch up to three complete batches per Eastern calendar day.
-    - cron: "17 * * * *"
+    - cron: "7 * * * *"
   workflow_run:
     workflows:
       - Verify worker evidence and finalize job
