@@ -6,7 +6,7 @@ on:
     - cron: "17 * * * *"
   workflow_run:
     workflows:
-      - Verify and purge private worker evidence
+      - Verify worker evidence and finalize job
     types:
       - completed
   workflow_dispatch:
