@@ -211,6 +211,36 @@ than the candidate when the check could not run. The validator rejects a
 PARTIAL report with an empty log or a candidate with recorded shortcomings
 but no corresponding log entry.
 
+**Exact failed-check mapping is mandatory (validator-parity rule):** Build
+improvement_log mechanically from the finalized candidate_results; do not
+write a generic per-candidate summary and assume it covers individual checks.
+For every entry in a candidate's checks array whose status is anything other
+than PASS or NOT_REQUIRED, add a separate improvement-log object with the
+exact same candidate_slot and the exact, case-sensitive check string copied
+from that check's name. In particular, if
+exact_saved_bytes_and_static_requirements is recorded as PARTIAL, BLOCKED,
+UNVERIFIED, or FAIL, the report must contain an entry whose check is exactly
+exact_saved_bytes_and_static_requirements for that candidate. A different
+Landed finding (for example a visual or browser issue) does not satisfy it.
+Apply the same rule to every other non-passing named check.
+
+Also ensure every candidate with any shortcoming has at least one entry for
+that exact slot, every failed/blocked/unverified viewport has the required
+browser_viewport_and_interaction_matrix entry, and every failed,
+blocked, unverified, or unmet quality dimension/failure/static error is
+represented by an actionable entry. Do not invent a failure merely to satisfy
+the log: copy the actual status and finding from the completed QA record.
+
+Before publication, run a deterministic report-consistency audit against the
+same rules as build_evidence_artifact.py: for each candidate, enumerate
+all non-PASS/NOT_REQUIRED checks and assert an exact slot-plus-check match in
+improvement_log; assert the viewport rule; assert candidate-level shortcoming
+coverage; and assert each log item has all required nonempty fields and a
+non-passing status. If any assertion fails, repair native-qa.json (not the
+HTML unless QA found a real HTML defect), rerun the audit, then recalculate
+its digest and repeat the four-file checkpoint publication/read-back process.
+Never send or refresh a verifier signal with a report that fails this audit.
+
 Keep one result for each template with final filename, byte count, SHA-256,
 candidate `delivery_status: "VERIFIED"`, the four required delivery-safety
 checks, static/browser checks when available, desktop/tablet/mobile results,
