@@ -58,10 +58,12 @@ Do not execute the source-research or generation cells unless `output_storage_ok
    mere GitHub connectivity. The complete isolated test must pass before lock
    acquisition, including HTML and JSON fixtures with and without terminal
    newlines, non-ASCII UTF-8, exact Base64 transfer, decoded byte
-   count/SHA-256/equality, JSON duplicate-key-safe semantic equality, and
-   confirmed temporary Library cleanup. Tool inventory alone does not prove
-   the route. If schema inspection, round-trip verification, or cleanup fails,
-   record the exact limitation and stop before production lock acquisition.
+   count/SHA-256/equality, and JSON duplicate-key-safe semantic equality.
+   Temporary Library cleanup is best-effort only: record deletion errors or
+   unconfirmed cleanup separately, but never make them a pre-lock or
+   publication blocker. Tool inventory alone does not prove the route. If
+   schema inspection or any byte/JSON round-trip verification fails, record
+   the exact limitation and stop before production lock acquisition.
 
 Use the active notebook event loop correctly: `await main()` when it is already running; do not call `asyncio.run()` in a running loop. Prefer `async with async_playwright() as p:` so the Playwright manager is cleaned up by its context manager. Close the browser in a `finally` block, but do not additionally call `p.stop()` from that pattern. Read `browser.version` as the documented string property, without calling or awaiting it. Do not wait for network idle. Record observed worker-runtime capabilities once in the local `evidence/run-state.json`; the worker records its observed runtime/browser capabilities in `native-qa.json`.
 
