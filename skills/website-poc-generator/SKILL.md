@@ -319,56 +319,111 @@ and event timestamp. Worker execution must never depend on the dashboard,
 its schedule, successful report generation, or successful telemetry
 persistence.
 
-### Post-lock progress gate
+### Post-lock progress gate — mandatory forward execution
 
-In queue mode, once the fresh output preflight passes and this invocation owns
-or validly resumes the lock for the live assignment, the worker must enter a
-production run and make forward progress. Loss of a previous runtime's local
-directory, missing candidate files, or absence of a saved checkpoint is a
-recovery branch, not a stop condition. Set `recovery_mode` to `RESUME` only
-when exact prior artifacts are accessible and rehashed; otherwise set it to
-`FRESH`, create a new run ID and output directory, and generate candidates
-from the current verified business facts under the same job and lock. Do not
-reuse old paths, hashes, or QA results.
+**Lock acquisition is not a deliverable, a checkpoint at which to end the run,
+or permission to return a status-only response.** In queue mode, the worker
+must complete the current-invocation output/runtime/publication preflight
+before any fresh lock write or expired-lock replacement. If any mandatory
+preflight item fails or remains unverified, do not acquire or replace the lock.
+Record the exact failed check and stop before production queue writes.
+
+After the preflight passes and this invocation acquires or validly resumes the
+lock for the live assigned job, it must immediately proceed into production
+work in the same invocation. Do not end the turn, yield control voluntarily,
+ask the user to restart it, or return a checkpoint/report merely because the
+lock was acquired, the assignment was identified, or a run-state file was
+written. The lock is an ownership guard for doing the work, not the work
+itself. The worker is expected to generate the three candidates, complete
+available QA, publish the four-file checkpoint, verify read-back, and perform
+the authorized nonce handoff, subject only to the explicit safety and
+ownership gates below.
+
+If a previous runtime's local directory, candidate files, or checkpoint are
+missing, that is a recovery branch, not a stop condition. Set
+`recovery_mode` to `RESUME` only when exact prior artifacts are accessible
+and rehashed; otherwise set it to `FRESH`, create a new run ID and output
+directory, and generate candidates from the current verified business facts
+under the same job and lock. Do not reuse old paths, hashes, or QA results.
+Do not reacquire the same job merely to get a new run directory while the
+current lock remains valid.
+
+**No silent post-lock stop:** If the current assignment and lock remain valid,
+the output preflight passed, and no explicit hard blocker has been observed,
+the worker must attempt candidate generation. In particular,
+`candidate_generation_status: NOT_RUN` is never an acceptable terminal
+outcome after successful lock acquisition. A checkpoint that ends at
+`LOCK_ACQUIRED` without an observed blocker is a process failure, not a
+successful partial run. Do not describe such a run as blocked, completed, or
+waiting for a later scheduled cycle.
 
 Before returning a terminal `PARTIAL` or `BLOCKED` report, the worker must
 either have attempted candidate generation or record one of these concrete
 stop codes with the observed evidence and last successful phase:
 `ASSIGNMENT_CHANGED`, `LOCK_LOST_OR_EXPIRED`, `OUTPUT_STORAGE_FAILED`,
-`EXPLICIT_SERVICE_QUOTA`, `INSUFFICIENT_VERIFIED_FACTS`, or
-`PERSISTENT_RUNTIME_FAILURE`, or `PUBLICATION_TOOL_UNAVAILABLE`. Use the evidence contract for the `PUBLICATION_TOOL_UNAVAILABLE`
-capability test and publication-specific stop evidence. A quota code requires
-an actual service quota or reset message. A persistent runtime failure requires
-the bounded recovery in the runtime matrix to have been used.
-`NO_PRIOR_ARTIFACTS` is not a stop code; it requires `recovery_mode: FRESH`.
+`EXPLICIT_SERVICE_QUOTA`, `INSUFFICIENT_VERIFIED_FACTS`,
+`PERSISTENT_RUNTIME_FAILURE`, or `PUBLICATION_TOOL_UNAVAILABLE`.
+A stop code is valid only when its condition was actually observed in this
+invocation. Use the evidence contract for the
+`PUBLICATION_TOOL_UNAVAILABLE` capability test and publication-specific
+stop evidence. A quota code requires an actual service quota/reset message.
+A persistent runtime failure requires the bounded recovery in the runtime
+matrix to have been attempted and failed. A missing prior checkpoint or
+missing prior local artifacts is not a stop code; use `recovery_mode: FRESH`.
 
-Record `publication_capability`, `qa_report_capability`, `recovery_mode`,
-`candidate_generation_status`, `first_candidate_saved`, and `stop_code` in the
-run checkpoint. If preflight passed, the lock is still current, a supported
-publication route is available, and `candidate_generation_status` is
-`NOT_RUN`, the execution gate fails: continue the fresh run instead of
-returning a terminal status. Once the three candidates pass delivery safety, complete the available QA,
-generate and validate native-qa.json, then publish all four files together
-using the ordering, capability gate, per-file transfer procedure, retry
-rules, and failure classification in [the evidence contract](references/evidence-contracts.md).
+If the host/runtime actually interrupts or terminates execution after lock
+acquisition, record `EXECUTION_INTERRUPTED` separately from a technical
+blocker, with the exact observed interruption, timestamp, last successful
+phase, current lock/assignment revalidation result, and all preserved
+artifacts. Do not invent an interruption or use it to explain an ordinary
+voluntary stop. The next authorized invocation must revalidate and resume
+the same assignment/lock when still valid, or follow the lock protocol's
+same-assignment reclaim procedure if expired. Never leave the job at
+`LOCK_ACQUIRED` by choice.
 
-Treat the workflow as independently checkpointed phases, not one all-or-nothing
-attempt. For each operational failure, follow that step's authoritative
-recovery procedure. If the corrected retry also fails, mark only that step
-`BLOCKED`, preserve the exact tool response and artifacts already completed,
-and continue every remaining safe, independent task. Record the operation and
-tool, whether a call was made, the exact response or exception, attempt count,
-expected/returned identifiers when applicable, last successful checkpoint,
-and next safe action. Do not describe an unissued call as a GitHub rejection.
-Do not return a generic blocked report while QA, evidence preparation,
-candidate delivery, or other authorized work remains possible.
+Record `publication_capability`, `qa_report_capability`,
+`recovery_mode`, `candidate_generation_status`, `first_candidate_saved`,
+and `stop_code` in the run checkpoint. If preflight passed, the lock is
+still current, a supported publication route is available, and
+`candidate_generation_status` is `NOT_RUN`, the execution gate fails:
+continue the fresh run instead of returning a terminal status. Once the
+three candidates pass delivery safety, complete available QA, generate and
+validate native-qa.json, then publish all four files together using the
+ordering, capability gate, per-file transfer procedure, retry rules, and
+failure classification in [the evidence contract](references/evidence-contracts.md).
 
-If a lock expires, changes, or is replaced, stop production GitHub writes immediately. Continue only local checks, preservation of already-created local files, and reporting when the output directory remains available; do not acquire another customer's job or use an obsolete lock.
-- A required safety gate is not skippable: before the output canary passes, on an explicit account-quota/reset message, without the current assigned job and owned lock, or when source facts cannot support truthful content, do not generate or write production artifacts. Continue allowed read-only work and deliver the resulting status/research; do not bypass the gate with another worker or executor.
+Treat the workflow as independently checkpointed phases, not one
+all-or-nothing attempt. For each operational failure, follow that step's
+authoritative recovery procedure. If a corrected retry also fails, mark only
+that step `BLOCKED`, preserve the exact tool response and artifacts already
+completed, and continue every remaining safe, independent task. Record the
+operation and tool, whether a call was made, the exact response or exception,
+attempt count, expected/returned identifiers when applicable, last
+successful checkpoint, and next safe action. Do not describe an unissued
+call as a GitHub rejection. Do not return a generic blocked report while QA,
+evidence preparation, candidate delivery, or other authorized work remains
+possible.
 
-The final response must include links to all deliverables that were actually saved, a per-phase status (`PASS`, `PARTIAL`, `BLOCKED`, or `NOT RUN`), and the exact operation/error for any incomplete step. “Partial” is a valid delivery; silently stopping is not. Never claim a remote upload, evidence validation, or completion that did not occur. The evidence contract defines the exact conditions for nonce authorization.
+If a lock expires, changes, or is replaced, stop production GitHub writes
+immediately. Continue only local checks, preservation of already-created
+local files, and reporting when the output directory remains available; do
+not acquire another customer's job or use an obsolete lock.
+A required safety gate is not skippable: before the output canary passes,
+on an explicit account-quota/reset message, without the current assigned
+job and owned lock, or when source facts cannot support truthful content,
+do not generate or write production artifacts. Continue allowed read-only
+work and deliver the resulting status/research; do not bypass the gate with
+another worker or executor.
 
-The skill lifecycle is 3 initial slot attempts plus at most 3 targeted retries, one per failed slot.
+The final response must include links to all deliverables actually saved,
+a per-phase status (`PASS`, `PARTIAL`, `BLOCKED`, or `NOT RUN`), and
+the exact operation/error for any incomplete step. “Partial” is a valid
+delivery; silently stopping is not. Never claim a remote upload, evidence
+validation, or completion that did not occur. The evidence contract defines
+the exact conditions for nonce authorization.
+
+The skill lifecycle is 3 initial slot attempts plus at most 3 targeted retries,
+one per failed slot.
 
 ### 1. Establish verified business inputs
 
