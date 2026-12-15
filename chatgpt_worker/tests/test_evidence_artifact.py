@@ -73,7 +73,7 @@ class EvidenceArtifactTests(unittest.TestCase):
             with self.assertRaises(EvidenceArtifactError):
                 verify(root, root, job_id, lock_id)
 
-    def test_partial_delivery_completes_without_content_post_handoff(self):
+    def test_partial_delivery_can_enter_content_post_handoff_without_changing_qa_status(self):
         now = datetime(2026,12,13,tzinfo=timezone.utc)
         job_id, lock_id = str(uuid4()), str(uuid4())
         lock = {"job_id":job_id,"lock_id":lock_id,"expires_at_utc":"2026-12-14T00:00:00Z"}
@@ -86,11 +86,13 @@ class EvidenceArtifactTests(unittest.TestCase):
         job = {"job_id":job_id,"status":"assigned","handoff":{"status":"not_ready","content_post_batch_id":None}}
         delivered = complete(job,lock,now,result)
         self.assertEqual(delivered["status"],"completed")
-        self.assertEqual(delivered["handoff"]["status"],"not_ready")
-        with self.assertRaises(QueueConflict):
-            reserve_handoff(delivered,"2026-1213",now)
-        with self.assertRaises(QueueConflict):
-            mark_handed_off(delivered,"2026-1213",now)
+        self.assertEqual(delivered["result"]["qa_status"],"PARTIAL")
+        self.assertEqual(delivered["handoff"]["status"],"pending")
+        reserved = reserve_handoff(delivered,"2026-1213",now)
+        self.assertEqual(reserved["handoff"]["content_post_batch_id"],"2026-1213")
+        handed_off = mark_handed_off(reserved,"2026-1213",now)
+        self.assertEqual(handed_off["handoff"]["status"],"handed_off")
+        self.assertEqual(handed_off["result"]["qa_status"],"PARTIAL")
 
 
 if __name__ == "__main__":
