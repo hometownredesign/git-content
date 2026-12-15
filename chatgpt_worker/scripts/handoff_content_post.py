@@ -181,7 +181,7 @@ def stage_batch(repo: Path, *, slug: str, company: str, website: str, batch_id: 
         html = artifacts.get(key)
         source = candidates.get(key, {})
         filename = FINAL_FILES[key]
-        if source.get("filename") != filename or source.get("qa_status") != "PASS":
+        if source.get("filename") != filename or source.get("qa_status") not in {"PASS", "PARTIAL"}:
             raise QueueConflict(f"Completed result metadata is invalid for candidate {number}.")
         if not isinstance(html, bytes) or not valid_html(html):
             raise QueueConflict(f"Completed result is missing valid HTML for candidate {number}.")
@@ -302,7 +302,9 @@ def build_parser() -> argparse.ArgumentParser:
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--job-id")
     target.add_argument("--all-pending", action="store_true",
-                        help="handoff every completed PASS job with a pending content-post handoff")
+                        help="handoff every eligible completed job with a pending content-post handoff")
+    parser.add_argument("--include-partial", action="store_true",
+                        help="temporarily include completed PARTIAL jobs with VERIFIED delivery")
     return parser
 
 
@@ -312,11 +314,14 @@ def main(argv: list[str] | None = None) -> int:
         configure_github_credentials()
         store = GitJobStore(args.private_remote, args.private_branch)
         if args.all_pending:
+            eligible_qa = {"PASS", "PARTIAL"} if args.include_partial else {"PASS"}
+            eligible_handoff_states = {"pending", "not_ready"} if args.include_partial else {"pending"}
             pending = [job for job in store.list_jobs()
                        if job.get("status") == "completed"
                        and isinstance(job.get("result"), dict)
-                       and job["result"].get("qa_status") == "PASS"
-                       and job.get("handoff", {}).get("status") == "pending"]
+                       and job["result"].get("qa_status") in eligible_qa
+                       and job["result"].get("delivery_status") == "VERIFIED"
+                       and job.get("handoff", {}).get("status") in eligible_handoff_states]
             outcomes = [handoff_one(store, str(job["job_id"]), args.content_post_remote)
                         for job in pending]
             print(json.dumps({"status": "complete", "processed": len(outcomes),
