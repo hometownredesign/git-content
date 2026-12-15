@@ -44,12 +44,12 @@ pointers or high-level sequence elsewhere.
    then publish all three candidate HTML files and native-qa.json together in
    one tree/commit using the evidence contract. Read back and verify all four
    files before authorizing the public nonce.
-8. Delete every temporary Files Library staging folder/file created for this
-   production transfer, including the folder containing the four Base64 text
-   files. Confirm deletion using the Files result or a subsequent read-only
-   listing. If cleanup fails or is unconfirmed, retain the verified Git commit,
-   do not send the nonce, and use bounded cleanup recovery while ownership is
-   valid. Do not delete unrelated Library content or local candidate outputs.
+8. Attempt best-effort deletion of temporary Files Library staging folders/files
+   created for this production transfer. Record any 401/403, timeout, deletion
+   error, or unconfirmed result in the local checkpoint as PENDING or FAILED.
+   Cleanup failure MUST NOT block final ownership revalidation or nonce delivery.
+   Do not loop retries, create replacement staging folders, or delete unrelated
+   Library content or local candidate outputs.
 9. Revalidate the live assignment and lock, then send the authorized nonce
    once by updating the opaque `signal.json` on the existing public
    `worker-evidence-ready` branch. That signal contains no customer data; its
@@ -102,9 +102,9 @@ and publishes it in the same commit as the three candidate HTML files. The
 worker verifies exact decoded bytes, byte counts, SHA-256 values, and Git blob IDs
 for all four files; native-qa.json additionally passes duplicate-key-safe
 parsing, semantic equality, report schema, job/lock identity, candidate
-references, and improvement-log completeness. The worker also deletes and confirms removal
-of all production-transfer Files Library staging content before the final
-live assignment/lock check and nonce.
+references, and improvement-log completeness. Production-transfer Files Library staging cleanup is best-effort housekeeping,
+recorded separately, and never a prerequisite for the final live assignment/lock
+check or nonce.
 
 The worker's responsibility ends at the authorized nonce handoff. GitHub
 Actions—not the worker—independently certifies the exact four-file publication,
