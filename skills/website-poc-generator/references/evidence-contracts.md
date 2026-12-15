@@ -35,7 +35,7 @@ The worker generates native-qa.json locally after completing its available QA ag
 
 Before publication, parse native-qa.json with duplicate-key rejection and validate its schema, job/lock identity, source host, exactly three unique candidate slots and filenames, candidate byte counts and SHA-256 values, delivery-safety checks, and improvement-log completeness. Save and parse the report again after writing it. Never silently sanitize ambiguous JSON.
 
-For each of the four files, calculate raw byte count and SHA-256 from the final saved bytes. Base64-encode the raw bytes without line wrapping or a terminal newline, and transfer that ASCII Base64 text through Files. Retrieve the transfer file and require its complete text to match the original Base64 string character-for-character; do not use Files' rendering of the original HTML/JSON text as byte-integrity evidence. Call `mcp__GitHub__create_blob` with the complete Base64 string and `encoding: "base64"`. Fetch each blob with `mcp__GitHub__fetch_blob`; inspect the returned encoding contract and decode accordingly. Require the decoded bytes to equal the original saved bytes exactly, including terminal-newline state, byte count, and SHA-256. Also require the returned Git blob SHA to be the one recorded for the tree. For `native-qa.json`, parse both original and decoded bytes with duplicate-key rejection and compare the parsed values semantically: all keys and scalar values must match; object-key order and insignificant whitespace may differ; array order must remain unchanged. Revalidate schema, job/lock identity, source host, candidate filenames/counts/SHA-256 values, delivery-safety attestations, and improvement-log completeness. Do not normalize, append a newline, repair, or reconstruct any payload. Once each blob passes its applicable verification, create one tree and one commit containing all four files. Update the private `chatgpt-worker` results branch with the existing non-forced, concurrency-safe ref-update procedure. Do not update, publish to, check out, or depend on private branch `temp`; verifier evidence is stored as a seven-day GitHub Actions artifact. Do not publish the QA report in a later commit or use a separate report uploader, workflow, or poller.
+For each of the four files, calculate raw byte count and SHA-256 from the final saved bytes. Base64-encode the exact bytes without line wrapping or a terminal newline. Use direct Base64 tool-argument transport to `mcp__GitHub__create_blob` as the default bridge: pass the exact Python-produced string as `content` with `encoding: "base64"`, then fetch the blob and decode according to the observed response contract. The currently verified connector returns decoded UTF-8 text in `content`; re-encode it as UTF-8 bytes and require exact equality, byte count, and SHA-256. If direct argument transport is demonstrably unavailable or a payload-size limit is observed, use Files as a fallback: upload the Base64 text, retrieve it, require exact character-for-character equality, then create/read back the Git blob. A Files upload throttle is not a GitHub failure and must not block a passing direct route; follow the bounded fallback retry policy in the runtime matrix only when fallback is necessary. For `native-qa.json`, parse original and decoded bytes with duplicate-key rejection and compare values semantically (all keys/scalars match, object-key order and insignificant whitespace may differ, array order must remain unchanged). Revalidate schema, job/lock identity, source host, candidate filenames/counts/SHA-256 values, delivery-safety attestations, and improvement-log completeness. Never normalize, append a newline, repair, truncate, or reconstruct a payload. Once each blob passes, create one tree and one commit containing all four files. Update the private `chatgpt-worker` results branch with the existing non-forced, concurrency-safe ref-update procedure. Do not update, publish to, check out, or depend on private branch `temp`; verifier evidence is stored as a seven-day GitHub Actions artifact. Do not publish the QA report in a later commit or use a separate report uploader, workflow, or poller.
 
 After the commit, read back all four files. For the three HTML candidates, verify exact byte equality, byte counts, SHA-256 values, and Git blob IDs. For `native-qa.json`, verify Git blob identity, duplicate-key-safe JSON parsing, semantic equality with the locally validated report, schema, job/lock identity, candidate references/digests, and improvement-log completeness. Record the committed report's actual byte count and SHA-256 from read-back. Preserve the four blob SHAs, commit SHA, and per-file verification results in the local checkpoint. The four-file commit is the single candidate-and-QA publication checkpoint.
 
@@ -64,296 +64,24 @@ rejection; classify only from the actual exception or returned API result.
 
 ### Candidate blob integrity
 
-### Supported Python-to-GitHub transfer through Files (Base64)
+### Supported Python-to-GitHub transfer (Base64; direct first, Files fallback)
 
-When Python and the GitHub connector do not share a runtime, use the Files
-service as the supported bridge for **Base64 text**, not for original HTML or
-JSON text. This preserves arbitrary source bytes even if the Files text reader
-omits a terminal newline from ordinary text.
+The GitHub blob tool accepts Base64 text directly. Python and the connector do not need a shared runtime: transfer the exact Base64 string produced by Python into the `create_blob` tool argument. This avoids making Files upload availability a prerequisite. Use Files only when direct tool-argument transport is demonstrably unavailable or a payload-size limit is observed.
 
-1. Python reads each exact saved artifact in binary mode, records raw byte
-   count and SHA-256, and computes standard Base64 text from those bytes.
-   The Base64 representation must be ASCII, unwrapped, and have no added
-   whitespace or terminal newline. Keep the original bytes and Base64 string
-   available in the same Python invocation for comparison.
-2. Write the Base64 string to a uniquely named local `.b64.txt` file without
-   adding a newline. Import that exact file into a unique temporary Library
-   folder with `files__manage_library`. Use the exact returned file ID and
-   metadata; never select a different file by matching only its name.
-3. Retrieve the uploaded Base64 file through `files__read` in full mode.
-   If the file reference is not visible, rediscover it with `files__list`
-   and use the exact returned reference. Join returned content chunks in order
-   without editing them. Require the retrieved string to equal the original
-   Base64 string character-for-character and confirm it contains only the
-   expected Base64 alphabet/padding. If it differs, stop; do not repair it.
-4. Inspect the live `mcp__GitHub__create_blob` schema. It must accept the
-   repository, string `content`, and `encoding: "base64"`. Pass the complete
-   retrieved Base64 string with that encoding. Do not pass original file text,
-   a local path, or an invented encoding.
-5. Fetch the created blob with `mcp__GitHub__fetch_blob`. The currently
-   verified connector returns decoded UTF-8 text in the response `content`
-   field; the response schema has no separate encoding field. Re-encode that
-   returned string as UTF-8 bytes, then compare those bytes with the original
-   saved bytes using byte-for-byte equality, raw byte count, and SHA-256.
-   Confirm the returned blob SHA is the one recorded for the tree. Never
-   create a tree for a file that fails. If the live schema or observed response
-   changes, inspect the actual response and establish a byte-preserving decode
-   path before continuing; do not infer Base64 from the absence of an encoding
-   field.
-6. For JSON, additionally parse the original and decoded bytes with strict
-   UTF-8 and duplicate-key rejection, then compare parsed values recursively:
-   object keys and scalar values must match, object-key order and insignificant
-   whitespace may differ, and array order is significant. Revalidate the
-   complete native-qa.json schema and all job/lock, candidate digest, delivery
-   safety, and improvement-log invariants.
-7. The isolated pre-lock test must include at least four fixtures: HTML with
-   and without a terminal newline, and JSON with and without a terminal
-   newline. Include non-ASCII UTF-8 text in the fixtures. For every fixture,
-   record original byte count/SHA-256, Base64 transport equality, blob SHA,
-   decoded byte equality/count/hash, and JSON semantic comparison where
-   applicable. Create only unreferenced Git blobs: no tree, commit, branch
-   update, or production result path may be touched.
-8. After the isolated test, make at most one bounded attempt to delete the temporary Library folder. This is best-effort housekeeping only. A 401/403, other deletion error, timeout, or ambiguous/unconfirmed cleanup is recorded as cleanup_status PENDING or FAILED in the checkpoint and MUST NOT fail the isolated capability test or block production lock acquisition. Do not repeatedly create temporary folders or loop cleanup retries while authorization is unavailable. Temporary Library copies are transfer intermediates, not production deliverables.
+**Default direct route**
 
-Never append a newline, normalize line endings, strip whitespace, repair a
-payload, or reconstruct file contents to make a check pass. A failed Base64
-text equality, Git blob read-back, decoded byte comparison, or JSON semantic
-comparison means the isolated publication preflight failed. Do not acquire or
-replace the production lock when one of those integrity checks fails. A cleanup
-check failure is recorded separately and never invalidates a proven byte-preserving
-publication route. Record exact tool names, schemas,
-arguments, response encoding, fixture outcomes, blob SHAs, cleanup result,
-and the precise failed stage in the local checkpoint. The method is not
-proven by tool inventory alone; the complete round trip must succeed in the
-current invocation.
+1. Python reads the exact saved artifact in binary mode, records raw byte count and SHA-256, and computes standard Base64 ASCII without line wrapping, whitespace, or a terminal newline.
+2. Pass that exact string as the `content` argument to `mcp__GitHub__create_blob` with `encoding: "base64"`. Do not retype, trim, wrap, normalize, or reconstruct it. Record the string length and SHA-256 so accidental truncation or substitution is detectable.
+3. Fetch the blob with `mcp__GitHub__fetch_blob`. For the currently verified connector, the response contains decoded UTF-8 text in `content` and no separate encoding field. Re-encode that returned string as UTF-8 bytes and require byte-for-byte equality with the original bytes, including terminal-newline state, byte count, and SHA-256. Confirm the returned Git blob SHA is the one recorded for the tree. If the live schema/behavior differs, inspect the actual response and establish a byte-preserving decode path; never infer Base64 from a missing encoding field.
+4. For JSON, parse original and decoded bytes using strict UTF-8 and duplicate-key rejection, then compare parsed values recursively: keys and scalar values must match, object-key order and insignificant whitespace may differ, and array order is significant. Revalidate the complete native-qa.json schema and all job/lock, candidate digest, delivery-safety, and improvement-log invariants.
 
-For each production file, repeat the same verified Base64 bridge and decoded
-byte checks before adding its blob to the single four-file tree/commit. After
-the commit, read back all four committed files and repeat decoded byte count,
-SHA-256, exact-byte, and blob-identity checks; for JSON also repeat
-duplicate-key-safe parsing and semantic/invariant checks.
-Branch-ref updates use non-forced compare-and-swap semantics against the
-captured branch head. On conflict, reread the branch head and live lock,
-rebuild only the tree/commit layer, and never force-update or blindly
-re-upload verified blobs.
+**Files fallback route**
 
-## End-to-end delivery completion and resumable publication
+Use this only when direct tool-argument transport is genuinely unavailable or a payload-size limit is observed. Write the exact Base64 string to a local `.b64.txt` file without adding a newline, import it into a unique temporary Library folder, retrieve the exact file through Files, and require complete character-for-character equality before passing it to `create_blob`. Do not use Files' rendering of original HTML/JSON text as byte-integrity evidence. A Files upload throttle applies only to this fallback: honor the stated retry interval, make no more than two fresh retries after the initial attempt, and continue independent read-only preparation while waiting. A throttle is not evidence that GitHub publication is unavailable and must not block when the direct route has passed. Do not create repeated staging folders or loop retries. Temporary Library cleanup is best-effort housekeeping and never a delivery gate.
 
-The required delivery chain is:
+**Isolated pre-lock capability test**
 
-1. CANDIDATES_AND_QA_PREPARED: three final candidate HTML files pass delivery
-   safety, available QA is complete or accurately recorded, and the worker
-   generates and validates native-qa.json against those exact candidate bytes.
-2. FOUR_FILES_PUBLISHED: all three candidates and native-qa.json are included
-   in one tree/commit under the current lock-scoped path on private
-   `chatgpt-worker`; verifier evidence is retained separately as an Actions artifact.
-3. FOUR_FILES_VERIFIED: the worker reads back all four files; the three HTML
-   candidates pass exact byte, byte-count, SHA-256, and Git blob identity checks;
-   `native-qa.json` passes duplicate-key-safe parsing, semantic equality with
-   the locally validated report, and schema, job/lock, candidate-reference,
-   and improvement-log checks.
-4. NONCE_SENT: after revalidating the live assignment/lock, the worker updates
-   the opaque nonce in `signal.json` on the existing public
-   `worker-evidence-ready` branch. That push is the configured Actions trigger;
-   the signal contains no customer data.
-5. VERIFIER_COMPLETED: the validation/upload Actions job certifies the four
-   files and uploads the evidence artifact; a distinct finalizer Actions job
-   downloads it, revalidates the live assignment/lock, and completes the job.
-
-Only VERIFIER_COMPLETED is a completed queue job. A local QA report, an
-attempted upload, a four-file commit without exact read-back, or a nonce
-attempt is not equivalent to completion.
-
-Maintain a publication ledger with the four filenames, committed raw byte
-counts, SHA-256 values, Git blob SHAs, tree/commit SHA, branch-ref result, and
-per-file read-back results (exact HTML comparison or semantic JSON comparison). Preserve successful Git objects and resume from the last
-verified object. Do not regenerate verified candidates solely because a
-later validator or verifier phase failed.
-
-If publication fails, inspect the actual operation and response. Correct a
-call-construction error only when the observed exception identifies a
-specific correctable argument/construction issue; make one corrected attempt.
-Do not repeat an unchanged failed call or label a call-construction error as a
-GitHub API rejection. Do not publish native-qa.json through a separate commit,
-workflow, poller, or runtime handoff.
-
-If the lock expires or changes before publication is complete, stop writing
-under the old lock. The next authorized worker revalidates the assignment and
-lock, follows the single-lock protocol, and uses the new lock-scoped path.
-Verified candidate blobs may be reused by exact Git object reference only
-when the evidence contract and live ownership rules permit it; regenerate
-native-qa.json with the current job/lock identity and the exact candidate
-digests, then publish all four files together. Never write into the old
-lock-scoped path after fencing.
-
-After NONCE_SENT, the existing validator and verifier own certification,
-evidence packaging, and job completion. The worker does not edit queue/job
-state or manually complete the assignment. Use bounded read-only job-record
-checks to distinguish AWAITING_VERIFIER from VERIFIER_COMPLETED.
-
-## `native-qa.json`
-
-Record `schema_version`, `run_id`, `created_at`, `source_url`,
-`runtime_profile: "chatgpt_native"`, `native_qa_status`, top-level
-`delivery_status: "VERIFIED"`, and the exact `job_id` and current
-`lock_id` for queue work. `finished_checks: true` means the report is
-finalized and accurately describes the checks attempted; it does not mean all
-quality checks passed.
-
-Include a top-level `improvement_log` array in every report. It is empty only
-when there are no shortcomings. For PARTIAL, it must contain actionable,
-machine-readable entries for every observed failed, blocked, unverified, or
-otherwise unmet quality check. Each entry identifies `candidate_slot`
-(`forty`, `landed`, or `story`), `category`, `severity`, `status`,
-`check`, `finding`, and `recommended_adjustment`. Distinguish candidate
-defects from runtime/harness limitations; recommend fixing the tool path rather
-than the candidate when the check could not run. The validator rejects a
-PARTIAL report with an empty log or a candidate with recorded shortcomings
-but no corresponding log entry.
-
-**Exact failed-check mapping is mandatory (validator-parity rule):** Build
-improvement_log mechanically from the finalized candidate_results; do not
-write a generic per-candidate summary and assume it covers individual checks.
-For every entry in a candidate's checks array whose status is anything other
-than PASS or NOT_REQUIRED, add a separate improvement-log object with the
-exact same candidate_slot and the exact, case-sensitive check string copied
-from that check's name. In particular, if
-exact_saved_bytes_and_static_requirements is recorded as PARTIAL, BLOCKED,
-UNVERIFIED, or FAIL, the report must contain an entry whose check is exactly
-exact_saved_bytes_and_static_requirements for that candidate. A different
-Landed finding (for example a visual or browser issue) does not satisfy it.
-Apply the same rule to every other non-passing named check.
-
-Also ensure every candidate with any shortcoming has at least one entry for
-that exact slot, every failed/blocked/unverified viewport has the required
-browser_viewport_and_interaction_matrix entry, and every failed,
-blocked, unverified, or unmet quality dimension/failure/static error is
-represented by an actionable entry. Do not invent a failure merely to satisfy
-the log: copy the actual status and finding from the completed QA record.
-
-Before publication, run a deterministic report-consistency audit against the
-same rules as build_evidence_artifact.py: for each candidate, enumerate
-all non-PASS/NOT_REQUIRED checks and assert an exact slot-plus-check match in
-improvement_log; assert the viewport rule; assert candidate-level shortcoming
-coverage; and assert each log item has all required nonempty fields and a
-non-passing status. If any assertion fails, repair native-qa.json (not the
-HTML unless QA found a real HTML defect), rerun the audit, then recalculate
-its digest and repeat the four-file checkpoint publication/read-back process.
-Never send or refresh a verifier signal with a report that fails this audit.
-
-Keep one result for each template with final filename, byte count, SHA-256,
-candidate `delivery_status: "VERIFIED"`, the four required delivery-safety
-checks, static/browser checks when available, desktop/tablet/mobile results,
-interactions, screenshots, failures, and repairs. The delivery-safety checks
-are exactly:
-- `truthful_source_grounded_content`
-- `core_contact_actions_safe`
-- `no_unsafe_forms_or_file_upload`
-- `standalone_html_document`
-
-Each delivery-safety check must have `status: "PASS"` and a concise finding.
-The validator independently verifies all three files exist, exact byte counts
-and SHA-256 values, and HTML5 UTF-8/document-root integrity. The worker's
-delivery-safety attestations additionally confirm truthful content, safe core
-contact actions, and no unsafe form or upload behavior. A failure or inability
-to verify any delivery-safety check blocks the nonce.
-
-Quality QA is separate. `native_qa_status: "PASS"` is allowed only when all
-required static and browser checks and all three quality dimensions pass for
-all three exact candidate digests. Use `native_qa_status: "PARTIAL"` whenever
-the three candidates pass the delivery-safety gate but any visual, experience,
-functional quality, static quality, browser, or runtime check fails, is
-blocked, or remains unverified. Preserve the actual status and findings;
-never turn a failed or unrun check into PASS. Candidate `status` may be
-`PASS` or `PARTIAL`; `static_check_status` and individual viewport/check
-statuses retain their actual outcomes. Include incomplete or failed viewport
-results when known, but a PARTIAL report does not require all three viewports
-to have completed.
-
-Keep the complete candidate results inline in `native-qa.json`; do not
-replace them with sidecar references. Include `source_summary` (verified
-facts, sources, and limitations), `repair_history` (repairs actually made
-and before/after digests), and `run_state_snapshot` (job/lock IDs, last
-completed phase, publication states, and next recovery action). Preserve
-detailed QA fields when available. Only write PASS for a check that actually
-ran and passed.
-
-The wire format is:
-
-```json
-{
-  "schema_version": 1,
-  "finished_checks": true,
-  "job_id": "<live-job-id>",
-  "lock_id": "<live-lock-id>",
-  "source_url": "<queued-website-url>",
-  "delivery_status": "VERIFIED",
-  "native_qa_status": "PARTIAL",
-  "improvement_log": [
-    {
-      "candidate_slot": "forty",
-      "category": "browser_qa",
-      "severity": "medium",
-      "status": "BLOCKED",
-      "check": "browser_viewport_and_interaction_matrix",
-      "finding": "Mobile browser review could not run because the browser harness was unavailable.",
-      "recommended_adjustment": "Restore browser QA availability and rerun the mobile interaction checks."
-    }
-  ],
-  "candidate_results": [
-    {
-      "slot_id": "forty",
-      "template": "Forty",
-      "delivery_status": "VERIFIED",
-      "delivery_checks": [
-        {"name": "truthful_source_grounded_content", "status": "PASS", "finding": "Source-grounded business content."},
-        {"name": "core_contact_actions_safe", "status": "PASS", "finding": "Only verified, working contact actions."},
-        {"name": "no_unsafe_forms_or_file_upload", "status": "PASS", "finding": "No upload controls or unsupported submission behavior."},
-        {"name": "standalone_html_document", "status": "PASS", "finding": "Complete UTF-8 HTML5 document."}
-      ],
-      "status": "PARTIAL",
-      "static_check_status": "PARTIAL",
-      "failures": ["Visual review incomplete."],
-      "static_errors": [],
-      "filename": "candidate-forty.html",
-      "byte_count": 1234,
-      "sha256": "<sha256-of-exact-final-html-bytes>",
-      "quality_dimensions": {
-        "functional": {"status": "PARTIAL", "evidence": "Interaction review incomplete."},
-        "visual": {"status": "PARTIAL", "evidence": "Visual review incomplete."},
-        "experience": {"status": "PARTIAL", "evidence": "Mobile journey review incomplete."}
-      },
-      "viewports": [
-        {"name": "desktop", "status": "PASS", "errors": []},
-        {"name": "tablet", "status": "UNVERIFIED", "errors": []},
-        {"name": "mobile", "status": "BLOCKED", "errors": ["Browser unavailable."]}
-      ],
-      "checks": [
-        {"name": "exact_saved_bytes_and_static_requirements", "status": "PASS"},
-        {"name": "browser_viewport_and_interaction_matrix", "status": "BLOCKED"},
-        {"name": "rendered_template_credits_absent", "status": "PASS"}
-      ]
-    }
-  ]
-}
-```
-
-The example shows one candidate; include exactly three entries and substitute
-the corresponding slot, template, and filename for Forty, Landed, and Story.
-The three candidate files must have exact byte counts and SHA-256 values. For
-an overall PASS, all three candidate statuses and static statuses must be
-PASS, all failures arrays empty, all desktop/tablet/mobile viewports PASS with
-empty errors, and all three required quality checks PASS. For PARTIAL, keep
-actual findings and statuses; do not require all quality checks or viewports
-to pass.
-
-Before publishing, parse the saved report with duplicate-key rejection and
-validate the job/lock/source host, top-level delivery status, three unique
-slots, exact filenames, four passing delivery-safety checks per candidate,
-candidate delivery statuses, byte counts, and SHA-256 values. Require all
-strict quality checks only when `native_qa_status` is PASS. Save and parse
-the JSON again after writing it. Never silently sanitize ambiguous JSON.
-
+The test must include at least four fixtures: HTML and JSON each with and without a terminal newline, including non-ASCII UTF-8. Prove the direct Base64 argument route first. For every fixture, record source byte count/SHA-256, Base64 string length/hash, returned blob SHA, decoded byte equality/count/hash, and duplicate-key-safe JSON semantic equality where applicable. Create only unreferenced Git blobs; no tree, commit, branch update, or production result path may be touched. If direct transport is genuinely unsupported or rejects a demonstrated payload-size limit, repeat the same fixture proof through Files fallback. A Files throttle alone does not fail the gate when direct transport passes. If fallback is required, honor its bounded retry policy above. The capability gate fails only when neither supported route completes all integrity checks or when GitHub blob creation/read-back or JSON validation cannot be proven. Record the exact route, tool/schema observations, fixture outcomes, blob SHAs, and any Files throttle/cleanup errors in the local checkpoint.
 ### Existing GitHub validator integrity gate
 
 The post-nonce GitHub Actions validator is the independent certification stage for the four-file publication. It does not generate native-qa.json. Its validation/upload job and the finalizer job must remain separate Actions jobs; the finalizer consumes the uploaded artifact rather than an in-job workspace assumption.
