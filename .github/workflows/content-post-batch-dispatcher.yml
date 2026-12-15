@@ -65,7 +65,7 @@ jobs:
         env:
           PRIVATE_RESULTS_TOKEN: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
           CONTENT_POST_DISPATCH_TOKEN: ${{ secrets.CONTENT_POST_DISPATCH_TOKEN }}
-        run: python chatgpt_worker/scripts/handoff_content_post.py --all-pending
+        run: python chatgpt_worker/scripts/handoff_content_post.py --all-pending --include-partial
 
       - name: Reconcile batch inbox and dispatch the next complete batch
         env:
