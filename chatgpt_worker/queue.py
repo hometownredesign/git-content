@@ -117,15 +117,16 @@ def complete(job: dict[str, Any], lock: dict[str, Any], now: datetime,
     updated["result"] = deepcopy(result_record)
     updated["status"] = "completed"
     updated["updated_at_utc"] = timestamp(now)
-    # Partial delivery is terminal for generation, but not approved for content-post.
-    updated.setdefault("handoff", {})["status"] = "pending" if qa_status == "PASS" else "not_ready"
+    # PARTIAL remains visibly PARTIAL, but verified delivery may enter content-post.
+    updated.setdefault("handoff", {})["status"] = "pending"
     return updated
 
 
 def reserve_handoff(job: dict[str, Any], batch_id: str, now: datetime) -> dict[str, Any]:
     result_data = job.get("result")
-    if job.get("status") != "completed" or not isinstance(result_data, dict) or result_data.get("qa_status") != "PASS":
-        raise QueueConflict("Only a completed PASS job can enter content-post handoff")
+    if (job.get("status") != "completed" or not isinstance(result_data, dict)
+            or result_data.get("qa_status") not in {"PASS", "PARTIAL"}):
+        raise QueueConflict("Only a completed PASS or PARTIAL job can enter content-post handoff")
     if not re.fullmatch(r"[0-9]+-[0-9]+", batch_id):
         raise ValueError("Content-post batch IDs must match the existing numeric-numeric format")
     result = deepcopy(job)
@@ -135,8 +136,8 @@ def reserve_handoff(job: dict[str, Any], batch_id: str, now: datetime) -> dict[s
         if current_id != batch_id or handoff.get("status") not in {"pending", "handed_off"}:
             raise QueueConflict("A different content-post batch ID is already reserved")
         return result
-    if handoff.get("status") != "pending":
-        raise QueueConflict("Only a pending handoff can reserve a content-post batch")
+    if handoff.get("status") not in {"pending", "not_ready"}:
+        raise QueueConflict("Only a pending or previously gated handoff can reserve a content-post batch")
     handoff.update({"content_post_batch_id": batch_id, "reserved_at_utc": timestamp(now), "status": "pending"})
     result["updated_at_utc"] = timestamp(now)
     return result
@@ -144,8 +145,8 @@ def reserve_handoff(job: dict[str, Any], batch_id: str, now: datetime) -> dict[s
 
 def mark_handed_off(job: dict[str, Any], batch_id: str, now: datetime) -> dict[str, Any]:
     result_data = job.get("result")
-    if not isinstance(result_data, dict) or result_data.get("qa_status") != "PASS":
-        raise QueueConflict("Only a completed PASS job can be marked handed off")
+    if not isinstance(result_data, dict) or result_data.get("qa_status") not in {"PASS", "PARTIAL"}:
+        raise QueueConflict("Only a completed PASS or PARTIAL job can be marked handed off")
     if job.get("status") != "completed" or job.get("handoff", {}).get("content_post_batch_id") != batch_id:
         raise QueueConflict("Completed job or reserved batch does not match handoff")
     if job["handoff"].get("status") == "handed_off":
