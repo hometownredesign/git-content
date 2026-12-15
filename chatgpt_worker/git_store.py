@@ -229,8 +229,9 @@ class GitJobStore:
             if not isinstance(job, dict) or job.get("job_id") != job_id:
                 raise GitStoreError("Private generation job identity did not match its path.")
             result = job.get("result")
-            if job.get("status") != "completed" or not isinstance(result, dict) or result.get("qa_status") != "PASS":
-                raise QueueConflict("Only a completed PASS result can be handed to content-post")
+            if (job.get("status") != "completed" or not isinstance(result, dict)
+                    or result.get("qa_status") not in {"PASS", "PARTIAL"}):
+                raise QueueConflict("Only a completed PASS or PARTIAL result can be handed to content-post")
             self._verify_result_files(checkout, job, result)
             artifact_commit = result.get("artifact_commit")
             if not isinstance(artifact_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", artifact_commit):
