@@ -59,17 +59,37 @@ account identifier is available.
    - If an expired lock exists, first verify that the live assignment and job
      record still identify that same job as `assigned`. Replace it with a
      lock containing fresh UUIDs and a new 90-minute expiry.
-3. Commit a new or replacement lock to the existing private branch using a
-   non-forced update. For a missing lock, the commit must add the exact
-   `in-progress.json` path; for an expired lock, it must replace the observed
-   blob. That non-forced branch update is the acquisition/reclaim point and
-   prevents two workers from both winning from the same branch head. If the
-   update conflicts, reread the branch head, live assignment, and lock tree
-   state. If another unexpired lock won, stand down. If the path is still
-   absent and the same job remains assigned, rebuild the add operation against
-   the latest branch head with fresh UUIDs and retry. If the same expired lock
-   remains for the same assigned job, rebuild against the latest branch head
-   with a fresh lock ID and retry. Never replay a stale commit.
+3. Build the lock commit as a **tree-preserving single-path change**.
+   Resolve and retain the exact latest branch-head commit and its complete,
+   non-truncated recursive tree. Create the new Git tree with that commit's
+   existing root tree as `base_tree`, and include only the lock path as the
+   changed entry:
+   - For a missing lock, add
+     `private_automation/queue/generation/current-todo/in-progress.json`.
+   - For an expired lock, replace only that exact path, using the observed
+     lock blob as the expected prior value in the concurrency-safe update.
+   Never create a root tree from a list containing only the lock file. Never
+   omit `base_tree`, pass a partial recursive listing as the complete tree,
+   or reconstruct the repository tree from selected files.
+   
+   Before creating the commit, retrieve the newly created tree recursively
+   and verify it is complete and not truncated. Compare it with the source
+   tree: every pre-existing path and blob/mode/type must remain identical
+   except the lock path; a fresh lock adds exactly that one path, and an
+   expired-lock replacement changes only that path. The assignment, job,
+   schemas, README, results, failure events, workflows, and all unrelated
+   repository content must be preserved. If any unrelated path is missing,
+   changed, or cannot be compared, do not create the commit or update the
+   branch. Rebuild from the verified latest head.
+   
+   Create the commit with the verified new tree and the exact source commit
+   as its parent. Update the existing private branch using a non-forced,
+   compare-and-swap ref update. This branch update is the acquisition/reclaim
+   point. After it succeeds, resolve the branch head and verify it points to
+   the new commit and recheck the complete tree-preservation invariant before
+   declaring ownership. If the update conflicts, reread the branch head,
+   assignment, and lock tree state; rebuild from the new head, never replay a
+   stale commit. If another unexpired lock won, stand down.
 4. Save the live job ID, lock ID, output directory, candidate digests, and
    completed phases in the local `evidence/run-state.json` checkpoint before
    production work.
