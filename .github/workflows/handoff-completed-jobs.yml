@@ -80,9 +80,7 @@ jobs:
             echo "Private queue checkout did not provide Git credentials."
             exit 1
           fi
-          export GIT_CONFIG_COUNT=1
-          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
-          export GIT_CONFIG_VALUE_0="$auth_header"
+          export PRIVATE_GIT_AUTH_HEADER="$auth_header"
           unset auth_header
           python worker-code/chatgpt_worker/scripts/handoff_completed_jobs.py \
             --private-root private-worker \
