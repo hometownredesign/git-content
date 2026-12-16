@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 from chatgpt_worker.git_store import GitJobStore, GitStoreError  # noqa: E402
 from chatgpt_worker.queue import FINAL_FILES, QueueConflict  # noqa: E402
+from chatgpt_worker.run_paths import resolve_run_path  # noqa: E402
 from chatgpt_worker.scripts.verify_evidence_artifact import (  # noqa: E402
     EvidenceArtifactError,
     verify as verify_evidence,
@@ -93,10 +94,11 @@ def main() -> int:
         result_slug = job.get("result_slug")
         if not isinstance(result_slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", result_slug):
             raise QueueConflict("The queued result slug is invalid.")
-        run_path = f"results/{result_slug}/run-{args.job_id}-lock-{args.lock_id}"
+        resolved_run_path = resolve_run_path(args.private_root, args.job_id, args.lock_id)
+        run_path = resolved_run_path.relative_to(args.private_root).as_posix()
         candidate_records = {}
         for slot, filename in FINAL_FILES.items():
-            target = args.private_root / run_path / filename
+            target = resolved_run_path / filename
             if target.is_symlink() or not target.is_file():
                 raise QueueConflict(f"Uploaded candidate {filename} is missing or unsafe.")
             payload = target.read_bytes()

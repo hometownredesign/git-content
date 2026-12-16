@@ -10,6 +10,8 @@ import re
 import sys
 from uuid import UUID
 
+from chatgpt_worker.run_paths import resolve_run_path
+
 
 def discover(private_root: Path, private_commit: str) -> dict[str, list[dict[str, object]]]:
     inbox = private_root / "private_automation/queue/generation/current-todo"
@@ -37,27 +39,7 @@ def discover(private_root: Path, private_commit: str) -> dict[str, list[dict[str
     slug = job.get("result_slug")
     if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
         return {"include": []}
-    results_root = private_root / "results"
-    run_name = f"run-{job_id}-lock-{lock_id}"
-    preferred_run = results_root / slug / run_name
-
-    # Older worker jobs may have a customer-key directory that differs from
-    # the queue's result_slug. Resolve by the immutable job+lock directory
-    # name, never by a fuzzy customer-name match.
-    if preferred_run.is_dir() and not preferred_run.is_symlink():
-        run_path = preferred_run
-    else:
-        matches = []
-        if results_root.is_dir() and not results_root.is_symlink():
-            for customer_dir in results_root.iterdir():
-                if customer_dir.is_symlink() or not customer_dir.is_dir():
-                    continue
-                candidate = customer_dir / run_name
-                if candidate.is_dir() and not candidate.is_symlink():
-                    matches.append(candidate)
-        if len(matches) != 1:
-            return {"include": []}
-        run_path = matches[0]
+    run_path = resolve_run_path(private_root, job_id, lock_id)
 
     qa_path = run_path / "native-qa.json"
     if qa_path.is_symlink() or not qa_path.is_file():

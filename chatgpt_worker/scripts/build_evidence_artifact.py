@@ -13,6 +13,8 @@ import sys
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from chatgpt_worker.run_paths import resolve_run_path
+
 FINAL_FILES = {
     "forty": "candidate-forty.html",
     "landed": "candidate-landed.html",
@@ -410,11 +412,8 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
     slug = job.get("result_slug")
     if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
         raise EvidenceError("queued result_slug is invalid")
-    run_relative = Path("results") / slug / f"run-{job_id}-lock-{lock_id}"
-    run_path = private_root / run_relative
-    for directory in (private_root / "results", private_root / "results" / slug, run_path):
-        if directory.is_symlink():
-            raise EvidenceError(f"candidate run directory is a symlink: {directory}")
+    run_path = resolve_run_path(private_root, job_id, lock_id)
+    run_relative = run_path.relative_to(private_root)
     qa_path = run_path / "native-qa.json"
     qa_bytes, qa = _read_json(qa_path, "worker native-qa.json")
     qa_sha256 = hashlib.sha256(qa_bytes).hexdigest()
