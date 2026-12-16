@@ -34,7 +34,7 @@ jobs:
           repository: hometownredesignsites/git-content-private
           ref: chatgpt-worker
           path: private-worker
-          token: \${{ secrets.PRIVATE_RESULTS_TOKEN }}
+          token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
           fetch-depth: 1
 
       - name: Check out the content-post batch inbox
@@ -43,7 +43,7 @@ jobs:
           repository: hometownredesignsites/content-post
           ref: main
           path: content-post
-          token: \${{ secrets.CONTENT_POST_DISPATCH_TOKEN }}
+          token: ${{ secrets.CONTENT_POST_DISPATCH_TOKEN }}
           fetch-depth: 1
 
       - name: Set up Python
