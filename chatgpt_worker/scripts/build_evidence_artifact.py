@@ -155,7 +155,7 @@ def _validate_runtime_profile(qa: dict[str, object]) -> str:
     """Require the exact execution-environment enum before evidence validation."""
     allowed = {"chatgpt_native", "browser_github_limited"}
     profile = qa.get("runtime_profile")
-    if profile not in allowed:
+    if not isinstance(profile, str) or profile not in allowed:
         raise EvidenceError(
             "native-qa.json runtime_profile must be one of: "
             + ", ".join(sorted(allowed))
