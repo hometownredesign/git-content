@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 from chatgpt_worker.git_store import GitJobStore, GitStoreError  # noqa: E402
 from chatgpt_worker.queue import FINAL_FILES, QueueConflict  # noqa: E402
 from chatgpt_worker.run_paths import resolve_run_path  # noqa: E402
+from chatgpt_worker.qa_compat import normalize_current_report  # noqa: E402
 from chatgpt_worker.scripts.verify_evidence_artifact import (  # noqa: E402
     EvidenceArtifactError,
     verify as verify_evidence,
@@ -83,6 +84,7 @@ def main() -> int:
         qa_path = args.evidence_root / "evidence" / args.job_id / f"lock-{args.lock_id}" / "native-qa.json"
         qa_bytes = qa_path.read_bytes()
         qa = read_json(qa_path)
+        normalize_current_report(qa)
         qa_status = qa.get("native_qa_status")
         if qa_status not in {"PASS", "PARTIAL"} or qa.get("delivery_status") != "VERIFIED":
             raise QueueConflict("QA report does not authorize verified candidate delivery.")
