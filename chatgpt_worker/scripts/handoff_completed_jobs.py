@@ -31,7 +31,10 @@ def git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProce
     result = subprocess.run(["git", *args], cwd=repo, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if check and result.returncode:
-        raise RuntimeError("A Git operation failed; command output is withheld.")
+        detail = " ".join(result.stderr.split())[:800]
+        # Commands never receive credentials as arguments; Git auth is supplied
+        # through the environment, so stderr is safe to report for diagnosis.
+        raise RuntimeError(f"Git command failed ({' '.join(args)}): {detail}")
     return result
 
 
