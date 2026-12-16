@@ -1,4 +1,5 @@
 name: Verify worker evidence and finalize job
+# Updating this workflow re-runs verification against the current chatgpt-worker validator.
 
 on:
   push:
