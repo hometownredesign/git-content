@@ -7,6 +7,10 @@ on:
       - ".github/workflows/handoff-completed-jobs.yml"
       - "chatgpt_worker/scripts/handoff_completed_jobs.py"
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Verify worker evidence and finalize job"]
+    types: [completed]
+    branches: [worker-evidence-ready]
 
 permissions:
   contents: read
@@ -17,6 +21,7 @@ concurrency:
 
 jobs:
   handoff:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -83,3 +88,18 @@ jobs:
           python worker-code/chatgpt_worker/scripts/handoff_completed_jobs.py \
             --private-root private-worker \
             --content-post-dir content-post
+
+      - name: Reconcile intake and dispatch the next generation customer
+        env:
+          PYTHONPATH: worker-code
+        shell: bash
+        run: |
+          set -euo pipefail
+          auth_header="$(git -C private-worker config --local --get http.https://github.com/.extraheader)"
+          if [[ -z "$auth_header" ]]; then
+            echo "Private queue checkout did not provide Git credentials for dispatch."
+            exit 1
+          fi
+          export PRIVATE_GIT_AUTH_HEADER="$auth_header"
+          unset auth_header
+          python worker-code/chatgpt_worker/scripts/reconcile_and_dispatch.py
