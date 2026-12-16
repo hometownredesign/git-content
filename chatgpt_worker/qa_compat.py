@@ -85,6 +85,17 @@ def normalize_current_report(qa: dict[str, object]) -> None:
         if record.get("slot_id") in SLOT_NAMES:
             record["slot_id"] = SLOT_NAMES[record["slot_id"]]
 
+        # Current worker reports store template metadata as an object
+        # (including name, signature_id, and reference URLs). The verifier's
+        # canonical candidate record validates the template's display name
+        # against the assigned slot; retain that name without discarding the
+        # original published report or its other metadata.
+        template = record.get("template")
+        if isinstance(template, dict):
+            template_name = template.get("name")
+            if isinstance(template_name, str) and template_name.strip():
+                record["template"] = template_name
+
         safety = record.get("delivery_safety")
         if not isinstance(safety, dict):
             safety = {}
