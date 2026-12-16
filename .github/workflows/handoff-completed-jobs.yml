@@ -51,6 +51,23 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Verify private queue and content-post write permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe_branch="credential-probe-${GITHUB_RUN_ID}"
+          cleanup() {
+            git -C private-worker push origin --delete "${probe_branch}" >/dev/null 2>&1 || true
+            git -C content-post push origin --delete "${probe_branch}" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          git -C private-worker -c user.name="GitHub Actions" -c user.email="actions@users.noreply.github.com" commit --allow-empty -m "Temporary credential permission probe"
+          git -C private-worker push origin "HEAD:refs/heads/${probe_branch}"
+          echo "PRIVATE_RESULTS_TOKEN: private repository write permission confirmed."
+          git -C content-post -c user.name="GitHub Actions" -c user.email="actions@users.noreply.github.com" commit --allow-empty -m "Temporary credential permission probe"
+          git -C content-post push origin "HEAD:refs/heads/${probe_branch}"
+          echo "CONTENT_POST_DISPATCH_TOKEN: content-post write permission confirmed."
+
       - name: Configure private queue Git credentials and hand off verified jobs
         env:
           PYTHONPATH: worker-code
