@@ -120,3 +120,8 @@ The worker's four-file publication set is exactly the three candidate HTML files
 GitHub Actions owns the post-nonce workflow: discover and pin the private commit; independently validate the four files and QA report; create the manifest and evidence package locally; upload the package as a seven-day artifact; then pass control to a separate finalizer job. The finalizer downloads the artifact by run-scoped artifact name, verifies the manifest/package and artifact metadata, checks that the private branch still matches the discovered commit, and independently revalidates the live assignment and lock immediately before the fenced completion write. No finalization occurs in the validator/upload job.
 
 The private `temp` branch is not part of the new protocol. Do not create, read, write, or depend on it for new jobs. Historical contents are outside this contract and must not be deleted as part of this migration.
+
+
+### Runtime profile validation before publication
+
+Before publishing `native-qa.json`, require `runtime_profile` to be exactly `chatgpt_native` or `browser_github_limited`, as defined in the runtime capability matrix. This is an execution-environment enum, not a QA grade. Never write `full_parity` or another parity/quality label into this field. Record QA outcome in `native_qa_status` and actual browser details in `browser`. Reject and correct an invalid runtime_profile locally before creating the four-file publication commit; do not wait for the post-nonce validator to discover this schema error.
