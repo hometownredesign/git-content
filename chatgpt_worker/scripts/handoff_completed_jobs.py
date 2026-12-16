@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import secrets
@@ -25,6 +27,27 @@ PRIVATE_BRANCH = "chatgpt-worker"
 SLOTS = (("forty", "1"), ("landed", "2"), ("story", "3"))
 SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 BATCH_RE = re.compile(r"[0-9]+-[0-9]+")
+
+
+@contextmanager
+def private_git_auth():
+    """Apply the private-repository auth header only during private Git operations."""
+    header = os.environ.get("PRIVATE_GIT_AUTH_HEADER")
+    if not header:
+        raise RuntimeError("Private repository Git credentials were not provided.")
+    keys = ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0")
+    previous = {key: os.environ.get(key) for key in keys}
+    try:
+        os.environ["GIT_CONFIG_COUNT"] = "1"
+        os.environ["GIT_CONFIG_KEY_0"] = "http.https://github.com/.extraheader"
+        os.environ["GIT_CONFIG_VALUE_0"] = header
+        yield
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -160,7 +183,8 @@ def ensure_content_post_batch(repo: Path, assignment: dict, files: dict[str, byt
 
 
 def process_job(private_root: Path, content_post: Path, store: GitJobStore, job_id: str) -> str:
-    job, _ = store.read_completed_artifacts(job_id)
+    with private_git_auth():
+        job, _ = store.read_completed_artifacts(job_id)
     handoff = job.get("handoff", {})
     if handoff.get("status") == "handed_off":
         return "already_handed_off"
@@ -169,11 +193,13 @@ def process_job(private_root: Path, content_post: Path, store: GitJobStore, job_
     batch_id = handoff.get("content_post_batch_id") or next_batch_id()
     if not BATCH_RE.fullmatch(str(batch_id)):
         raise QueueConflict("The reserved content-post batch ID is invalid.")
-    reserved = store.reserve_content_post_handoff(job_id, str(batch_id))
-    job, artifacts = store.read_completed_artifacts(job_id)
+    with private_git_auth():
+        store.reserve_content_post_handoff(job_id, str(batch_id))
+        job, artifacts = store.read_completed_artifacts(job_id)
     assignment, files = build_assignment(job, artifacts, str(batch_id))
     ensure_content_post_batch(content_post, assignment, files)
-    store.mark_content_post_handed_off(job_id, str(batch_id))
+    with private_git_auth():
+        store.mark_content_post_handed_off(job_id, str(batch_id))
     return "handed_off"
 
 
