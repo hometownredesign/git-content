@@ -89,9 +89,10 @@ def build_assignment(job: dict[str, Any], artifacts: dict[str, bytes], batch_id:
         if not isinstance(record, dict):
             raise ValueError("A candidate verification record is missing.")
         filename = str(record.get("filename", ""))
+        expected_filename = {"forty": "candidate-forty.html", "landed": "candidate-landed.html", "story": "candidate-story.html"}[slot]
         payload = artifacts[slot]
         digest = hashlib.sha256(payload).hexdigest()
-        if (not filename.endswith(".html") or record.get("delivery_status") != "VERIFIED"
+        if (filename != expected_filename or record.get("delivery_status") != "VERIFIED"
                 or record.get("bytes") != len(payload) or record.get("sha256") != digest
                 or not payload.lstrip().lower().startswith((b"<!doctype html", b"<html"))):
             raise QueueConflict("A candidate does not match its verified delivery record.")
