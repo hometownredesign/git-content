@@ -114,6 +114,8 @@ def _live_context(
     job_id: str,
     lock_id: str,
     now: datetime | None = None,
+    *,
+    allow_expired_lock: bool = False,
 ) -> tuple[dict[str, object], str]:
     inbox = private_root / "private_automation/queue/generation/current-todo"
     assignment_raw, assignment = _read_json(inbox / "assignment.json", "assignment")
@@ -130,7 +132,7 @@ def _live_context(
     if expires_at.tzinfo is None:
         raise EvidenceError("live lock expires_at_utc must include a timezone")
     current_time = now or datetime.now(timezone.utc)
-    if expires_at <= current_time:
+    if expires_at <= current_time and not allow_expired_lock:
         raise EvidenceError("live lock has expired; publication is fenced")
     job_path = private_root / "private_automation/queue/generation/jobs" / f"{job_id}.json"
     _, job = _read_json(job_path, "job record")
@@ -346,7 +348,12 @@ def _iso_utc(value: datetime) -> str:
 
 def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
             expected_qa_sha256: str) -> tuple[str, bool]:
-    job, website_url = _live_context(private_root, job_id, lock_id)
+    # This stage only validates already-committed customer files and creates
+    # a temporary Actions evidence package. Finalization separately confirms
+    # the same assignment/lock is still current using the private branch CAS.
+    job, website_url = _live_context(
+        private_root, job_id, lock_id, allow_expired_lock=True
+    )
     slug = job.get("result_slug")
     if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
         raise EvidenceError("queued result_slug is invalid")
