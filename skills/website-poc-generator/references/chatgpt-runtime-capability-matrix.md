@@ -101,3 +101,13 @@ This ChatGPT runtime has previously discovered Wix image URLs but failed to disp
 - `image_content_status: UNVERIFIED`: image pixels, relevance, crop, original resolution, or reuse terms were not established. This is informational and never blocks native QA.
 
 Do not report a separate official-suite, full-parity, or external-review status. Those checks are outside this skill's ChatGPT-native QA scope.
+
+
+## Authoritative `runtime_profile` values
+
+The worker-authored `native-qa.json` field `runtime_profile` is a machine-validated enum, not a QA grade or parity label. It MUST be exactly one of:
+
+- `chatgpt_native`: generation and browser QA were performed in the active ChatGPT worker session using its available native Python/Playwright/Chromium runtime.
+- `browser_github_limited`: the explicitly supported limited-GitHub browser runtime was used.
+
+Do not emit `full_parity`, `full-parity`, `partial`, `PASS`, or any other value as `runtime_profile`. In particular, `full_parity` is not a runtime profile and must not be used to describe successful full native browser QA. Record QA completeness separately in `native_qa_status`, and record observed browser capabilities in the `browser` object. Do not infer a runtime profile from the QA outcome. Select the profile from the actual execution environment and preserve that exact value in the published report.
