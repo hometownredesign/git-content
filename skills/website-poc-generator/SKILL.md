@@ -596,3 +596,20 @@ extend a lock.
 
 
 Four-file upload, per-file integrity verification, retry, and response handling are defined in [the evidence contract](references/evidence-contracts.md); runtime recovery is defined in [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). Workers must not pause, resume, disable, or reschedule the recurring automation; any automation change requires explicit user authorization.
+
+## Mandatory verifier-compatibility gate before publication
+
+Before committing the four-file checkpoint, validate the final `native-qa.json` against the current public verifier contract, not merely against a locally inferred or cached schema. This gate is mandatory for every queued run and must complete before the private commit and nonce.
+
+Check all of the following locally against the exact report that will be published:
+
+- `runtime_profile` is exactly `chatgpt_native` or `browser_github_limited`. It describes the execution environment, never QA quality or parity; values such as `full_parity` are invalid.
+- The report contains exactly three candidate records, with unique slots that normalize to `forty`, `landed`, and `story`.
+- Each candidate's template is either the canonical display-name string or the supported metadata object with a non-empty `name` field. For the current worker format, retain the object and its metadata in the published JSON; the verifier adapter extracts `name` in memory only.
+- After slot normalization, the template display name and filename match exactly: `Forty` / `candidate-forty.html`, `Landed` / `candidate-landed.html`, and `Story` / `candidate-story.html`.
+- All required report fields, job/lock identity, candidate byte counts, SHA-256 values, delivery-safety attestations, and improvement-log entries are valid and refer to the exact final HTML bytes.
+
+Run the compatibility checks described in [the evidence contract](references/evidence-contracts.md). A malformed runtime profile, unsupported template shape, unknown/duplicate slot, wrong template name, or wrong filename is a report defect: correct the report before publication, without changing sound candidate HTML. Do not rely on the post-nonce Actions validator to discover a worker-report defect.
+
+If the report passes this local gate but the Actions validator rejects a supported representation, classify the failure from the validator log. Treat it as a verifier compatibility defect, preserve the committed HTML and QA blob identities, fix the adapter and add a regression test for the exact representation, then revalidate the existing checkpoint only after live assignment/lock ownership is confirmed and a fresh nonce is authorized. Never regenerate candidates or rewrite the published report merely to accommodate a verifier-side adapter bug. A fresh nonce must not be sent until the correction and regression test are committed and the original checkpoint is independently re-read and verified.
+
