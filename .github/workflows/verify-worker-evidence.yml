@@ -6,6 +6,7 @@ on:
       - worker-evidence-ready
     paths:
       - signal.json
+      - .github/workflows/verify-worker-evidence.yml
   workflow_dispatch:
 
 permissions:
