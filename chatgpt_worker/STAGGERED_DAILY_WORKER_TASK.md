@@ -28,24 +28,42 @@ they never search the full queue or choose a customer.
    - `private_automation/queue/generation/schemas/assignment.schema.json`
    - `private_automation/queue/generation/schemas/in-progress.schema.json`
 
-   Retrieve each file in this order, pinned to the same resolved branch head:
-   1. The GitHub connector's repository-file fetch operation.
-   2. GitHub Contents API:
-      `https://api.github.com/repos/hometownredesignsites/git-content-private/contents/<URL-encoded-path>?ref=chatgpt-worker`
-   3. Raw content:
+   **Use the authenticated GitHub connector for every private-repository
+   read.** The repository-file fetch operation is the first choice. If it
+   fails, invoke the following fallbacks through the same authenticated
+   connector's generic fetch operation (not Web Search, public web retrieval,
+   or an unauthenticated browser):
+   1. GitHub Contents API:
+      `https://api.github.com/repos/hometownredesignsites/git-content-private/contents/<URL-encoded-path>?ref=<resolved-head-sha>`
+   2. Raw content:
       `https://raw.githubusercontent.com/hometownredesignsites/git-content-private/<head-sha>/<path>`
-      (a branch-pinned raw URL is acceptable only if the exact head SHA cannot
-      be used by the supported route).
 
-   A 404 or other error from one method is a failed attempt, not proof that
-   the file is absent. Continue through the fallbacks for that same exact
-   path; do not guess alternate paths or silently switch branches. Confirm
-   that each returned document is complete, readable, and matches the tree's
-   expected blob SHA. For Contents API responses, inspect the returned path,
-   SHA, encoding, and decoded content. For raw content, calculate the Git
-   blob SHA-1 from the exact bytes (`SHA1("blob " + byte_length + NUL + bytes)`)
+   Pin every route to the exact same resolved private branch head. Do not use
+   `web.run` or a public search/retrieval route for these private files. A 404
+   from a web route, unsupported route, or one connector operation is only a
+   failed retrieval attempt; it is not evidence of missing files or a
+   permission problem. Continue through the remaining supported authenticated
+   connector routes for that exact path. Do not guess alternate paths or
+   silently switch branches.
+
+   Confirm that each returned document is complete, readable, and matches the
+   tree's expected blob SHA. For Contents API responses, inspect the returned
+   path, SHA, encoding, and decoded content. For raw content, calculate the
+   Git blob SHA-1 from the exact bytes (`SHA1("blob " + byte_length + NUL + bytes)`)
    and compare it with the tree entry. Do not normalize line endings or
    otherwise alter content during verification.
+
+   Classify failures accurately:
+   - **Route failure:** one supported retrieval method failed; continue.
+   - **Missing documentation:** the exact required path is absent from the
+     complete, verified tree at the resolved head.
+   - **Authentication/access failure:** the authenticated connector cannot
+     read the repository or branch/tree; a single file-route 404 is not enough.
+   - **Integrity failure:** returned bytes do not match the expected blob SHA;
+     stop before reading production state or writing.
+
+   If the repository and tree are readable but a file route fails, report a
+   retrieval-route failure, not a permissions failure.
 
    Read and understand all four required private documentation files
    before reading `assignment.json`, the live lock, or other production queue
