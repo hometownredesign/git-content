@@ -1,0 +1,33 @@
+name: QA compatibility regression tests
+
+on:
+  push:
+    branches: [chatgpt-worker]
+    paths:
+      - "chatgpt_worker/qa_compat.py"
+      - "chatgpt_worker/scripts/build_evidence_artifact.py"
+      - "chatgpt_worker/test_qa_compat.py"
+      - ".github/workflows/qa-compat-regression.yml"
+  pull_request:
+    branches: [chatgpt-worker]
+    paths:
+      - "chatgpt_worker/qa_compat.py"
+      - "chatgpt_worker/scripts/build_evidence_artifact.py"
+      - "chatgpt_worker/test_qa_compat.py"
+      - ".github/workflows/qa-compat-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out verifier source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run QA compatibility regression tests
+        run: python -m unittest chatgpt_worker.test_qa_compat -v
