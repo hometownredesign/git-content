@@ -112,7 +112,7 @@ def build_assignment(job: dict[str, Any], artifacts: dict[str, bytes], batch_id:
         "batch_id": batch_id,
         "source_run": source_job_id,
         "source_commit": source_commit,
-        "queued_at_utc": datetime.now(timezone.utc).isoformat(),
+        "queued_at_utc": str(job.get("handoff", {}).get("reserved_at_utc") or job.get("created_at_utc") or datetime.now(timezone.utc).isoformat()),
         "candidates": candidates,
     }
     return assignment, files
