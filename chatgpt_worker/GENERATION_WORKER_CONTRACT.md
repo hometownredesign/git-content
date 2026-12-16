@@ -32,8 +32,9 @@ pointers or high-level sequence elsewhere.
 
 1. Refresh the current instructions and private queue documentation.
 2. Read and validate the live assigned job. Do not choose a different job.
-3. Complete the current-invocation preflight before acquiring or replacing a
-   production lock.
+3. Complete the current-invocation read-only runtime and GitHub tool/schema
+   preflight before acquiring or replacing a production lock. Do not perform
+   synthetic GitHub writes; the first actual candidate blob is the write test.
 4. Acquire or resume ownership only as defined by the single-lock protocol.
 5. Generate Forty, Landed, and Story using the generator skill.
 6. Run available native QA and make only safe, bounded delivery-safety or
