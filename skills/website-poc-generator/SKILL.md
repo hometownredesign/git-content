@@ -33,6 +33,30 @@ queue state; report the exact failed read so the instructions can be refreshed.
 
 Private queue documentation retrieval is governed by the scheduled
 worker entrypoint's **resilient private documentation retrieval** procedure.
+
+**Private-repository tool routing is mandatory:** use the authenticated
+GitHub connector's repository/file, Git data, and fetch operations for
+`git-content-private`. Do not use Web Search, public web retrieval, or an
+unauthenticated browser/web fetch as a substitute for the connector. If using
+the documented GitHub Contents API or raw-content URL fallbacks, invoke those
+URLs through the authenticated GitHub connector's fetch operation, pinned to
+the already resolved private branch head. A 404 from a web route, unsupported
+route, or single connector operation is only that route's failure; it does not
+establish missing files or repository permission failure. Continue with the
+remaining supported authenticated connector routes and compare exact bytes
+with the verified tree blob SHA.
+
+Classify the observed result precisely:
+- **Route failure:** one retrieval method failed; continue fallback attempts.
+- **Missing documentation:** the exact required path is absent from a complete,
+  verified tree at the resolved head.
+- **Authentication/access failure:** the authenticated connector cannot read
+  the repository or its branch/tree, not merely one file route.
+- **Integrity failure:** content was returned but does not match the expected
+  tree blob SHA; stop before production state or writes.
+
+Never describe a route failure as a permission problem without evidence from
+the authenticated repository/tree access itself.
 Before reading an assignment or live lock, retrieve the canonical queue README
 and all three schemas from the live private `chatgpt-worker` branch. A failed
 `fetch_file` call for a file listed in the verified tree is not proof that
