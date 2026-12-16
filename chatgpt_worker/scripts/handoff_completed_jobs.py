@@ -194,8 +194,12 @@ def main() -> int:
             outcome = process_job(private_root, content_post, store, job_id)
             handed_off += outcome == "handed_off"
             already += outcome == "already_handed_off"
-        except (OSError, ValueError, TypeError, KeyError, RuntimeError, QueueConflict, GitStoreError):
+        except (OSError, ValueError, TypeError, KeyError, RuntimeError, QueueConflict, GitStoreError) as error:
             failed += 1
+            # Report actionable diagnostics without exposing credentials.
+            message = " ".join(str(error).split())[:500]
+            print(json.dumps({"job_id": job_id, "error_type": type(error).__name__,
+                              "error": message}, sort_keys=True), file=sys.stderr)
     print(json.dumps({"pending_seen": len(pending), "handed_off": handed_off,
                       "already_handed_off": already, "failed": failed}, sort_keys=True))
     return 1 if failed else 0
