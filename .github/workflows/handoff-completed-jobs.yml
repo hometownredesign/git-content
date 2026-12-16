@@ -5,6 +5,7 @@ on:
     branches: [chatgpt-worker]
     paths:
       - ".github/workflows/handoff-completed-jobs.yml"
+      - "chatgpt_worker/scripts/handoff_completed_jobs.py"
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
