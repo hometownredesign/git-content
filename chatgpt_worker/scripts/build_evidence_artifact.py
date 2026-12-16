@@ -151,6 +151,26 @@ def _live_context(
 
 
 
+def _validate_runtime_profile(qa: dict[str, object]) -> str:
+    """Require the exact execution-environment enum before evidence validation."""
+    allowed = {"chatgpt_native", "browser_github_limited"}
+    profile = qa.get("runtime_profile")
+    if profile not in allowed:
+        raise EvidenceError(
+            "native-qa.json runtime_profile must be one of: "
+            + ", ".join(sorted(allowed))
+        )
+    return str(profile)
+
+
+def _validate_candidate_assignment(record: dict[str, object], slot: str) -> None:
+    """Reject template or filename values that do not belong to the normalized slot."""
+    if slot not in FINAL_FILES:
+        raise EvidenceError(f"candidate has an unknown normalized slot: {slot!r}")
+    if record.get("template") != TEMPLATES[slot] or record.get("filename") != FINAL_FILES[slot]:
+        raise EvidenceError(f"{slot} template/filename does not match its assigned slot")
+
+
 def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                  website_url: str, run_path: Path) -> None:
     normalize_current_report(qa)
@@ -162,13 +182,7 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
     # Both full native browser QA and the explicitly supported limited-GitHub
     # browser runtime produce independently checkable viewport evidence. Keep
     # the original profile value intact; do not relabel the execution mode.
-    allowed_runtime_profiles = {"chatgpt_native", "browser_github_limited"}
-    runtime_profile = qa.get("runtime_profile")
-    if runtime_profile not in allowed_runtime_profiles:
-        raise EvidenceError(
-            "native-qa.json runtime_profile must be one of: "
-            + ", ".join(sorted(allowed_runtime_profiles))
-        )
+    _validate_runtime_profile(qa)
     try:
         created_at = datetime.fromisoformat(qa["created_at"].replace("Z", "+00:00"))
     except ValueError as error:
@@ -219,8 +233,7 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             raise EvidenceError(f"candidate_results has an invalid or duplicate slot_id: {slot!r}")
         seen.add(slot)
         filename = FINAL_FILES[slot]
-        if record.get("template") != TEMPLATES[slot] or record.get("filename") != filename:
-            raise EvidenceError(f"{slot} template/filename does not match its assigned slot")
+        _validate_candidate_assignment(record, slot)
         if record.get("delivery_status") != "VERIFIED":
             raise EvidenceError(f"{slot} delivery_status must be VERIFIED")
         delivery_checks = record.get("delivery_checks")
