@@ -158,10 +158,9 @@ three candidate HTML files.
 
 The required sequence is: generate and safety-check candidates; complete
 available QA; generate and validate native-qa.json; publish all four files
-together; read back and verify all four exact files; delete and confirm deletion
-of all production-transfer staging files/folders in Files Library; revalidate
-live assignment/lock; send nonce once; confirm verifier completion from the
-authoritative job record.
+together; read back and verify all four; optionally clean up temporary Files
+staging on a best-effort basis; revalidate live assignment/lock; send the nonce
+once; confirm verifier completion from the authoritative job record.
 
 Do not create a separate QA-finalizer workflow or poller/continuation worker:
 the existing post-nonce workflow has a distinct finalizer job. Do not omit
@@ -372,7 +371,7 @@ still current, a supported publication route is available, and
 continue the fresh run instead of returning a terminal status. Once the
 three candidates pass delivery safety, complete available QA, generate and
 validate native-qa.json, then publish all four files together using the
-ordering, capability gate, per-file transfer procedure, retry rules, and
+ordering, per-file transfer procedure, bounded retry rules, and
 failure classification in [the evidence contract](references/evidence-contracts.md).
 
 Treat the workflow as independently checkpointed phases, not one
