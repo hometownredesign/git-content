@@ -159,8 +159,16 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
     for field in ("run_id", "created_at"):
         if not isinstance(qa.get(field), str) or not qa[field].strip():
             raise EvidenceError(f"native-qa.json {field} must be a non-empty string")
-    if qa.get("runtime_profile") != "chatgpt_native":
-        raise EvidenceError('native-qa.json runtime_profile must be "chatgpt_native"')
+    # Both full native browser QA and the explicitly supported limited-GitHub
+    # browser runtime produce independently checkable viewport evidence. Keep
+    # the original profile value intact; do not relabel the execution mode.
+    allowed_runtime_profiles = {"chatgpt_native", "browser_github_limited"}
+    runtime_profile = qa.get("runtime_profile")
+    if runtime_profile not in allowed_runtime_profiles:
+        raise EvidenceError(
+            "native-qa.json runtime_profile must be one of: "
+            + ", ".join(sorted(allowed_runtime_profiles))
+        )
     try:
         created_at = datetime.fromisoformat(qa["created_at"].replace("Z", "+00:00"))
     except ValueError as error:
