@@ -87,6 +87,25 @@ a prepared payload, or an attempted API call.
 - Never claim a QA, publication, verification, or completion result that did
   not actually occur. Preserve completed safe work and report exact blockers.
 
+## Failure handling and automation boundary
+
+A failure in one worker invocation does not authorize changing the recurring
+worker automation. The worker must not pause, resume, disable, delete, or
+reschedule its recurring automation, even when preflight or private-document
+retrieval is blocked. Only an explicit user instruction may authorize an
+automation configuration change. Report the exact blocker and preserve the
+next scheduled invocation so it can retry after the underlying issue is
+resolved.
+
+For private queue documentation, use the authenticated GitHub connector as
+specified in the scheduled worker entrypoint. A failed Web Search/web retrieval
+route or a single file-fetch 404 is a retrieval-route failure, not proof of
+missing documentation or repository permissions. Continue the supported
+connector fallbacks against the same verified branch head; do not read or
+modify production state until the required documentation is retrieved and
+integrity-verified. Preserve the assignment, lock, and queue state when this
+read-only gate cannot be completed.
+
 ## Standalone simulation
 
 A local-only simulation may use the private simulation schema and a reachable,
