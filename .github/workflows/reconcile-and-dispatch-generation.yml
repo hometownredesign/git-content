@@ -8,8 +8,6 @@ on:
       - "chatgpt_worker/scripts/reconcile_and_dispatch.py"
       - "chatgpt_worker/git_store.py"
       - "chatgpt_worker/queue.py"
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
