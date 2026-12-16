@@ -489,14 +489,14 @@ class GitJobStore:
                     raise GitStoreError("Private generation job is missing or invalid.") from error
                 if not isinstance(job, dict) or job.get("job_id") != job_id:
                     raise GitStoreError("Private generation job identity did not match its path.")
-                if job.get("result_slug") != relative_run.parts[1]:
-                    raise QueueConflict("Result files must stay under this job's private results folder")
+                if (len(relative_run.parts) != 3
+                        or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", relative_run.parts[1])
+                        or relative_run.parts[2] != f"run-{job_id}-lock-{lock_id}"):
+                    raise QueueConflict("Result path does not match the current job and lock.")
                 attempt_now = datetime.now(timezone.utc)
                 self._assert_live_lock(checkout, job_id, lock_id, attempt_now)
-                if relative_run.as_posix() != f"results/{job['result_slug']}/run-{job_id}-lock-{lock_id}":
-                    raise QueueConflict("Result path does not match the current job and lock.")
                 results_root = (checkout / "results").resolve()
-                site_dir = checkout / "results" / str(job.get("result_slug"))
+                site_dir = checkout / "results" / relative_run.parts[1]
                 if (checkout / "results").is_symlink() or site_dir.is_symlink():
                     raise QueueConflict("Private result folders cannot use symbolic links")
                 site_root = site_dir.resolve()
@@ -566,12 +566,12 @@ class GitJobStore:
             raise QueueConflict("Result lock ID is invalid") from error
         if run_path.is_absolute() or ".." in run_path.parts or len(run_path.parts) < 3:
             raise QueueConflict("Result run_path is not a safe private results path")
-        if run_path.parts[0] != "results" or run_path.parts[1] != job.get("result_slug"):
-            raise QueueConflict("Result files must stay under this job's private results folder")
-        if run_path.as_posix() != f"results/{job.get('result_slug')}/run-{job.get('job_id')}-lock-{lock_id}":
+        if (run_path.parts[0] != "results" or len(run_path.parts) != 3
+                or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", run_path.parts[1])
+                or run_path.parts[2] != f"run-{job.get('job_id')}-lock-{lock_id}"):
             raise QueueConflict("Result path does not match the completed job and lock")
         results_root = (checkout / "results").resolve()
-        result_root = (checkout / "results" / str(job.get("result_slug"))).resolve()
+        result_root = (checkout / "results" / run_path.parts[1]).resolve()
         if ((checkout / "results").is_symlink()
                 or not results_root.is_relative_to(checkout.resolve())
                 or not result_root.is_relative_to(results_root)):
