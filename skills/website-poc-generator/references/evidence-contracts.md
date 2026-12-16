@@ -125,3 +125,20 @@ The private `temp` branch is not part of the new protocol. Do not create, read, 
 ### Runtime profile validation before publication
 
 Before publishing `native-qa.json`, require `runtime_profile` to be exactly `chatgpt_native` or `browser_github_limited`, as defined in the runtime capability matrix. This is an execution-environment enum, not a QA grade. Never write `full_parity` or another parity/quality label into this field. Record QA outcome in `native_qa_status` and actual browser details in `browser`. Reject and correct an invalid runtime_profile locally before creating the four-file publication commit; do not wait for the post-nonce validator to discover this schema error.
+
+### Pre-publication compatibility gate and verifier regression tests
+
+The worker must perform a deterministic local compatibility check against the verifier's accepted report contract before publishing the four-file checkpoint. This is separate from the verifier's independent post-nonce validation; neither gate replaces the other.
+
+Require `runtime_profile` to be exactly `chatgpt_native` or `browser_github_limited`. Require exactly three unique candidate records. Normalize the supported worker slot labels `Forty`, `Landed`, and `Story` to `forty`, `landed`, and `story` for comparison. For each normalized slot, require the corresponding display template and filename: `Forty` / `candidate-forty.html`, `Landed` / `candidate-landed.html`, or `Story` / `candidate-story.html`. A template may be a display-name string or a metadata object containing a non-empty `name`; the current worker's object form is preserved in the published report and normalized only in the verifier's in-memory compatibility adapter. Do not discard other template metadata or rewrite the source QA report during normalization.
+
+The verifier compatibility adapter and its canonical validation checks have executable regression coverage in `chatgpt_worker/test_qa_compat.py`. Run it with:
+
+```bash
+python -m unittest chatgpt_worker.test_qa_compat -v
+```
+
+The `QA compatibility regression tests` GitHub Actions workflow runs these tests when the adapter, evidence validator, tests, or workflow changes on `chatgpt-worker`, and for pull requests targeting that branch. Keep tests for both supported template representations, all three slot labels, invalid/missing template names, wrong filenames, and the exact runtime-profile allowlist. Invalid template names and filenames must remain rejected after normalization; compatibility handling must never weaken the assigned-slot checks.
+
+When a validator failure occurs, classify it before recovery: worker-authored invalid data is corrected before publication; a supported input rejected because of an adapter mismatch is a verifier defect. For the latter, preserve all four published blob identities, correct the adapter, add a regression test reproducing the failure, require the regression workflow to pass, then revalidate only after current assignment/lock ownership and fresh nonce authorization are confirmed. Never regenerate HTML or rewrite a valid published QA report to mask a verifier defect.
+
