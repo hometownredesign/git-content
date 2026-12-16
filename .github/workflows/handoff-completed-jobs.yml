@@ -35,7 +35,7 @@ jobs:
           ref: chatgpt-worker
           path: private-worker
           token: \${{ secrets.PRIVATE_RESULTS_TOKEN }}
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Check out the content-post batch inbox
         uses: actions/checkout@v5
@@ -44,7 +44,7 @@ jobs:
           ref: main
           path: content-post
           token: \${{ secrets.CONTENT_POST_DISPATCH_TOKEN }}
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Set up Python
         uses: actions/setup-python@v6
