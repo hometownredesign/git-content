@@ -200,3 +200,56 @@ jobs:
           export GIT_CONFIG_VALUE_0="$auth_header"
           unset auth_header
           python worker-code/chatgpt_worker/scripts/finalize_verified_job.py --private-root private-worker --evidence-root private-evidence --job-id "$JOB_ID" --lock-id "$LOCK_ID" --expected-manifest-sha256 "$MANIFEST_SHA256" --artifact-name "$EVIDENCE_ARTIFACT_NAME" --artifact-id "$EVIDENCE_ARTIFACT_ID" --artifact-url "$EVIDENCE_ARTIFACT_URL" --artifact-created-at "$EVIDENCE_ARTIFACT_CREATED_AT" --artifact-expires-at "$EVIDENCE_ARTIFACT_EXPIRES_AT"
+
+  advance-inbox:
+    needs: [discover_evidence, verify-upload, finalize]
+    if: needs.discover_evidence.outputs.has_work == 'true' && needs.verify-upload.result == 'success' && needs.finalize.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the handoff and dispatcher implementation
+        uses: actions/checkout@v5
+        with:
+          ref: chatgpt-worker
+          path: worker-code
+          persist-credentials: false
+      - name: Check out the private generation queue
+        uses: actions/checkout@v5
+        with:
+          repository: hometownredesignsites/git-content-private
+          ref: chatgpt-worker
+          path: private-worker
+          token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
+          fetch-depth: 1
+      - name: Check out the content-post batch inbox
+        uses: actions/checkout@v5
+        with:
+          repository: hometownredesignsites/content-post
+          ref: main
+          path: content-post
+          token: ${{ secrets.CONTENT_POST_DISPATCH_TOKEN }}
+          fetch-depth: 1
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Hand off verified jobs, then reconcile and dispatch the next customer
+        env:
+          PYTHONPATH: worker-code
+        shell: bash
+        run: |
+          set -euo pipefail
+          auth_header="$(git -C private-worker config --local --get http.https://github.com/.extraheader)"
+          if [[ -z "$auth_header" ]]; then
+            echo "Private queue checkout did not provide Git credentials."
+            exit 1
+          fi
+          export PRIVATE_GIT_AUTH_HEADER="$auth_header"
+          unset auth_header
+          python worker-code/chatgpt_worker/scripts/handoff_completed_jobs.py \
+            --private-root private-worker \
+            --content-post-dir content-post
+          auth_header="$(git -C private-worker config --local --get http.https://github.com/.extraheader)"
+          export PRIVATE_GIT_AUTH_HEADER="$auth_header"
+          unset auth_header
+          python worker-code/chatgpt_worker/scripts/reconcile_and_dispatch.py
