@@ -36,33 +36,40 @@ pointers or high-level sequence elsewhere.
    preflight before acquiring or replacing a production lock. Do not perform
    synthetic GitHub writes; the first actual candidate blob is the write test.
 4. Acquire or resume ownership only as defined by the single-lock protocol.
-5. Generate Forty, Landed, and Story using the generator skill.
-6. Run available native QA and make only safe, bounded delivery-safety or
-   obvious low-risk repairs. Preserve all quality findings against the exact
+5. Before generating, inspect the complete current lock-scoped remote results tree
+   and recover/verify any existing candidate blobs using the evidence contract.
+   Missing local files are not proof of missing remote candidates. Generate only
+   slots proven absent from both verified local storage and the complete remote
+   tree; preserve every existing candidate blob identity.
+6. Generate only genuinely missing Forty, Landed, or Story slots using the
+   generator skill, then QA all final candidate bytes (including recovered
+   candidates).
+7. Run available native QA against the exact final candidate bytes and make
+   only safe, bounded delivery-safety or obvious low-risk repairs. Preserve all quality findings against the exact
    final candidate bytes; unresolved non-safety findings produce PARTIAL, not
    a delivery stop.
-7. Generate and validate native-qa.json locally from the final candidate bytes,
+8. Generate and validate native-qa.json locally from the final candidate bytes,
    then publish all three candidate HTML files and native-qa.json together in
    one tree/commit using the evidence contract. Read back and verify all four
    files before authorizing the public nonce.
-8. Attempt best-effort deletion of temporary Files Library staging folders/files
+9. Attempt best-effort deletion of temporary Files Library staging folders/files
    created for this production transfer. Record any 401/403, timeout, deletion
    error, or unconfirmed result in the local checkpoint as PENDING or FAILED.
    Cleanup failure MUST NOT block final ownership revalidation or nonce delivery.
    Do not loop retries, create replacement staging folders, or delete unrelated
    Library content or local candidate outputs.
-9. Revalidate the live assignment and lock, then send the authorized nonce
+10. Revalidate the live assignment and lock, then send the authorized nonce
    once by updating the opaque `signal.json` on the existing public
    `worker-evidence-ready` branch. That signal contains no customer data; its
    push is the configured GitHub Actions workflow trigger. Do not call an
    Actions workflow-dispatch API or otherwise operate the workflow.
-10. GitHub Actions independently validates the four-file commit and worker QA
+11. GitHub Actions independently validates the four-file commit and worker QA
    report, creates the manifest/evidence package in its own workspace, and
    uploads that package as a seven-day Actions artifact. A distinct finalizer
    Actions job downloads that artifact, revalidates the live assignment and
    lock, and completes the fenced job. The verifier owns job completion,
    matching lock/inbox cleanup, and dispatch of the next assignment.
-11. After nonce publication, use bounded read-only checks of the authoritative
+12. After nonce publication, use bounded read-only checks of the authoritative
     private job record (when available) to distinguish `NONCE_SENT`,
     `AWAITING_VERIFIER`, and `VERIFIER_COMPLETED`. Never mutate queue state or
     inspect/manipulate downstream Actions. Report success only after the

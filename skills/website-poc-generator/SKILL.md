@@ -346,12 +346,33 @@ the authorized nonce handoff, subject only to the explicit safety and
 ownership gates below.
 
 If a previous runtime's local directory, candidate files, or checkpoint are
-missing, that is a recovery branch, not a stop condition. Set
-`recovery_mode` to `RESUME` only when exact prior artifacts are accessible
-and rehashed; otherwise set it to `FRESH`, create a new run ID and output
-directory, and generate candidates from the current verified business facts
-under the same job and lock. Do not reuse old paths, hashes, or QA results.
-Do not reacquire the same job merely to get a new run directory while the
+missing, enter the recovery decision below before generating anything. A
+missing local copy is not evidence that the remote candidate is absent.
+
+Use exactly one per-run `recovery_mode`:
+- `RESUME_LOCAL`: local candidate bytes exist and match their recorded
+  remote Git blob identities. Reuse those exact bytes and valid digest-bound
+  QA only.
+- `RECOVER_REMOTE`: one or more candidate blobs exist in the current
+  lock-scoped remote results directory but their local bytes are missing or
+  untrusted. Retrieve and verify those exact remote bytes before QA.
+- `FRESH`: only for candidate slots with no valid recoverable local file and
+  no candidate blob in the complete, branch-pinned remote results tree.
+
+Before choosing a mode, revalidate the live assignment and lock, resolve the
+current private results branch head, inspect a complete recursive tree, and
+inspect all three candidate paths plus `native-qa.json` in this job's exact
+lock-scoped directory. A failed single-file fetch is a route failure, not
+proof that a candidate is absent. Establish absence only from a complete,
+verified tree at the resolved head.
+
+Make the decision per candidate slot, not all-or-nothing. Preserve every
+verified local or remote candidate. If all three remote candidates exist and
+only `native-qa.json` is absent, select `RECOVER_REMOTE`: recover the three
+existing candidates, run QA against those exact bytes, and create only the
+missing report. Do not regenerate candidates merely because the prior
+runtime, local output directory, screenshots, or local checkpoint disappeared.
+Do not reacquire the same job merely to obtain a new run directory while the
 current lock remains valid.
 
 **No silent post-lock stop:** If the current assignment and lock remain valid,

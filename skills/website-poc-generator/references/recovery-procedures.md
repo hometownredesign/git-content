@@ -1,3 +1,46 @@
+### 6.4.0 Remote checkpoint recovery: preserve before regenerate
+
+This procedure runs before candidate generation or repair whenever a queued
+job has any prior result directory, publication record, candidate blob SHA,
+or local checkpoint reference.
+
+1. Revalidate the live assignment and lock using the single-lock protocol.
+   Resolve the current private results branch head and inspect a complete,
+   branch-pinned recursive tree. Never write to an expired or mismatched
+   lock-scoped path.
+2. Inspect the three candidate paths and QA-report path individually. Record
+   each path as `REMOTE_PRESENT`, `REMOTE_ABSENT` (only when absence is
+   proven by the complete tree), or `REMOTE_UNRESOLVED` (retrieval route
+   failed or tree completeness is unknown). Do not convert a 404 from one
+   retrieval endpoint into `REMOTE_ABSENT`.
+3. For every `REMOTE_PRESENT` candidate, fetch its exact blob. Try the
+   documented authenticated blob-read route first, then the supported
+   Contents API/raw-content fallback against the same resolved commit. Decode
+   only according to the observed response contract. Reconstruct the local
+   file byte-for-byte, calculate Git blob SHA-1 with Git object framing,
+   byte count, and SHA-256, and require the SHA-1 to equal the tree blob SHA.
+   If decoded-text retrieval is not lossless, switch to a Base64-capable
+   fallback; never normalize HTML or invent bytes.
+4. Record the source commit, path, original blob SHA, retrieval route,
+   byte count, SHA-256, and verification status in the local checkpoint.
+   Only verified recovered bytes may enter Chromium, static QA, or repair.
+5. Run native QA against the recovered bytes. If only the report is absent,
+   create only the report and construct the final tree using the three
+   original candidate blob SHAs plus the new report blob. If a subset of
+   candidate slots is genuinely absent, generate only those slots and retain
+   every existing verified blob unchanged.
+6. Publish the complete four-file checkpoint in one tree/commit and verify
+   all four paths after commit. Recheck live assignment/lock before writes and
+   before nonce. Never recreate an existing candidate blob just to simplify
+   the tree operation.
+
+A recovery failure is terminal only after all documented retrieval routes
+have been attempted within their bounded limits and no verified local or
+remote copy remains. Record exact errors and last successful phase. A missing
+local directory, lost notebook variables, missing screenshots, or missing
+local ledger alone is never a blocker and never authorizes regeneration of a
+remote candidate.
+
 ### 6.4.1 Automated repair passes: decision rules and safe-fix boundaries
 
 Treat repair as a bounded, optional quality-improvement loop—not as a prerequisite for delivery. First classify each finding as a delivery-safety blocker or a quality issue. Repair delivery-safety blockers and obvious, inexpensive quality defects when a narrow, low-risk fix is available. Do not redesign or repeatedly repair visual/experience issues to chase PASS. A request to preserve an existing candidate means preserve its verified content, template, and design except for a narrow supported repair. Apply the safe-fix rules below directly in the active ChatGPT session; do not retrieve or execute repository repair scripts. An attempted repair is not a pass; rerun affected checks against changed bytes, and report unresolved quality findings as PARTIAL.

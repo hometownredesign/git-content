@@ -17,6 +17,72 @@ phase, candidate byte counts/SHA-256, candidate publication SHAs, advisory QA
 results, the inspected four-file publication capability, report byte count/SHA-256, all four publication SHAs, and the exact last successful phase. It is not a
 publication input and is never uploaded.
 
+### Recover existing remote candidate checkpoints before generation
+
+A lock-scoped remote result directory is an authoritative checkpoint, not merely
+an upload destination. Every production invocation must inspect it before
+generating or regenerating candidates. Resolve the current private branch head,
+read a complete recursive tree, and identify the exact paths and Git blob SHAs
+for Forty, Landed, Story, and `native-qa.json` under this job's current
+`results/<result_slug>/run-<job-id>-lock-<lock-id>/` directory. Revalidate
+assignment/lock ownership before any production write. A single failed fetch
+does not establish absence; use the supported authenticated GitHub blob,
+Contents API, and raw-content retrieval routes pinned to the same resolved
+head. Only a complete verified tree can establish that a path is absent.
+
+Choose recovery independently for each candidate slot:
+- Reuse a local file only after its bytes match the remote blob SHA and its
+  recorded byte count/SHA-256.
+- If the remote blob exists but the local file is missing or untrusted,
+  retrieve that exact blob and reconstruct the local file without parsing and
+  reserializing, newline normalization, text cleanup, or any HTML edits.
+- If neither a verified local file nor a remote blob exists for a slot,
+  generate only that missing slot from current verified source facts.
+- Never replace a recoverable remote candidate with a newly generated
+  candidate merely because local scratch files, prior screenshots, or
+  `evidence/run-state.json` are missing.
+
+For each recovered file, prove exact identity. Prefer a Git blob response
+whose returned content can be losslessly decoded to the original bytes. If
+the connector's response is decoded text, re-encode it using the documented
+encoding and require byte-for-byte equality; do not assume that arbitrary
+binary or non-UTF-8 content survived. If this route cannot prove identity,
+use the authenticated Contents API or raw-content fallback pinned to the same
+commit, requesting/handling Base64 where supported. A failed route is not a
+hard stop while another documented route remains. Compute the Git blob SHA-1
+from the recovered raw bytes using Git's object framing
+`SHA1("blob " + decimal_byte_length + NUL + raw_bytes)`; compare it with the
+tree's original blob SHA. Also calculate local byte count and SHA-256. Record
+the source commit, path, original blob SHA, local byte count, SHA-256,
+retrieval route, and verification outcome in the local run checkpoint.
+
+Only after byte identity is proven may the recovered HTML be loaded into
+Chromium or used for static/native QA. QA must run against those exact
+recovered bytes. Existing QA results may be reused only when their recorded
+candidate digest matches those bytes and the check remains valid for this
+invocation; otherwise rerun the affected QA. Do not regenerate HTML to solve
+a runtime/QA harness or retrieval problem.
+
+If all three candidate blobs already exist and only `native-qa.json` is
+missing, preserve all three original candidate blob SHAs. Generate the report
+from QA actually performed against the recovered bytes, then create one
+complete four-file tree/commit that reuses the three existing candidate blob
+SHAs and adds the report blob. Do not recreate the HTML blobs, overwrite
+their paths, or publish the report separately. If only some candidate blobs
+exist, reuse those exact blobs and generate only genuinely absent slots;
+the final four-file checkpoint still contains exactly one candidate per slot
+plus the report in one commit.
+
+A remote recovery hard stop is valid only after the worker has attempted the
+documented blob retrieval and supported authenticated fallbacks, recorded
+each exact response/exception, confirmed the complete tree state, and
+established that no verified local copy or recoverable remote copy exists.
+A generic statement that byte recovery was not completed is not sufficient.
+Failure to attempt supported recovery is a process failure, not a valid
+`BLOCKED` result. If identity cannot be proven after bounded methods, do not
+QA, rewrite, regenerate over, or publish an unverified replacement for that
+existing blob; preserve the checkpoint and report the exact failed operation.
+
 ### Four-file checkpoint publication
 
 For queue work, publish the complete delivery set together to the assigned private results path in repository `hometownredesignsites/git-content-private`, branch `chatgpt-worker`:
