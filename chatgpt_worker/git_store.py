@@ -30,6 +30,18 @@ def _customer_key(job: dict[str, Any]) -> str:
     return normalized or str(job.get("result_slug", ""))
 
 
+def _is_explicit_retry(job: dict[str, Any], completed_by_id: dict[str, dict[str, Any]]) -> bool:
+    """Allow a same-customer retry only when it names its completed predecessor."""
+    predecessor_id = job.get("retry_of_job_id")
+    reason = job.get("requeue_reason")
+    if not isinstance(predecessor_id, str) or not predecessor_id.strip():
+        return False
+    if not isinstance(reason, str) or not reason.strip():
+        return False
+    predecessor = completed_by_id.get(predecessor_id)
+    return bool(predecessor and _customer_key(predecessor) == _customer_key(job))
+
+
 class GitStoreError(RuntimeError):
     """A private branch transaction failed for a reason other than contention."""
 
@@ -343,10 +355,13 @@ class GitJobStore:
                             raise GitStoreError("A generation job does not match its record path.")
                         jobs.append(job)
 
-                processed_customers = {_customer_key(job) for job in jobs if job.get("status") == "completed"}
+                completed_by_id = {job.get("job_id"): job for job in jobs
+                                   if job.get("status") == "completed" and isinstance(job.get("job_id"), str)}
+                processed_customers = {_customer_key(job) for job in completed_by_id.values()}
                 candidates = [job for job in jobs if job.get("status") in {"queued", "assigned"}
                               and job.get("result") is None
-                              and _customer_key(job) not in processed_customers]
+                              and (_customer_key(job) not in processed_customers
+                                   or _is_explicit_retry(job, completed_by_id))]
                 candidates.sort(key=lambda job: (job.get("created_at_utc", ""), job.get("job_id", "")))
                 if not candidates:
                     return {"status": "empty", "queued": sum(job.get("status") == "queued" for job in jobs)}

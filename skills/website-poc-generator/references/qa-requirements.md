@@ -1,5 +1,11 @@
 # ChatGPT-native QA requirements
 
+## Required distributed photographic imagery (release gate)
+
+Every one of the three candidate HTML files must contain at least **three distinct meaningful photographic assets**: one or more in the hero and at least two additional assets in supporting content, distributed across at least **two distinct non-hero sections**. Repeating one URL, using alternate crops of one source, or adding logos, icons, SVG marks, gradients, textures, placeholders, emoji, or empty image containers does not satisfy the count. Images must be business- and section-relevant. Each candidate fails this gate if it has only a hero image, fewer than three distinct qualifying URLs, or supporting images confined to only one supporting section.
+
+The worker must inventory actual HTML image sources and CSS backgrounds, deduplicate canonical URLs, and record URL/source, hero or supporting-section placement, section identity, alt treatment, and evidence level. Browser checks, when available, must verify that the hero and supporting images load, have nonzero dimensions, and are visible on desktop and mobile. If the runtime cannot inspect pixels or load remote assets, report that limitation honestly; do not claim a visual/load pass. The independent evidence validator also inspects each delivered candidate HTML and rejects a PASS run unless the three-image/two-supporting-section distribution is present. A missing or unverifiable distribution is a quality/release failure, not a reason to silently replace photographs with CSS decoration.
+
 This document defines the complete QA scope for this skill. Run only the exact-byte static checks and in-session Python/Chromium checks below. Do not invoke repository workflow scripts, the official 27-check suite, an external image reviewer, or a separate service. No external result is needed for a successful native QA pass.
 
 ## Required quality-dimension review

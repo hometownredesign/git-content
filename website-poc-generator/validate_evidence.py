@@ -10,10 +10,12 @@ that JSON Schema cannot express across separate files.
 from __future__ import annotations
 
 import hashlib
+from html.parser import HTMLParser
 import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 from typing import Any
 
 from validate_candidates import DocumentCheck, has_valid_contact_send_cta
@@ -60,6 +62,87 @@ SCHEMA_DEFINITIONS = {
     "candidate_ledger": "candidate_ledger",
 }
 PASS_STATES = {"PASS"}
+
+
+
+
+class DistributedImageInventory(HTMLParser):
+    """Static inventory of distinct photos and their hero/supporting sections."""
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[tuple[str, str, bool]] = []
+        self.images: list[tuple[str, str, bool]] = []
+        self.styles: list[str] = []
+        self.in_style = False
+        self.section_count = 0
+
+    def handle_starttag(self, tag: str, attrs_list: list[tuple[str, str | None]]) -> None:
+        attrs = {k.lower(): (v or "") for k, v in attrs_list}
+        parent_section, parent_hero = self.stack[-1][1:] if self.stack else ("document", False)
+        marker = f"{attrs.get('id', '')} {attrs.get('class', '')} {attrs.get('role', '')}".strip().lower()
+        hero = parent_hero or bool(re.search(r"\b(hero|banner|masthead|splash|intro|top)\b", marker))
+        section = parent_section
+        if tag in {"section", "article"}:
+            self.section_count += 1
+            section = f"{tag}-{self.section_count}:{marker}"
+        elif re.search(r"\b(section|one|two|services|service-area|gallery|projects|portfolio|about|process|features|testimonials|team|faq|contact)\b", marker):
+            self.section_count += 1
+            section = f"block-{self.section_count}:{marker}"
+        self.stack.append((tag, section, hero))
+        if tag == "style":
+            self.in_style = True
+        if tag in {"img", "source"}:
+            for key in ("src", "srcset"):
+                raw = attrs.get(key, "").strip()
+                if raw:
+                    for item in raw.split(","):
+                        url = item.strip().split()[0] if item.strip() else ""
+                        if url:
+                            self.images.append((url, section, hero))
+        for match in re.finditer(r"url\(\s*['\"]?([^'\")]+)", attrs.get("style", ""), re.I):
+            self.images.append((match.group(1).strip(), section, hero))
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                del self.stack[index:]
+                break
+        if tag == "style":
+            self.in_style = False
+
+    def handle_data(self, data: str) -> None:
+        if self.in_style:
+            self.styles.append(data)
+
+    def finish_css(self) -> None:
+        css = "\n".join(self.styles)
+        pattern = re.compile(r"([^{}]+)\{[^{}]*?background(?:-image)?\s*:[^{}]*?url\(\s*['\"]?([^'\")]+)", re.I | re.S)
+        for selector, url in pattern.findall(css):
+            hero = bool(re.search(r"hero|banner|masthead|splash|intro", selector, re.I))
+            key = re.sub(r"[^a-z0-9_-]+", "-", selector.strip().lower())[:100] or "css-section"
+            self.images.append((url.strip(), key, hero))
+
+    def qualifying(self) -> list[tuple[str, str, bool]]:
+        rejected = re.compile(r"(?:\.svg(?:[?#]|$)|(?:^|[/_.-])(?:sprite|favicon|logo|icon|placeholder|avatar|blank|spacer)(?:[/_.-]|$))", re.I)
+        result = []
+        seen = set()
+        for raw, section, hero in self.images:
+            url = raw.strip().strip("'\"")
+            if not url or url.startswith(("data:", "#", "javascript:")) or rejected.search(url):
+                continue
+            parts = urlsplit(url)
+            if parts.scheme not in {"http", "https"} or not parts.netloc or parts.path.lower().endswith((".svg", ".gif")):
+                continue
+            canonical = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path, "", ""))
+            if canonical in seen:
+                continue
+            seen.add(canonical)
+            result.append((canonical, section, hero))
+        return result
 
 
 class Audit:
@@ -362,6 +445,27 @@ class Audit:
                     f"source_contact_form_status={source_status}, found {check.get('status')!r}"
                 )
 
+    def validate_image_distribution(self, html_path: Path, label: str) -> None:
+        try:
+            source = html_path.read_text(encoding="utf-8-sig")
+            inventory = DistributedImageInventory()
+            inventory.feed(source)
+            inventory.close()
+            inventory.finish_css()
+            images = inventory.qualifying()
+            hero = {url for url, _section, is_hero in images if is_hero}
+            support = {(url, section) for url, section, is_hero in images if not is_hero and section != "document"}
+            support_sections = {section for _url, section in support}
+            support_urls = {url for url, _section in support}
+            if len(images) < 3 or not hero or len(support_urls) < 2 or len(support_sections) < 2:
+                self.error(
+                    f"{label}: distributed-image release gate failed; found {len(images)} distinct qualifying photo URL(s), "
+                    f"{len(hero)} in hero, {len(support_urls)} in supporting content across {len(support_sections)} supporting section(s); "
+                    "requires at least 3 distinct photos, including a hero photo and 2 supporting photos across 2 separate sections."
+                )
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            self.error(f"{label}: could not validate distributed photographic imagery: {exc}")
+
     def validate(self) -> None:
         self.load_records()
         self.check_json_schema()
@@ -431,6 +535,8 @@ class Audit:
             if dpath is None:
                 continue
             actual_digest = self.digest(dpath)
+            if run.get("execution_mode") == "skill":
+                self.validate_image_distribution(dpath, f"run deliverable {name}")
             expected_digest = item.get("sha256") or item.get("html_sha256")
             if expected_digest != actual_digest:
                 self.error(f"run deliverable {name}: digest mismatch (recorded {expected_digest!r}, actual {actual_digest})")

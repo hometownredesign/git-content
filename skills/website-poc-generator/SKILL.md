@@ -613,3 +613,7 @@ Run the compatibility checks described in [the evidence contract](references/evi
 
 If the report passes this local gate but the Actions validator rejects a supported representation, classify the failure from the validator log. Treat it as a verifier compatibility defect, preserve the committed HTML and QA blob identities, fix the adapter and add a regression test for the exact representation, then revalidate the existing checkpoint only after live assignment/lock ownership is confirmed and a fresh nonce is authorized. Never regenerate candidates or rewrite the published report merely to accommodate a verifier-side adapter bug. A fresh nonce must not be sent until the correction and regression test are committed and the original checkpoint is independently re-read and verified.
 
+
+
+### Explicit same-customer retry handling
+A deliberate requeue for a customer with a completed historical job must set both retry_of_job_id to the exact completed predecessor job ID and a nonempty requeue_reason describing the quality defect or requested regeneration. The dispatcher permits that queued record despite completed-customer suppression only when the referenced predecessor exists, is completed, and has the same normalized customer key. Ordinary duplicate intake records remain suppressed. Do not copy prior HTML or QA artifacts into the retry; it is a fresh Phase 1 generation assignment.
