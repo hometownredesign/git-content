@@ -56,13 +56,27 @@ def reconcile_sources(source_jobs: list[dict[str, Any]], existing: dict[str, dic
             ignored += 1
             continue
         stamp = timestamp(now)
-        current[job_id] = {
+        record = {
             "schema_version": 1, "job_id": job_id, "source_job_id": source["job_id"],
             "batch_id": batch_id, "provider": "chatgpt-worker", "result_slug": slug,
             "row": deepcopy(row), "status": "queued", "created_at_utc": stamp,
             "updated_at_utc": stamp, "result": None,
             "handoff": {"status": "not_ready", "content_post_batch_id": None, "handed_off_at_utc": None},
         }
+        retry_of = source.get("retry_of_job_id")
+        retry_reason = source.get("requeue_reason")
+        if retry_of is not None or retry_reason is not None:
+            try:
+                UUID(retry_of)
+            except (ValueError, TypeError):
+                ignored += 1
+                continue
+            if not isinstance(retry_reason, str) or not retry_reason.strip():
+                ignored += 1
+                continue
+            record["retry_of_job_id"] = retry_of
+            record["requeue_reason"] = retry_reason.strip()
+        current[job_id] = record
         created += 1
     return current, {"created": created, "ignored": ignored, "total": len(current)}
 
