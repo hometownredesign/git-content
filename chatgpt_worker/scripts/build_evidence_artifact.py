@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from chatgpt_worker.run_paths import resolve_run_path
-from chatgpt_worker.qa_compat import normalize_current_report
+from chatgpt_worker.qa_compat import normalize_current_report, validate_worker_report_created_at
 
 FINAL_FILES = {
     "forty": "candidate-forty.html",
@@ -176,19 +176,22 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
     normalize_current_report(qa)
     if qa.get("schema_version") != 1:
         raise EvidenceError("native-qa.json schema_version must be 1")
-    for field in ("run_id", "created_at"):
-        if not isinstance(qa.get(field), str) or not qa[field].strip():
-            raise EvidenceError(f"native-qa.json {field} must be a non-empty string")
+    if not isinstance(qa.get("run_id"), str) or not qa["run_id"].strip():
+        raise EvidenceError("native-qa.json run_id must be a non-empty string")
+    try:
+        created_at_value = validate_worker_report_created_at(qa)
+    except ValueError as error:
+        raise EvidenceError(str(error)) from error
     # Both full native browser QA and the explicitly supported limited-GitHub
     # browser runtime produce independently checkable viewport evidence. Keep
     # the original profile value intact; do not relabel the execution mode.
     _validate_runtime_profile(qa)
     try:
-        created_at = datetime.fromisoformat(qa["created_at"].replace("Z", "+00:00"))
+        created_at = datetime.fromisoformat(created_at_value.strip().replace("Z", "+00:00"))
     except ValueError as error:
-        raise EvidenceError("native-qa.json created_at must be an ISO-8601 timestamp") from error
-    if created_at.tzinfo is None:
-        raise EvidenceError("native-qa.json created_at must include a timezone")
+        raise EvidenceError("native-qa.json timestamp must be an ISO-8601 timestamp") from error
+    if created_at.tzinfo is None or created_at.utcoffset() is None:
+        raise EvidenceError("native-qa.json timestamp must include a timezone")
     # finished_checks means the report is finalized, not that every quality
     # check passed. Candidate delivery has its own explicit safety gate.
     if qa.get("finished_checks") is not True:

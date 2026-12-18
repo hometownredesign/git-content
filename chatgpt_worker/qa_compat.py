@@ -11,19 +11,43 @@ DELIVERY_SAFETY_CHECKS = {
 SLOT_NAMES = {"Forty": "forty", "Landed": "landed", "Story": "story"}
 
 def validate_worker_report_created_at(qa: dict[str, object]) -> str:
-    """Require the worker's exact top-level created_at verifier field."""
-    from datetime import datetime
+    """Accept either timestamp key; reject malformed or conflicting aliases.
 
-    value = qa.get("created_at")
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError("native-qa.json created_at must be a non-empty string")
-    try:
-        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-    except ValueError as exc:
-        raise ValueError("native-qa.json created_at must be a timezone-aware ISO-8601 date-time") from exc
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise ValueError("native-qa.json created_at must be a timezone-aware ISO-8601 date-time")
-    return value
+    The verifier's canonical timestamp is created_at. created_at_utc remains a
+    supported legacy/current-worker alias. When both are present, both must be
+    valid timezone-aware ISO-8601 values representing the same instant.
+    """
+    from datetime import datetime, timezone
+
+    fields = [field for field in ("created_at", "created_at_utc") if field in qa]
+    if not fields:
+        raise ValueError("native-qa.json must include created_at or created_at_utc")
+
+    parsed_values: list[tuple[str, datetime]] = []
+    for field in fields:
+        value = qa.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"native-qa.json {field} must be a non-empty string")
+        try:
+            parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError(
+                f"native-qa.json {field} must be a timezone-aware ISO-8601 date-time"
+            ) from exc
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError(
+                f"native-qa.json {field} must be a timezone-aware ISO-8601 date-time"
+            )
+        parsed_values.append((field, parsed.astimezone(timezone.utc)))
+
+    if len(parsed_values) == 2 and parsed_values[0][1] != parsed_values[1][1]:
+        raise ValueError(
+            "native-qa.json created_at and created_at_utc must represent the same instant"
+        )
+
+    # Prefer the canonical key when present; otherwise return the legacy alias.
+    selected = qa.get("created_at") if "created_at" in qa else qa["created_at_utc"]
+    return str(selected)
 VIEWPORT_NAMES = {
     "1440x900": "desktop",
     "768x900": "tablet",

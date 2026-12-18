@@ -14,30 +14,52 @@ from chatgpt_worker.scripts.build_evidence_artifact import (
 
 class QACompatibilityTests(unittest.TestCase):
 
-    def test_worker_report_created_at_requires_nonempty_timezone_aware_iso8601(self) -> None:
-        for invalid in (
+    def test_worker_report_accepts_created_at_or_created_at_utc(self) -> None:
+        valid_values = (
+            "2026-12-18T01:50:03Z",
+            "2026-12-18T01:50:03.857343+00:00",
+            "2026-12-17T20:50:03-05:00",
+        )
+        for field in ("created_at", "created_at_utc"):
+            for valid in valid_values:
+                with self.subTest(field=field, value=valid):
+                    self.assertEqual(
+                        validate_worker_report_created_at({field: valid}),
+                        valid,
+                    )
+
+    def test_worker_report_accepts_both_matching_timestamp_aliases(self) -> None:
+        report = {
+            "created_at": "2026-12-18T01:50:03Z",
+            "created_at_utc": "2026-12-17T20:50:03-05:00",
+        }
+        self.assertEqual(validate_worker_report_created_at(report), report["created_at"])
+
+    def test_worker_report_rejects_missing_or_invalid_timestamp_aliases(self) -> None:
+        invalid_reports = (
             {},
             {"created_at": None},
             {"created_at": ""},
             {"created_at": "   "},
             {"created_at": "2026-12-18T01:50:03"},
             {"created_at": "not-a-date"},
-            {"created_at_utc": "2026-12-18T01:50:03Z"},
-        ):
-            with self.subTest(report=invalid):
+            {"created_at_utc": None},
+            {"created_at_utc": ""},
+            {"created_at_utc": "2026-12-18T01:50:03"},
+            {"created_at_utc": "not-a-date"},
+            {
+                "created_at": "2026-12-18T01:50:03Z",
+                "created_at_utc": "2026-12-18T01:50:04Z",
+            },
+            {
+                "created_at": "",
+                "created_at_utc": "2026-12-18T01:50:03Z",
+            },
+        )
+        for report in invalid_reports:
+            with self.subTest(report=report):
                 with self.assertRaisesRegex(ValueError, "created_at"):
-                    validate_worker_report_created_at(invalid)
-
-        for valid in (
-            "2026-12-18T01:50:03Z",
-            "2026-12-18T01:50:03.857343+00:00",
-            "2026-12-17T20:50:03-05:00",
-        ):
-            with self.subTest(created_at=valid):
-                self.assertEqual(
-                    validate_worker_report_created_at({"created_at": valid}),
-                    valid,
-                )
+                    validate_worker_report_created_at(report)
 
     def _normalize(self, slot: str, template: object, filename: str) -> dict[str, object]:
         record: dict[str, object] = {
