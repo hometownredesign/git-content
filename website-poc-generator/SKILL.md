@@ -148,9 +148,15 @@ substitute.
   `standalone_html_document_integrity`.
 - In each candidate's `checks` array, include a record with
   `name: "delivery_safety"`, `status: "PASS"`, and a non-empty
-  `summary`. The summary must explicitly support all three claims:
-  truthful source-grounded content; safe contact actions; and no upload or
-  file-upload controls. This candidate-local summary is required for every
+  `summary`. **Because the production normalizer currently uses literal
+  substring checks, the summary must contain all three exact lowercase
+  tokens/phrases (case-insensitive matching): `truthful`, `safe contact`,
+  and `no upload` (or `no file upload`).** Use explicit, truthful wording
+  such as: "Truthful source-grounded content is supported by the assigned
+  business sources. Safe contact actions are limited to the verified
+  telephone link. No upload controls, file inputs, or attachment flows are
+  present." Adapt the facts to the actual candidate; do not copy claims that
+  are not true. This candidate-local summary is required for every
   candidate; top-level attestations alone are insufficient.
 - In each candidate's `checks` array, the
   `standalone_dependency_free_html` record must have `status: "PASS"`
