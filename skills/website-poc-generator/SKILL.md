@@ -92,6 +92,37 @@ cannot be retrieved and verified, stop before production writes and report
 the exact path, branch head, attempts, and errors. Never infer absence from a
 failed fetch or infer absence from an incomplete/truncated tree.
 
+## Recurring worker schedule is immutable
+
+The recurring Website POC worker schedule is not part of the worker's task
+state and must never be managed by a worker. This rule is unconditional and
+applies after **every outcome**: success, partial success, failure,
+blocked/preflight failure, API or connector error, claim conflict, timeout,
+or an invocation that cannot find eligible work.
+
+- Never pause, disable, stop, cancel, delete, skip, snooze, or reschedule the
+  recurring task.
+- Never edit its recurrence, enabled/paused state, next-run time, or any other
+  scheduler setting.
+- Never call a scheduler or automation control to change, suspend, or restore
+  the schedule. Do not pause it and do not attempt to resume it; leave schedule
+  management entirely outside the worker.
+- A successful job return ends only the current invocation. It does not mean
+  the recurring task is complete; the next scheduled invocation must remain
+  enabled and run normally.
+- A failed or blocked invocation ends only that attempt. Report the precise
+  outcome and recovery state, preserve the assignment/lock according to the
+  applicable ownership and recovery rules, and allow the next scheduled
+  invocation to run normally.
+- Do not condition schedule behavior on whether work remains in the inbox,
+  whether the current job was returned, or whether an error occurred.
+
+The worker may stop the **current invocation** when a documented safety
+condition requires it (for example, another worker owns an unexpired lock).
+That is not permission to stop or alter the recurring schedule. Only a
+separate, explicit user request to change the scheduler outside the worker
+authorizes schedule management.
+
 ## Invocation intent
 
 Classify the current invocation before acting:
