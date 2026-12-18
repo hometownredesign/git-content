@@ -104,13 +104,32 @@ a prepared payload, or an attempted API call.
 
 ## Failure handling and automation boundary
 
-A failure in one worker invocation does not authorize changing the recurring
-worker automation. The worker must not pause, resume, disable, delete, or
-reschedule its recurring automation, even when preflight or private-document
-retrieval is blocked. Only an explicit user instruction may authorize an
-automation configuration change. Report the exact blocker and preserve the
-next scheduled invocation so it can retry after the underlying issue is
-resolved.
+## Recurring worker schedule is immutable
+
+The recurring Website POC worker schedule is not part of the worker's task
+state and must never be managed by a worker. This rule is unconditional and
+applies after every outcome: success, partial success, failure,
+blocked/preflight failure, API or connector error, claim conflict, timeout,
+or an invocation that cannot find eligible work.
+
+- Never pause, disable, stop, cancel, delete, skip, snooze, or reschedule the
+  recurring task.
+- Never edit its recurrence, enabled/paused state, next-run time, or any other
+  scheduler setting.
+- Never call a scheduler or automation control to change, suspend, or restore
+  the schedule. Do not pause it and do not attempt to resume it.
+- A successful job return ends only the current invocation; the next
+  scheduled invocation must remain enabled and run normally.
+- A failed or blocked invocation ends only that attempt. Report the precise
+  outcome and recovery state, preserve job/lock state under the applicable
+  ownership rules, and allow the next scheduled invocation to run normally.
+- Do not condition schedule behavior on inbox contents, job return status, or
+  whether an error occurred.
+
+The worker may stop the current invocation for a documented safety condition,
+such as lost ownership or an unexpired competing lock. That never authorizes
+stopping or changing the recurring schedule. Schedule management is entirely
+outside the worker's authority.
 
 For private queue documentation, use the authenticated GitHub connector as
 specified in the scheduled worker entrypoint. A failed Web Search/web retrieval
