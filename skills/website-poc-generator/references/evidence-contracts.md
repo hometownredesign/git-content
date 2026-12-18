@@ -194,17 +194,135 @@ Before publishing `native-qa.json`, require `runtime_profile` to be exactly `cha
 
 ### Pre-publication compatibility gate and verifier regression tests
 
-The worker must perform a deterministic local compatibility check against the verifier's accepted report contract before publishing the four-file checkpoint. This is separate from the verifier's independent post-nonce validation; neither gate replaces the other.
+The worker must run the **same executable validation code used by the
+post-nonce Actions evidence builder** against the exact final report and exact
+three final HTML files before any Git blob is created. This is a mandatory
+pre-publication gate, separate from (and not a replacement for) independent
+Actions validation.
 
-Require `runtime_profile` to be exactly `chatgpt_native` or `browser_github_limited`. Require exactly three unique candidate records. Normalize the supported worker slot labels `Forty`, `Landed`, and `Story` to `forty`, `landed`, and `story` for comparison. For each normalized slot, require the corresponding display template and filename: `Forty` / `candidate-forty.html`, `Landed` / `candidate-landed.html`, or `Story` / `candidate-story.html`. A template may be a display-name string or a metadata object containing a non-empty `name`; the current worker's object form is preserved in the published report and normalized only in the verifier's in-memory compatibility adapter. Do not discard other template metadata or rewrite the source QA report during normalization.
+#### Pin and stage the current verifier
 
-The verifier compatibility adapter and its canonical validation checks have executable regression coverage in `chatgpt_worker/test_qa_compat.py`. Run it with:
+Fetch these four files from one current chatgpt-worker branch head in
+hometownredesignsites/git-content using the authenticated GitHub connector:
 
-```bash
+- chatgpt_worker/qa_compat.py
+- chatgpt_worker/scripts/build_evidence_artifact.py
+- chatgpt_worker/run_paths.py
+- chatgpt_worker/test_qa_compat.py
+
+Record the branch head and each blob SHA. Stage the unmodified files in a
+temporary local directory at their exact repository-relative paths. The
+worker must not use cached copies, a different branch, copied snippets, or a
+hand-recreated schema. If the current files cannot be fetched or imported
+after bounded recovery, stop before publication and report the exact failure.
+Do not create a test blob, tree, commit, or Library staging folder to test
+this gate.
+
+#### Canonical report requirements
+
+The report must retain the worker's actual evidence and statuses. The current
+verifier contract requires:
+
+- Top-level schema_version = 1; non-empty run_id; created_at or
+  created_at_utc; runtime_profile; finished_checks = true; job_id; lock_id;
+  native_qa_status = PASS or PARTIAL; delivery_status = VERIFIED; source_url;
+  delivery_safety; candidate_results; and improvement_log (an array even
+  when empty).
+- Either created_at or created_at_utc is accepted. Every supplied timestamp
+  must be non-empty, timezone-aware ISO-8601; if both are present, they must
+  represent the same instant. Do not require created_at specifically.
+- runtime_profile is exactly chatgpt_native or browser_github_limited.
+- delivery_safety is a top-level object with status PASS and checks for all
+  four IDs: truthful_source_grounded_content, safe_core_contact_actions,
+  no_unsafe_forms_or_file_uploads, and standalone_html_document_integrity.
+- candidate_results contains exactly three unique records with normalized
+  slot_id values forty, landed, and story; matching template and filename;
+  delivery_status VERIFIED; exact byte_count and sha256; candidate checks;
+  and structured quality_dimensions.
+- Each candidate's checks include a delivery_safety summary with explicit
+  evidence containing the concepts truthful source-grounded content, safe
+  contact actions, and no upload/file-upload controls. The adapter uses this
+  candidate-local summary to support the top-level safety attestations; the
+  top-level checks alone are insufficient.
+- Each candidate includes standalone_dependency_free_html with a summary
+  explicitly saying there is one embedded stylesheet and no external
+  stylesheet and no external script. Do not rely on ambiguous shorthand.
+- browser_matrix is an object with desktop, tablet, and mobile entries when
+  those checks were performed. Each entry records actual status and exact
+  viewport plus explicit horizontal_overflow, h1_visible,
+  primary_cta_visible, primary_cta_bottom_px, contact_width_px,
+  form_width_px, and positive integer field_count. Geometry must be measured.
+  Missing measurements remain unverified; never fabricate values to satisfy
+  the adapter.
+- quality_dimensions is an object containing functional, visual, and
+  experience objects. Each dimension has an allowed status and non-empty
+  evidence string; strings alone are invalid.
+- improvement_log is an array. Every non-passing named check, failed or
+  incomplete viewport, and quality-dimension shortcoming must be recorded
+  with an actionable matching entry. For named checks, preserve the exact
+  check name and normalized candidate slot. PARTIAL with shortcomings cannot
+  have an empty log.
+
+The adapter normalizes selected supported aliases in memory. The worker
+should emit the canonical shape above and must never write the adapter's
+mutated object back over the original worker report. A truthful BLOCKED,
+UNVERIFIED, or PARTIAL browser/image result is allowed; it must remain
+non-passing and be represented in the improvement_log. This gate must not
+turn browser or visual limitations into a delivery-safety failure.
+
+#### Execute the exact validation function
+
+Save all three final candidate HTML files and the exact final serialized
+native-qa.json in one local run directory. From the temporary working
+directory containing the fetched verifier modules, execute the exact
+validation function used by the evidence builder:
+
+~~~python
+from pathlib import Path
+from chatgpt_worker.scripts.build_evidence_artifact import _read_json, _validate_qa
+
+run_dir = Path("/absolute/path/to/final-four-file-run")
+_, qa = _read_json(run_dir / "native-qa.json", "worker native-qa.json")
+_validate_qa(
+    qa,
+    "ACTUAL-JOB-UUID",
+    "ACTUAL-LOCK-UUID",
+    "https://actual-assigned-source.example",
+    run_dir,
+)
+print("CURRENT VERIFIER ACCEPTED THIS FOUR-FILE REPORT")
+~~~
+
+Use the actual live job UUID, lock UUID, and assigned source URL. The
+three candidate HTML files must exist in run_dir under their exact canonical
+filenames. _read_json rejects duplicate object keys; _validate_qa invokes the
+same report normalization and candidate-byte checks as the Actions builder.
+A successful return with no exception is required. This is a local read-only
+validation; it does not publish files or create Actions artifacts.
+
+Also run the fetched compatibility regression suite:
+
+~~~bash
 python -m unittest chatgpt_worker.test_qa_compat -v
-```
+~~~
 
-The `QA compatibility regression tests` GitHub Actions workflow runs these tests when the adapter, evidence validator, tests, or workflow changes on `chatgpt-worker`, and for pull requests targeting that branch. Keep tests for both supported template representations, all three slot labels, invalid/missing template names, wrong filenames, and the exact runtime-profile allowlist. Invalid template names and filenames must remain rejected after normalization; compatibility handling must never weaken the assigned-slot checks.
+The regression suite is an additional check, not a substitute for the
+customer-specific _validate_qa call. A hand-written validator, visual
+inspection, JSON parse alone, or checking only a sample fixture is not
+sufficient. If the exact function cannot be imported or run, do not publish.
 
-When a validator failure occurs, classify it before recovery: worker-authored invalid data is corrected before publication; a supported input rejected because of an adapter mismatch is a verifier defect. For the latter, preserve all four published blob identities, correct the adapter, add a regression test reproducing the failure, require the regression workflow to pass, then revalidate only after current assignment/lock ownership and fresh nonce authorization are confirmed. Never regenerate HTML or rewrite a valid published QA report to mask a verifier defect.
+On any failure, correct the report locally; change candidate HTML only when
+the HTML itself is defective. Recompute candidate byte counts and SHA-256
+values after any HTML change, serialize the final report, and rerun both
+checks. No Git blob, tree, commit, or nonce is permitted until the exact
+report and regression checks pass. Then publish the four files together in
+one tree/commit as defined above.
 
+If the exact current validator accepts the local report but Actions rejects
+the same committed representation, classify from the Actions log. For an
+adapter defect, preserve all four published blob identities, fix the adapter,
+add a regression test for the exact accepted representation, and require the
+regression workflow to pass. Revalidate the existing checkpoint only after
+the live assignment/lock is confirmed and fresh nonce authorization is
+established. Never regenerate sound candidates or rewrite a valid report to
+work around a verifier bug.
