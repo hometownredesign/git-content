@@ -272,8 +272,26 @@ verifier contract requires:
   that ID, `status: "PASS"`, and non-empty string `evidence`.
 - `candidate_results` contains exactly three unique records with normalized
   `slot_id` values forty, landed, and story; matching template and filename;
-  `delivery_status: "VERIFIED"`; exact `byte_count` and `sha256`;
-  candidate checks; and structured `quality_dimensions`.
+  `delivery_status: "VERIFIED"`; candidate `status` PASS or PARTIAL; exact
+  `byte_count` and `sha256`; candidate checks; structured `quality_dimensions`;
+  `delivery_checks`; `static_check_status`; `failures` and `static_errors`
+  arrays; and `viewports` evidence. Do not substitute top-level
+  `native_qa_status` for candidate `status`.
+- Each `delivery_checks` entry has `name`, `status: "PASS"`, and a non-empty
+  `finding`. The array contains all four canonical delivery-safety names:
+  `truthful_source_grounded_content`, `safe_core_contact_actions`,
+  `no_unsafe_forms_or_file_uploads`, and
+  `standalone_html_document_integrity`.
+- Include `exact_saved_bytes_and_static_requirements` as a passing named check
+  only when the actual static checks pass. `failures` and `static_errors` are
+  arrays, including when empty. `static_check_status` uses an allowed check
+  status. Each `viewports` entry has a unique `name` (desktop, tablet, or
+  mobile), an actual allowed `status`, and an `errors` array; retain measured
+  browser_matrix geometry separately.
+- Every `improvement_log` entry includes a non-passing `status` of
+  `PARTIAL`, `FAIL`, `BLOCKED`, or `UNVERIFIED`, as well as candidate_slot,
+  check, category, severity, finding, and recommended_adjustment. A missing
+  status is invalid even when the finding text is actionable.
 - Each candidate's `checks` array contains a `delivery_safety` record
   with `status: "PASS"` and non-empty `summary`. **The production
   normalizer currently performs literal, case-insensitive substring checks:

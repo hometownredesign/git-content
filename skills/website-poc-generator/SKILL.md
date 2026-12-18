@@ -662,8 +662,24 @@ At minimum, ensure it contains:
   no_unsafe_forms_or_file_uploads, and standalone_html_document_integrity.
 - Exactly three unique candidate_results, one each for forty, landed, and
   story. Each must identify its matching template and filename,
-  delivery_status VERIFIED, exact final HTML byte_count and sha256, a checks
-  array, and structured quality_dimensions.
+  delivery_status VERIFIED, candidate status PASS or PARTIAL, exact final
+  HTML byte_count and sha256, a checks array, structured quality_dimensions,
+  a delivery_checks array, static_check_status, failures and static_errors
+  arrays, and viewports evidence. Each delivery_checks entry has a canonical
+  delivery-safety name, status PASS, and a non-empty finding. The four names
+  are truthful_source_grounded_content, safe_core_contact_actions,
+  no_unsafe_forms_or_file_uploads, and standalone_html_document_integrity.
+  Preserve actual candidate QA grade as PASS or PARTIAL; do not substitute
+  native_qa_status for candidate status. Record actual viewport names,
+  statuses, and error arrays; retain measured browser_matrix geometry.
+- When static requirements actually pass, include the named
+  `exact_saved_bytes_and_static_requirements` check as PASS. Include
+  `failures` and `static_errors` arrays even when empty, and a valid
+  `static_check_status`. Each viewport record uses `name` (desktop, tablet,
+  or mobile), its actual allowed `status`, and an `errors` array. Every
+  improvement_log entry must include a non-passing `status` (PARTIAL, FAIL,
+  BLOCKED, or UNVERIFIED) in addition to candidate_slot, check, category,
+  severity, finding, and recommended_adjustment.
 - Each candidate's checks must include a delivery_safety record with
   status PASS and a non-empty summary. The summary must truthfully evidence
   source-grounded content, verified safe contact actions, and the absence of
