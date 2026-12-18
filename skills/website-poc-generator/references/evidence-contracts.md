@@ -318,59 +318,35 @@ UNVERIFIED, or PARTIAL browser/image result is allowed; it must remain
 non-passing and be represented in the improvement_log. This gate must not
 turn browser or visual limitations into a delivery-safety failure.
 
-#### Execute the exact validation function
+#### Actions-only executable validation
 
-Save all three final candidate HTML files and the exact final serialized
-native-qa.json in one local run directory. From the temporary working
-directory containing the fetched verifier modules, execute the exact
-validation function used by the evidence builder:
+The worker must not fetch, stage, transfer, import, execute, or attempt to
+reproduce the production Actions verifier. Do not run `_validate_qa`,
+`build_evidence_artifact.py`, or the Actions compatibility regression suite
+as a pre-publication gate. Do not substitute a hand-written validator or
+claim exact verifier execution. GitHub Actions is the sole executable
+authority for validating the exact committed four-file checkpoint after
+nonce handoff.
 
-~~~python
-from pathlib import Path
-from chatgpt_worker.scripts.build_evidence_artifact import _read_json, _validate_qa
+Publication proceeds when the documented worker-side checks above pass:
+strict duplicate-key-safe JSON parsing; documented schema and timestamp
+shape; exact live job/lock identity; approved runtime profile; source-host
+match; exactly three unique candidate slots and canonical filenames; actual
+candidate byte counts and SHA-256 values; delivery-safety evidence supported
+by the saved HTML and verified sources; required candidate-local literal
+summary phrases `truthful`, `safe contact`, and either `no upload` or
+`no file upload`; template attribution; standalone HTML and no-upload
+requirements; truthful QA statuses; structured quality dimensions; and
+complete actionable improvement_log coverage.
 
-run_dir = Path("/absolute/path/to/final-four-file-run")
-_, qa = _read_json(run_dir / "native-qa.json", "worker native-qa.json")
-_validate_qa(
-    qa,
-    "ACTUAL-JOB-UUID",
-    "ACTUAL-LOCK-UUID",
-    "https://actual-assigned-source.example",
-    run_dir,
-)
-print("CURRENT VERIFIER ACCEPTED THIS FOUR-FILE REPORT")
-~~~
-
-Use the actual live job UUID, lock UUID, and assigned source URL. The
-three candidate HTML files must exist in run_dir under their exact canonical
-filenames. _read_json rejects duplicate object keys; _validate_qa invokes the
-same report normalization and candidate-byte checks as the Actions builder.
-A successful return with no exception is required. This is a local read-only
-validation; it does not publish files or create Actions artifacts.
-
-Also run the fetched compatibility regression suite:
-
-~~~bash
-python -m unittest chatgpt_worker.test_qa_compat -v
-~~~
-
-The regression suite is an additional check, not a substitute for the
-customer-specific _validate_qa call. A hand-written validator, visual
-inspection, JSON parse alone, or checking only a sample fixture is not
-sufficient. If the exact function cannot be imported or run, do not publish.
-
-On any failure, correct the report locally; change candidate HTML only when
-the HTML itself is defective. Recompute candidate byte counts and SHA-256
-values after any HTML change, serialize the final report, and rerun both
-checks. No Git blob, tree, commit, or nonce is permitted until the exact
-report and regression checks pass. Then publish the four files together in
-one tree/commit as defined above.
-
-If the exact current validator accepts the local report but Actions rejects
-the same committed representation, classify from the Actions log. For an
-adapter defect, preserve all four published blob identities, fix the adapter,
-add a regression test for the exact accepted representation, and require the
-regression workflow to pass. Revalidate the existing checkpoint only after
-the live assignment/lock is confirmed and fresh nonce authorization is
-established. Never regenerate sound candidates or rewrite a valid report to
-work around a verifier bug.
+After publication, read back all four committed files and verify exact
+candidate bytes, byte counts, SHA-256 values, Git blob identities, duplicate-
+key-safe parsing and semantic equality of native-qa.json, schema, job/lock
+identity, candidate references/digests, delivery-safety attestations and
+literal summary phrases, and improvement_log completeness. Revalidate live
+ownership before sending the nonce. The Actions workflow then performs the
+authoritative executable validation and finalization. If it rejects a
+checkpoint, use the actual Actions diagnostic to correct only the affected
+report or candidate, republish all four files together, verify readback, and
+send a fresh authorized nonce. Never weaken a delivery-safety requirement
+or fabricate evidence to satisfy a normalizer.

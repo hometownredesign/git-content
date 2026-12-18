@@ -145,9 +145,7 @@ as candidate_slot and the exact case-sensitive check name as check. A Landed
 failure named exact_saved_bytes_and_static_requirements therefore requires
 that exact check string in a Landed improvement-log entry; another Landed
 issue does not cover it. Add the required browser-matrix entry for any failed
-viewport, and cover every candidate-level shortcoming. Run the deterministic
-validator-parity audit described in references/evidence-contracts.md against
-the final report before publication. If it fails, correct the QA report rather
+viewport, and cover every candidate-level shortcoming. Run the documented worker-side improvement-log completeness audit against the final report before publication. GitHub Actions remains the sole executable authority for production validation after nonce handoff. If it fails, correct the QA report rather
 than changing sound HTML, rerun the audit, and only then publish the four-file
 checkpoint.
 
@@ -666,13 +664,16 @@ At minimum, ensure it contains:
   story. Each must identify its matching template and filename,
   delivery_status VERIFIED, exact final HTML byte_count and sha256, a checks
   array, and structured quality_dimensions.
-- Each candidate's checks must include a delivery_safety summary explicitly
-  evidencing truthful source-grounded content, safe contact actions, and no
-  upload/file-upload controls. Include standalone_dependency_free_html with
-  a summary explicitly stating there is one embedded stylesheet and no
-  external stylesheet or script. These candidate summaries are required in
-  addition to the top-level delivery-safety attestations; do not assume the
-  adapter copies global evidence into each candidate.
+- Each candidate's checks must include a delivery_safety record with
+  status PASS and a non-empty summary. The summary must truthfully evidence
+  source-grounded content, verified safe contact actions, and the absence of
+  upload/file-upload controls. Because the production normalizer checks
+  literal substrings case-insensitively, every candidate summary must contain
+  `truthful`, `safe contact`, and either `no upload` or `no file upload`.
+  Verify these exact phrases in each of the three candidate-local summaries;
+  top-level attestations do not substitute for them. Include
+  standalone_dependency_free_html with a summary explicitly stating there is
+  one embedded stylesheet and no external stylesheet or script.
 - Browser evidence must use the supported browser_matrix object with desktop,
   tablet, and mobile entries when those checks were performed. Each entry
   must record its actual status, exact viewport (1440x900, 768x900, or
@@ -696,62 +697,37 @@ aliases when the canonical representation above can be emitted directly.
 Normalization is in-memory only: never serialize adapter-mutated data back
 over the worker's original report.
 
-### Execute the exact verifier locally before publication
+### Worker-side report audit; Actions-only executable validation
 
-After the three HTML files and final serialized native-qa.json are saved in
-one local run directory, run the exact fetched verifier validation function
-against those files. From the temporary working directory containing the
-fetched modules, use this pattern (substitute actual UUIDs, source URL, and
-local run directory):
+Before publication, perform the documented worker-side audit in
+[the evidence contract](references/evidence-contracts.md). Strictly parse
+JSON with duplicate-key rejection and verify the documented schema and
+timestamp shape, exact live job/lock identity, approved runtime profile,
+source-host match, three unique canonical candidate slots and filenames,
+exact candidate byte counts and SHA-256 digests, delivery-safety attestations
+and required literal summary phrases, template attribution, standalone
+HTML/no-upload requirements, truthful QA statuses, structured quality
+dimensions, and complete actionable improvement_log coverage.
 
-~~~python
-from pathlib import Path
-from chatgpt_worker.scripts.build_evidence_artifact import _read_json, _validate_qa
+Do not fetch, stage, transfer, import, execute, or reproduce the production
+Actions verifier locally. Do not run `_validate_qa`,
+`build_evidence_artifact.py`, or the Actions compatibility regression suite
+as a publication gate. Do not substitute a hand-written implementation of
+the production validator or claim its execution. These are not worker-side
+requirements.
 
-run_dir = Path("/absolute/path/to/final-four-file-run")
-_, qa = _read_json(run_dir / "native-qa.json", "worker native-qa.json")
-_validate_qa(
-    qa,
-    "ACTUAL-JOB-UUID",
-    "ACTUAL-LOCK-UUID",
-    "https://actual-assigned-source.example",
-    run_dir,
-)
-print("CURRENT VERIFIER ACCEPTED THIS FOUR-FILE REPORT")
-~~~
-
-This must execute successfully with no exception. It invokes the same
-normalization and report/HTML validation used by the Actions evidence
-builder, including timestamp, runtime profile, top-level and per-candidate
-delivery-safety evidence, browser-matrix geometry, byte counts/digests,
-template attribution, standalone HTML policy, structured quality dimensions,
-and improvement-log completeness. The report parser must reject duplicate
-JSON keys. Run the fetched regression suite as an additional check:
-
-~~~bash
-python -m unittest chatgpt_worker.test_qa_compat -v
-~~~
-
-Do not treat a passing unit suite as a substitute for validating this exact
-customer report and these exact three HTML files. Do not treat a hand-written
-schema check as a substitute for the exact verifier call.
-
-If validation fails, fix the local report or candidate only when the actual
-candidate is defective, then recompute all affected digests and rerun the
-entire gate. Do not create Git blobs, a tree, a commit, or a nonce while any
-compatibility error remains. Only after both the exact-report validation and
-applicable regression suite pass may the worker publish the four files
-together in the single atomic checkpoint.
-
-If the exact current verifier accepts the report locally but Actions rejects
-the same supported representation, classify the failure from the validator
-log as a verifier defect. Preserve all four committed blob identities, fix
-the adapter and add a regression test for that exact representation, require
-the regression workflow to pass, then revalidate the existing checkpoint
-only after live assignment/lock ownership is confirmed and fresh nonce
-authorization is established. Never regenerate sound HTML or rewrite a
-valid published QA report merely to accommodate an adapter bug.
-
+Once all documented worker-side checks pass, publication may proceed:
+publish all four files together in one checkpoint commit, verify committed
+readback including exact candidate bytes, QA blob identity, duplicate-key-safe
+semantic equality, schema, job/lock identity, candidate references/digests,
+delivery-safety summaries, and improvement_log completeness; revalidate live
+ownership; then send the normal nonce once. GitHub Actions is the sole
+executable authority for authoritative validation after nonce handoff. If
+Actions rejects the checkpoint, use its actual diagnostic to correct only
+the affected report or HTML, republish the complete four-file checkpoint,
+verify readback, and send a fresh authorized nonce. Never weaken delivery
+safety, fabricate evidence, or regenerate sound candidates to address a
+report-only defect.
 
 ### Explicit same-customer retry handling
 A deliberate requeue for a customer with a completed historical job must set both retry_of_job_id to the exact completed predecessor job ID and a nonempty requeue_reason describing the quality defect or requested regeneration. The dispatcher permits that queued record despite completed-customer suppression only when the referenced predecessor exists, is completed, and has the same normalized customer key. Ordinary duplicate intake records remain suppressed. Do not copy prior HTML or QA artifacts into the retry; it is a fresh Phase 1 generation assignment.
