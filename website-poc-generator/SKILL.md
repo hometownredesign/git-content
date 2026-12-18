@@ -183,15 +183,9 @@ published:
   `static_check_status`, valid named QA checks and viewport records, and
   `quality_dimensions` as an object containing `functional`, `visual`,
   and `experience`. Each dimension must itself be an object with an
-  allowed status and non-empty evidence. Candidate byte counts, SHA-256
-  values, UTF-8/HTML5 structure, template attribution, standalone dependency
-  rules, file-upload prohibition, and overall PASS/PARTIAL consistency must
-  satisfy the current evidence builder's exact checks.
+  allowed status and non-empty evidence. Candidate byte counts, SHA-256 values, UTF-8/HTML5 structure, template attribution, standalone dependency rules, file-upload prohibition, and overall PASS/PARTIAL consistency must satisfy the stable requirements in this skill and the evidence contract. Each candidate's HTML source comment must name its assigned template (Forty, Landed, or Story) and include the exact wording `Creative Commons Attribution 3.0 Unported` and `No endorsement implied.`. Verify the actual saved HTML comments directly; do not infer attribution from QA prose.
 
-Do not publish based on a partial checklist. Inspect the current
-consumer contract and audit the report fields and committed bytes required
-by the evidence contract. Do not execute or locally reimplement the
-production validator; GitHub Actions performs that authoritative check.
+Do not publish based on a partial checklist. Audit the report fields and committed bytes required by this skill and the evidence contract. GitHub Actions performs authoritative executable validation.
 If a report field, ownership value, candidate digest, or committed read-back
 cannot be verified, preserve the candidates and queue state and report the
 exact unresolved item; do not send a nonce.
