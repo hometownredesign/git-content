@@ -7,14 +7,43 @@ they never search the full queue or choose a customer.
 
 ## Every run
 
-1. Before reading the assignment, lock, or doing production work, fetch the
-   current `chatgpt-worker` branch-head copies of:
-   - this entrypoint;
-   - `chatgpt_worker/GENERATION_WORKER_CONTRACT.md`;
-   - `skills/website-poc-generator/SKILL.md`.
-   Follow the fetched versions, not cached or older copies. Record the branch
-   and commit SHA when available; otherwise record fetched blob SHAs and the
-   metadata limitation.
+1. **Refresh and verify the complete public instruction set first.** Before
+   reading the private assignment, lock, or any production state—and before
+   creating a run directory, researching, generating, or writing—resolve the
+   current `hometownredesignsites/git-content` branch head for
+   `chatgpt-worker` exactly once. Fetch every file below from that same
+   resolved commit, not from a moving branch between requests:
+   - `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md` (this entrypoint)
+   - `chatgpt_worker/GENERATION_WORKER_CONTRACT.md`
+   - `skills/website-poc-generator/SKILL.md` (canonical installed skill)
+   - `skills/website-poc-generator/references/evidence-contracts.md`
+   - `skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md`
+   - `skills/website-poc-generator/references/worker-lock-protocol.md`
+   - `skills/website-poc-generator/references/recovery-procedures.md`
+
+   Verify the resolved commit and each fetched file's exact repository path
+   and blob SHA against that commit's complete Git tree. If the connector
+   exposes the commit SHA, record it; otherwise record the resolved branch
+   head and each verified blob SHA, plus the precise metadata limitation.
+   Do not normalize file contents during integrity verification.
+
+   Treat this freshly fetched, single-commit instruction set as authoritative
+   for the entire invocation. Re-read the fetched entrypoint, contract, skill,
+   and applicable references; do not continue from cached/installed skill
+   text, a prior invocation's local copy, or saved task instructions when
+   they differ. If any required path is absent from the complete tree, any
+   returned content fails its blob-SHA check, or any required file cannot be
+   retrieved through the supported authenticated GitHub read routes, stop
+   before reading or modifying private production state and report the exact
+   path, pinned commit, expected/actual SHA, and retrieval errors. A single
+   route failure is not proof of absence or permission failure; try the
+   supported authenticated connector routes against the same pinned commit.
+   Never silently fall back to stale instructions.
+
+   This is an automatic per-invocation refresh, not a one-time setup. Every
+   scheduled or manually invoked worker repeats it, so the next run
+   automatically receives the latest skill and validator-repair rules. No
+   per-worker prompt, account message, or manual reminder is required.
 
    **Retrieve private queue documentation resiliently before reading the
    assignment or lock.** Use only
@@ -98,9 +127,11 @@ they never search the full queue or choose a customer.
 3. Follow the generation worker contract for the invocation sequence and
    authority boundaries. Follow the generator skill for source research,
    candidate generation, and native QA.
-4. Treat the linked references as the sole detailed procedures:
+4. Treat the freshly fetched linked references from the same pinned
+   public commit as the sole detailed procedures:
    - [Lock lifecycle and fencing](../skills/website-poc-generator/references/worker-lock-protocol.md)
-   - [Candidate/evidence publication, digests, retries, and nonce](../skills/website-poc-generator/references/evidence-contracts.md)
+   - [Candidate/evidence publication, digests, nonce, and bounded
+     post-nonce validator self-repair](../skills/website-poc-generator/references/evidence-contracts.md)
    - [Candidate repair and bounded regeneration](../skills/website-poc-generator/references/recovery-procedures.md)
    - [Runtime preflight and tool recovery](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md)
 5. Process the assigned job through the complete authorized lifecycle in the
