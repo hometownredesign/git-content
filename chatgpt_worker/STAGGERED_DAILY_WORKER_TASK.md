@@ -5,6 +5,20 @@ The public dispatcher publishes the next eligible customer to the private
 `current-todo/assignment.json` inbox. Workers process only that assignment;
 they never search the full queue or choose a customer.
 
+## Recurring schedule is immutable
+
+The recurring Website POC worker task must remain enabled and unchanged after
+every outcome—success, partial success, failure, blocked/preflight failure,
+connector/API error, claim conflict, timeout, or no eligible assignment.
+Workers must never pause, disable, stop, cancel, delete, skip, snooze, or
+reschedule it; edit its recurrence or next-run time; or call an automation
+control to change, suspend, or restore it. A successful or failed invocation
+ends only that attempt. Preserve the next scheduled run so it can retry or
+process the next assignment normally. This rule is unconditional and is not
+overridden by any worker error or job result. A worker may stop only its
+current invocation for a documented safety condition; it may not stop the
+recurring task.
+
 ## Every run
 
 1. **Refresh and verify the complete public instruction set first.** Before
