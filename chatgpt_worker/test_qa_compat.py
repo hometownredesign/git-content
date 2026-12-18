@@ -144,6 +144,76 @@ class QACompatibilityTests(unittest.TestCase):
         normalize_current_report(report)
         self.assertEqual(report["delivery_status"], "UNVERIFIED")
 
+    def test_accepts_ads_equivalent_standalone_summary(self):
+        report = _report()
+        for candidate in report["candidate_results"]:
+            standalone = next(
+                check for check in candidate["checks"]
+                if check["id"] == "standalone_html5_and_dependency_policy"
+            )
+            standalone["summary"] = (
+                "Committed HTML has one embedded stylesheet, no external stylesheet, "
+                "and no external script."
+            )
+        normalize_current_report(report)
+        self.assertEqual(report["delivery_status"], "VERIFIED")
+        self.assertTrue(all(
+            candidate["delivery_status"] == "VERIFIED"
+            and len(candidate["delivery_checks"]) == 4
+            for candidate in report["candidate_results"]
+        ))
+
+    def test_prefers_structured_standalone_dependency_evidence(self):
+        report = _report()
+        for candidate in report["candidate_results"]:
+            standalone = next(
+                check for check in candidate["checks"]
+                if check["id"] == "standalone_html5_and_dependency_policy"
+            )
+            standalone["summary"] = "Structured dependency evidence recorded."
+            standalone["evidence"] = {
+                "embedded_stylesheet": True,
+                "external_stylesheet": False,
+                "external_script": False,
+            }
+        normalize_current_report(report)
+        self.assertEqual(report["delivery_status"], "VERIFIED")
+
+    def test_positive_external_script_claim_does_not_pass_standalone_gate(self):
+        report = _report()
+        standalone = next(
+            check for check in report["candidate_results"][0]["checks"]
+            if check["id"] == "standalone_html5_and_dependency_policy"
+        )
+        standalone["summary"] = (
+            "One embedded stylesheet; no external stylesheet; an external script is loaded."
+        )
+        normalize_current_report(report)
+        self.assertEqual(report["delivery_status"], "UNVERIFIED")
+        self.assertTrue(any(
+            "standalone_html_document_integrity" in item
+            for item in report["delivery_status_errors"]
+        ))
+
+    def test_builder_error_reports_exact_normalizer_failure(self):
+        report = _report()
+        standalone = next(
+            check for check in report["candidate_results"][0]["checks"]
+            if check["id"] == "standalone_html5_and_dependency_policy"
+        )
+        standalone["summary"] = (
+            "One embedded stylesheet; no external stylesheet; an external script is loaded."
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for candidate in report["candidate_results"]:
+                template = candidate["template"]["name"]
+                (root / candidate["filename"]).write_bytes(_html(template))
+            with self.assertRaisesRegex(
+                EvidenceError, "forty.*standalone_html_document_integrity"
+            ):
+                _validate_qa(report, JOB_ID, LOCK_ID, "https://example.com/", root)
+
     def test_bad_browser_geometry_does_not_become_pass(self):
         report = _report()
         report["candidate_results"][0]["browser_matrix"]["mobile"]["primary_cta_bottom_px"] = 900
