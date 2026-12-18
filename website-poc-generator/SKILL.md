@@ -125,6 +125,26 @@ an older skill copy, or a worker's remembered report format. If the consumer
 contract changes, update this skill's checklist and local audit before
 publishing.
 
+**Actions is the executable authority.** The worker must not stage private
+repository contents into a separate local environment, import or invoke the
+production evidence builder, run the Actions regression suite, or reproduce
+the validator as a precondition to publication. Those checks execute in the
+authorized GitHub Actions environment against the exact committed checkpoint.
+The worker still performs the report/schema, ownership, candidate digest,
+duplicate-key-safe JSON, and committed read-back checks required by the
+evidence contract. A missing local Python/runtime capability is not itself a
+publication blocker and must not strand an otherwise valid job.
+
+For standalone_html_document_integrity, prefer a structured evidence object
+on the candidate's standalone_dependency_free_html check:
+embedded_stylesheet=true, external_stylesheet=false, and
+external_script=false. The compatibility normalizer also accepts truthful
+legacy summaries with equivalent negative wording; do not require one exact
+English sentence or reject a report solely because word order differs. Never
+invent evidence: these values must reflect the saved HTML. The Actions
+evidence builder independently inspects the committed HTML bytes for the
+stylesheet and script policy and remains authoritative.
+
 At minimum, the worker's local duplicate-key-safe audit must explicitly
 verify all of the following against the exact report object that will be
 published:
@@ -169,11 +189,13 @@ published:
   rules, file-upload prohibition, and overall PASS/PARTIAL consistency must
   satisfy the current evidence builder's exact checks.
 
-Do not publish based on a partial checklist. Audit every validation branch
-and helper in the current evidence builder, including any additional
-constraints not enumerated above. If the worker cannot establish parity with
-the current consumer contract, preserve the candidates and queue state and
-report the exact unresolved contract item; do not send a nonce.
+Do not publish based on a partial checklist. Inspect the current
+consumer contract and audit the report fields and committed bytes required
+by the evidence contract. Do not execute or locally reimplement the
+production validator; GitHub Actions performs that authoritative check.
+If a report field, ownership value, candidate digest, or committed read-back
+cannot be verified, preserve the candidates and queue state and report the
+exact unresolved item; do not send a nonce.
 
 **Committed-report identity check is mandatory before nonce:** After the
 four-file commit, resolve the exact lock-scoped run directory from the
