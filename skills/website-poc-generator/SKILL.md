@@ -9,28 +9,40 @@ description: Generate three source-grounded standalone HTML website proof-of-con
 
 At the start of every queued production invocation, before reading the inbox,
 checking or acquiring a lock, creating a run directory, researching, or
-generating anything, fetch the current branch-head copies of these files from
-`hometownredesignsites/git-content`, branch `chatgpt-worker`:
+generating anything, resolve the current commit at
+`hometownredesignsites/git-content:chatgpt-worker` exactly once. Fetch the
+following complete instruction set pinned to that same commit:
 
-- `skills/website-poc-generator/SKILL.md` (this skill)
-- `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md` (worker entrypoint)
+- `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md` (scheduled entrypoint)
 - `chatgpt_worker/GENERATION_WORKER_CONTRACT.md`
+- `skills/website-poc-generator/SKILL.md` (this canonical installed skill)
 - `skills/website-poc-generator/references/evidence-contracts.md`
 - `skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md`
 - `skills/website-poc-generator/references/worker-lock-protocol.md`
+- `skills/website-poc-generator/references/recovery-procedures.md`
 
-Follow the fetched files instead of cached skill text, an installed older
-copy, or saved task instructions that disagree with them. Read any linked
-reference needed for the current phase from that same branch. Record the
-branch and fetched commit SHA in the run checkpoint when the read route
-exposes it. If files were fetched successfully but the route omits the commit
-SHA, record that metadata limitation and the fetched blob SHAs; it does not
-invalidate the instructions or block production. This per-run refresh
-means skill changes take effect on the next worker invocation without sending
-each account a separate update message. If none of the available GitHub read
-routes can fetch the current files, do not begin production work or modify
-queue state; report the exact failed read so the instructions can be refreshed.
+Verify each exact path and blob SHA against the complete Git tree for the
+resolved commit. Follow the fetched files, not cached skill text, an installed
+older copy, a previous invocation's local copy, or saved task instructions
+that disagree. Re-read the fetched entrypoint, contract, skill, and applicable
+references as the authority for this invocation. Record the pinned branch and
+commit SHA plus each verified blob SHA in the run checkpoint. If the read
+route omits commit metadata, record that limitation and the verified blob
+SHAs; it does not block production when the same pinned commit and tree have
+been verified.
 
+If any required file is absent from the complete tree, its content fails the
+blob-SHA check, or supported authenticated GitHub read routes cannot retrieve
+it, do not begin production or modify private queue state. Try remaining
+supported authenticated read routes against the same pinned commit; a single
+route failure is not proof of absence or permission failure. Report the exact
+path, pinned commit, expected/actual SHA, and retrieval errors. Never fall
+back silently to stale instructions.
+
+This refresh runs automatically at the start of every scheduled or manually
+invoked worker run. Skill and validator-repair updates on `chatgpt-worker`
+therefore take effect on the next invocation without sending individual
+workers prompts or account-specific reminders.
 Private queue documentation retrieval is governed by the scheduled
 worker entrypoint's **resilient private documentation retrieval** procedure.
 
@@ -210,11 +222,15 @@ invocation is interrupted, preserve the checkpoint and let the next authorized
 invocation resume the same job after revalidating assignment and lock. Stop
 production writes immediately if ownership changes or expires.
 
-After nonce publication, do not mutate queue state or inspect/manipulate
-downstream Actions. Use bounded read-only checks of the authoritative job
-record when available to distinguish NONCE_SENT / AWAITING_VERIFIER from
-VERIFIER_COMPLETED. Never call the job complete before the verifier confirms
-it. The final response must state the exact furthest verified phase.
+After nonce publication, follow the bounded read-only Actions
+observation and validator self-repair procedure in the evidence contract.
+Inspect only the exact run associated with this job, lock, checkpoint commit,
+and nonce; never dispatch, cancel, rerun, modify workflow state, create
+artifacts, or write queue/finalizer state. If the validator reports a
+repairable checkpoint defect, use its actual annotations/logs and the
+evidence contract's bounded retry procedure. The finalizer remains the sole
+authority for job completion and lock/inbox cleanup. The final response must
+state the exact furthest verified phase.
 
 ### A failed step does not end the run
 
@@ -581,7 +597,7 @@ Never publish worker deliverables or verifier evidence to a private `temp` branc
 Verify all four returned blob IDs; require exact read-back bytes for the three
 HTML files and semantic JSON read-back for `native-qa.json` before sending the nonce.
 
-The post-nonce GitHub Actions validation job independently checks the worker QA report and three candidate files from the pinned private results commit. It validates the report, compares each candidate's actual byte count and SHA-256 with the report, certifies delivery safety and improvement-log completeness, records the QA report's own byte count/SHA-256 in the evidence manifest, and uploads the evidence package as a seven-day Actions artifact. A distinct downstream finalizer Actions job downloads that artifact, rechecks its manifest and metadata, confirms the private branch still matches the validated commit, independently revalidates the live assignment and lock, and completes the fenced job. The worker does not create, upload, or manage the artifact, call an Actions dispatch API, or inspect downstream Actions. Its only signal is the authorized opaque nonce update to `signal.json` on the existing `worker-evidence-ready` branch; that push triggers the workflow.
+The post-nonce GitHub Actions validation job independently checks the worker QA report and three candidate files from the pinned private results commit. It validates the report, compares each candidate's actual byte count and SHA-256 with the report, certifies delivery safety and improvement-log completeness, records the QA report's own byte count/SHA-256 in the evidence manifest, and uploads the evidence package as a seven-day Actions artifact. A distinct downstream finalizer Actions job downloads that artifact, rechecks its manifest and metadata, confirms the private branch still matches the validated commit, independently revalidates the live assignment and lock, and completes the fenced job. The worker does not create, upload, or manage the artifact or call an Actions dispatch API. After nonce publication, it may make bounded read-only observations of the exact matching Actions run, job status, annotations, and validator logs, solely to follow the bounded self-repair procedure in the evidence contract. Its only workflow trigger is the authorized opaque nonce update to `signal.json` on the existing `worker-evidence-ready` branch.
 
 The worker report may record PASS only when it records
 all required checks passing. PARTIAL is accepted when delivery safety passes
@@ -594,8 +610,11 @@ HTML byte mismatch or QA-report semantic mismatch prevents nonce authorization. 
 
 Save the three standalone HTML candidates and local run checkpoint in the run
 output directory. Preserve the live assignment's job ID and current lock ID.
-Never select or claim another job. For queue work, verify exact HTML read-back and semantic QA-report read-back for the four-file commit before sending the nonce. After nonce publication, do not
-inspect or manipulate downstream Actions; the public verifier owns job
+Never select or claim another job. For queue work, verify exact HTML read-back and semantic QA-report
+read-back for the four-file commit before sending the nonce. After nonce
+publication, follow the bounded read-only validator observation and
+self-repair procedure in the evidence contract; do not dispatch or manipulate
+Actions or alter queue/finalizer state. The public verifier owns job
 completion and lock/inbox cleanup. Report the actual worker QA result,
 published paths, local-only deliverables, and exact blockers. Do not update
 queue completion state, promote, deploy, or perform the `content-post` handoff.
