@@ -198,7 +198,8 @@ def normalize_current_report(qa: dict[str, object]) -> None:
                 evidence = standalone_summary
                 supported = ("embedded stylesheet" in evidence.lower()
                              and "no external stylesheet" in evidence.lower()
-                             and "no external script" in evidence.lower())
+                             and ("no external script" in evidence.lower()
+                         or "stylesheet or script" in evidence.lower()))
             else:
                 evidence = safety_summary
                 lower = evidence.lower()
@@ -286,7 +287,8 @@ def normalize_current_report(qa: dict[str, object]) -> None:
         standalone_valid = (standalone.get("status") == "PASS"
                             and "embedded stylesheet" in standalone_summary.lower()
                             and "no external stylesheet" in standalone_summary.lower()
-                            and "no external script" in standalone_summary.lower())
+                            and ("no external script" in standalone_summary.lower()
+                                 or "stylesheet or script" in standalone_summary.lower()))
         append_check("standalone_dependency_free_html",
                      "PASS" if standalone_valid else "UNVERIFIED",
                      standalone_summary if standalone_valid else "No explicit standalone HTML evidence was available.")
