@@ -263,21 +263,31 @@ verifier contract requires:
   must be non-empty, timezone-aware ISO-8601; if both are present, they must
   represent the same instant. Do not require created_at specifically.
 - runtime_profile is exactly chatgpt_native or browser_github_limited.
-- delivery_safety is a top-level object with status PASS and checks for all
-  four IDs: truthful_source_grounded_content, safe_core_contact_actions,
-  no_unsafe_forms_or_file_uploads, and standalone_html_document_integrity.
-- candidate_results contains exactly three unique records with normalized
-  slot_id values forty, landed, and story; matching template and filename;
-  delivery_status VERIFIED; exact byte_count and sha256; candidate checks;
-  and structured quality_dimensions.
-- Each candidate's checks include a delivery_safety summary with explicit
-  evidence containing the concepts truthful source-grounded content, safe
-  contact actions, and no upload/file-upload controls. The adapter uses this
-  candidate-local summary to support the top-level safety attestations; the
-  top-level checks alone are insufficient.
-- Each candidate includes standalone_dependency_free_html with a summary
-  explicitly saying there is one embedded stylesheet and no external
-  stylesheet and no external script. Do not rely on ambiguous shorthand.
+- `delivery_safety` is a top-level object with `status: "PASS"` and
+  `checks` as an array (not a keyed object). The array contains exactly one
+  object per required ID:
+  `truthful_source_grounded_content`, `safe_core_contact_actions`,
+  `no_unsafe_forms_or_file_uploads`, and
+  `standalone_html_document_integrity`. Each object has `id` equal to
+  that ID, `status: "PASS"`, and non-empty string `evidence`.
+- `candidate_results` contains exactly three unique records with normalized
+  `slot_id` values forty, landed, and story; matching template and filename;
+  `delivery_status: "VERIFIED"`; exact `byte_count` and `sha256`;
+  candidate checks; and structured `quality_dimensions`.
+- Each candidate's `checks` array contains a `delivery_safety` record
+  with `status: "PASS"` and non-empty `summary`. The summary must
+  explicitly support truthful source-grounded content, safe contact actions,
+  and no upload/file-upload controls. This candidate-local summary is
+  required; top-level checks alone are insufficient.
+- Each candidate's `checks` array contains
+  `standalone_dependency_free_html` with `status: "PASS"` and either:
+  (a) a `summary` explicitly stating there is one embedded stylesheet, no
+  external stylesheet, and no external script; or (b) an `evidence` object
+  with boolean values `embedded_stylesheet: true`,
+  `external_stylesheet: false`, and `external_script: false`. An
+  arbitrary evidence string or ambiguous shorthand is not sufficient.
+- All safety and standalone claims must be supported by the actual saved
+  HTML and verified source material. Never fabricate PASS evidence.
 - browser_matrix is an object with desktop, tablet, and mobile entries when
   those checks were performed. Each entry records actual status and exact
   viewport plus explicit horizontal_overflow, h1_visible,
