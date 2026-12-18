@@ -695,10 +695,13 @@ At minimum, ensure it contains:
   must record its actual status, exact viewport (1440x900, 768x900, or
   390x844), explicit horizontal_overflow: false, h1_visible: true,
   primary_cta_visible: true, numeric primary_cta_bottom_px, numeric
-  contact_width_px and form_width_px, and positive integer field_count.
-  Values must be measured, not invented. A blocked or incomplete browser
-  check stays BLOCKED/UNVERIFIED/PARTIAL; never fill missing measurements to
-  force a pass.
+  contact_width_px and form_width_px, and integer field_count. Values must
+  be measured, not invented. When the page intentionally has no form, record
+  form_width_px: 0 and field_count: 0; do not fabricate a form or positive
+  measurements. The current Actions normalizer requires positive form
+  geometry, so affected viewport checks must remain UNVERIFIED and have
+  matching improvement_log entries for each exact browser check name plus
+  browser_viewport_and_interaction_matrix. Never fill measurements to force a pass.
 - quality_dimensions must be an object with functional, visual, and
   experience; each is an object with an allowed status and non-empty evidence
   string. Plain strings are invalid.

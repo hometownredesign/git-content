@@ -317,9 +317,13 @@ verifier contract requires:
   those checks were performed. Each entry records actual status and exact
   viewport plus explicit horizontal_overflow, h1_visible,
   primary_cta_visible, primary_cta_bottom_px, contact_width_px,
-  form_width_px, and positive integer field_count. Geometry must be measured.
-  Missing measurements remain unverified; never fabricate values to satisfy
-  the adapter.
+  form_width_px, and integer field_count. Geometry must be measured. When no
+  form exists, record form_width_px = 0 and field_count = 0 truthfully; do not
+  invent form geometry. The current Actions normalizer requires positive form
+  width and field_count, so corresponding browser checks must remain
+  UNVERIFIED and have matching improvement_log entries for each exact viewport
+  check name plus browser_viewport_and_interaction_matrix. Missing or
+  non-applicable measurements remain unverified; never fabricate values.
 - quality_dimensions is an object containing functional, visual, and
   experience objects. Each dimension has an allowed status and non-empty
   evidence string; strings alone are invalid.
