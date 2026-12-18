@@ -114,26 +114,25 @@ The worker creates exactly four publication files in the same lock-scoped result
 
 The worker generates native-qa.json from the exact final saved candidate bytes and QA actually performed. It includes the three candidate byte counts and SHA-256 values, the job and current lock identity, QA status, actual check outcomes, and an actionable improvement_log for every failed, blocked, unverified, or unmet quality finding. A PARTIAL report must not have an empty improvement_log when shortcomings exist. Do not claim PASS for checks that did not run and pass. The report is a worker deliverable; no separate GitHub Action is needed to create it.
 
-**Mandatory parity with the production Actions evidence builder (hard gate):**
-Before generating the final report for a queued job, fetch and inspect
-`chatgpt_worker/scripts/build_evidence_artifact.py` from the same current
-`chatgpt-worker` branch head used for this skill refresh. Treat its
-`_validate_qa` function and referenced constants/helpers as the authoritative
-consumer contract. This is read-only contract inspection; do not dispatch,
-run, or otherwise invoke GitHub Actions. Do not rely only on a JSON schema,
-an older skill copy, or a worker's remembered report format. If the consumer
-contract changes, update this skill's checklist and local audit before
-publishing.
+**No local verifier staging or execution gate:** Do not fetch, stage, import, or execute
+`qa_compat.py`, `build_evidence_artifact.py`, `run_paths.py`, or the
+Actions regression suite as a prerequisite for report creation, publication,
+or nonce delivery. Do not attempt to relay verifier source code from the
+authenticated connector into a separate Python/container runtime. Connector
+response-to-runtime transport is not a production capability requirement.
+The worker does not need to reproduce or import the production validator.
 
-**Actions is the executable authority.** The worker must not stage private
-repository contents into a separate local environment, import or invoke the
-production evidence builder, run the Actions regression suite, or reproduce
-the validator as a precondition to publication. Those checks execute in the
-authorized GitHub Actions environment against the exact committed checkpoint.
-The worker still performs the report/schema, ownership, candidate digest,
-duplicate-key-safe JSON, and committed read-back checks required by the
-evidence contract. A missing local Python/runtime capability is not itself a
-publication blocker and must not strand an otherwise valid job.
+**Actions is the executable authority.** GitHub Actions validates the exact
+committed four-file checkpoint in its authorized environment. The worker
+performs the stable report-contract, ownership, candidate digest, strict JSON,
+delivery-safety, attribution, improvement-log, and committed read-back checks
+defined in this skill and the evidence contract. It must not locally
+reimplement the Actions validator or require parity with its private helper
+functions. If a report-contract rule is unclear, use the canonical report
+requirements in the evidence contract and the explicit requirements below;
+do not make local source-code staging a gate. A missing connector-to-runtime
+transport route, local Python import, or verifier module is never by itself a
+publication blocker.
 
 For standalone_html_document_integrity, prefer a structured evidence object
 on the candidate's standalone_dependency_free_html check:
