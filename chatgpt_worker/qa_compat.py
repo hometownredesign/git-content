@@ -1,6 +1,7 @@
 """Compatibility normalization for published worker native-QA reports."""
 from __future__ import annotations
 from datetime import datetime, timezone
+import re
 
 DELIVERY_SAFETY_CHECKS = {
     "truthful_source_grounded_content", "safe_core_contact_actions",
@@ -131,6 +132,46 @@ def _normalize_improvement_log(qa: dict[str, object]) -> None:
     qa["improvement_log"] = normalized
 
 
+
+def _standalone_evidence_supported(check: object) -> bool:
+    """Accept structured dependency evidence and compatible legacy summaries.
+
+    Structured booleans are preferred. Legacy prose remains supported, but
+    equivalent negative phrasing must not fail merely because of word order.
+    """
+    if not isinstance(check, dict) or check.get("status") != "PASS":
+        return False
+    evidence = check.get("evidence")
+    if isinstance(evidence, dict):
+        required = ("embedded_stylesheet", "external_stylesheet", "external_script")
+        if all(key in evidence and isinstance(evidence[key], bool) for key in required):
+            return (
+                evidence["embedded_stylesheet"] is True
+                and evidence["external_stylesheet"] is False
+                and evidence["external_script"] is False
+            )
+
+    summary = check.get("summary", "")
+    if not isinstance(summary, str):
+        return False
+    lower = re.sub(r"\s+", " ", summary.lower()).strip()
+    embedded = bool(re.search(r"\bembedded\s+stylesheets?\b", lower))
+    no_stylesheet = bool(re.search(
+        r"\bno\s+external\s+stylesheets?\b|"
+        r"\bwithout\s+external\s+stylesheets?\b|"
+        r"\bexternal\s+stylesheets?\s+(?:are\s+)?(?:absent|not\s+present)\b",
+        lower,
+    ))
+    no_script = bool(re.search(
+        r"\bno\s+external\s+scripts?\b|"
+        r"\bno\s+external\s+stylesheet\s+or\s+external\s+scripts?\b|"
+        r"\bno\s+external\s+stylesheet\s+or\s+scripts?\b|"
+        r"\bwithout\s+external\s+scripts?\b|"
+        r"\bexternal\s+scripts?\s+(?:are\s+)?(?:absent|not\s+present|not\s+loaded)\b",
+        lower,
+    ))
+    return embedded and no_stylesheet and no_script
+
 def normalize_current_report(qa: dict[str, object]) -> None:
     """Normalize supported worker layouts; missing evidence remains UNVERIFIED."""
     if qa.get("schema_version") == "1.0":
@@ -152,6 +193,7 @@ def normalize_current_report(qa: dict[str, object]) -> None:
         "standalone_html_document_integrity": ("standalone_html_document_integrity",),
     }
     all_safe = len(records) == 3 and isinstance(qa.get("delivery_safety"), dict) and qa["delivery_safety"].get("status") == "PASS"
+    delivery_errors: list[str] = []
 
     for record in records:
         if not isinstance(record, dict):
@@ -191,15 +233,15 @@ def normalize_current_report(qa: dict[str, object]) -> None:
 
         delivery_checks = []
         candidate_safe = record.get("delivery_status") == "VERIFIED"
+        slot_label = str(record.get("slot_id", record.get("slot", "unknown")))
+        if not candidate_safe:
+            delivery_errors.append(f"{slot_label}: original candidate delivery_status is not VERIFIED")
         for name, ids in safety_aliases.items():
             top = next((top_safety[key] for key in ids if key in top_safety), None)
             top_pass = isinstance(top, dict) and top.get("status") == "PASS"
             if name == "standalone_html_document_integrity":
                 evidence = standalone_summary
-                supported = ("embedded stylesheet" in evidence.lower()
-                             and "no external stylesheet" in evidence.lower()
-                             and ("no external script" in evidence.lower()
-                         or "stylesheet or script" in evidence.lower()))
+                supported = _standalone_evidence_supported(standalone)
             else:
                 evidence = safety_summary
                 lower = evidence.lower()
@@ -213,6 +255,12 @@ def normalize_current_report(qa: dict[str, object]) -> None:
                 delivery_checks.append({"name": name, "status": "PASS", "finding": evidence})
             else:
                 candidate_safe = False
+                reasons = []
+                if not top_pass:
+                    reasons.append("top-level attestation missing or not PASS")
+                if not supported:
+                    reasons.append("candidate evidence missing or does not support the required claim")
+                delivery_errors.append(f"{slot_label}: {name}: {', '.join(reasons)}")
         record["delivery_checks"] = delivery_checks
         record["delivery_status"] = "VERIFIED" if candidate_safe and len(delivery_checks) == 4 else "UNVERIFIED"
         all_safe = all_safe and candidate_safe and len(delivery_checks) == 4
@@ -284,11 +332,7 @@ def normalize_current_report(qa: dict[str, object]) -> None:
         append_check("no_file_upload_controls",
                      "PASS" if no_upload_valid else "UNVERIFIED",
                      safety_summary if no_upload_valid else "No explicit no-upload evidence was available.")
-        standalone_valid = (standalone.get("status") == "PASS"
-                            and "embedded stylesheet" in standalone_summary.lower()
-                            and "no external stylesheet" in standalone_summary.lower()
-                            and ("no external script" in standalone_summary.lower()
-                                 or "stylesheet or script" in standalone_summary.lower()))
+        standalone_valid = _standalone_evidence_supported(standalone)
         append_check("standalone_dependency_free_html",
                      "PASS" if standalone_valid else "UNVERIFIED",
                      standalone_summary if standalone_valid else "No explicit standalone HTML evidence was available.")
@@ -307,4 +351,5 @@ def normalize_current_report(qa: dict[str, object]) -> None:
         record["checks"] = checks
 
     qa["delivery_status"] = "VERIFIED" if all_safe else "UNVERIFIED"
+    qa["delivery_status_errors"] = delivery_errors
     _normalize_improvement_log(qa)
