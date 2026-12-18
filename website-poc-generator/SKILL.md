@@ -309,16 +309,81 @@ GitHub Actions artifact. A distinct finalizer job downloads the artifact,
 rechecks the private commit and live assignment/lock, and completes the fenced
 job. The validator does not generate or repair native-qa.json.
 
+### Post-nonce validator feedback and bounded self-repair loop
+
+The nonce is a trigger, not the end of the worker's responsibility. After
+sending it, observe the exact matching Actions run read-only and wait for the
+validator/upload job to reach a terminal state. Use the run's job list,
+annotations, and failed-job logs as the authoritative diagnostic input. Do
+not rely on notification email text, stale runs, or a worker's guess about
+the failure.
+
+Classify the result before acting:
+
+- **Queued/in progress:** wait using bounded checks; do not republish or send
+  another nonce while the matching run is still active.
+- **Validator passed / finalizer running:** wait for finalizer completion and
+  then confirm the authoritative job record.
+- **Validator failed:** retrieve all relevant annotations and failed-job logs.
+  Extract every actionable failure, map it to the exact report field,
+  candidate slot/check, committed file, or workflow contract, and build one
+  consolidated repair plan. Correct all understood findings in the same
+  recovery cycle rather than fixing only the first error.
+- **Discovery/startup/infrastructure failure:** distinguish it from a
+  validator rejection. Use bounded retry only when the run diagnostics show
+  a transient or recoverable infrastructure condition. Do not alter
+  candidate content to address a workflow startup problem.
+- **Finalizer failed after validation passed:** do not change candidate HTML
+  or QA merely to retry finalization. Preserve the validated checkpoint and
+  report the exact finalizer/ownership failure; only use the documented
+  finalizer recovery path if one exists.
+
+For a validator rejection, repair only what the diagnostics require. Prefer
+report-only corrections when candidate bytes are sound. If HTML changes are
+necessary, rerun affected static/browser checks and recompute byte counts,
+SHA-256 values, and every dependent QA field. Preserve unaffected candidates
+and all successful prior evidence. Never weaken safety requirements,
+fabricate evidence, suppress a finding, or edit the validator to force a pass.
+
+Before retry publication, revalidate the live assignment and lock identity
+and lease. Publish the complete four-file set together in a new checkpoint
+commit using the existing non-forced concurrency-safe protocol; verify all
+four committed files and report semantics by read-back. Then send a fresh
+nonce using the established signal protocol. Observe the new matching run
+and repeat the same diagnostic loop.
+
+Bound the recovery loop to at most **two validator-driven repair
+republishings after the initial nonce** in one worker invocation. Each retry
+must make a substantive, diagnostics-linked correction; never replay an
+unchanged checkpoint or resend a nonce without a new verified commit. If
+the validator still fails after the bound, or the diagnostics are ambiguous,
+contradictory, unavailable, or indicate a code/workflow defect outside the
+worker's authority, preserve all checkpoints and stop with exact run/job IDs,
+annotations, log excerpts, attempted repairs, and the next safe action.
+A later authorized invocation may resume from the latest verified checkpoint.
+
+The worker must not mutate queue state to declare completion. Only the
+separate Actions finalizer may complete the job, clear the matching assignment
+and lock, and advance the inbox. Report the exact furthest confirmed phase:
+AWAITING_VERIFIER, VALIDATOR_FAILED, VALIDATOR_PASSED, FINALIZER_FAILED,
+or VERIFIER_COMPLETED.
+
 While ownership is valid, keep working through safe, required phases. If the
 invocation is interrupted, preserve the checkpoint and let the next authorized
 invocation resume the same job after revalidating assignment and lock. Stop
 production writes immediately if ownership changes or expires.
 
-After nonce publication, do not mutate queue state or inspect/manipulate
-downstream Actions. Use bounded read-only checks of the authoritative job
-record when available to distinguish NONCE_SENT / AWAITING_VERIFIER from
-VERIFIER_COMPLETED. Never call the job complete before the verifier confirms
-it. The final response must state the exact furthest verified phase.
+After nonce publication, the worker MUST perform bounded, read-only
+observation of the matching GitHub Actions run. This is not queue mutation or
+finalization: the worker may inspect run status, job status, annotations, and
+validator logs, but must never dispatch workflows, alter Actions state, create
+artifacts, or write completion/assignment/lock state. Match the run to the
+exact nonce-triggered signal, job_id, lock_id, and published checkpoint commit;
+never react to an unrelated or stale run. Wait for a terminal validator result
+within a bounded observation window. If still queued/in progress, preserve the
+checkpoint as AWAITING_VERIFIER and resume observation only while the same
+authorized invocation/runtime remains active; do not start a duplicate run
+merely because the first has not completed.
 
 ### A failed step does not end the run
 
@@ -660,7 +725,7 @@ Never publish worker deliverables or verifier evidence to a private `temp` branc
 Verify all four returned blob IDs; require exact read-back bytes for the three
 HTML files and semantic JSON read-back for `native-qa.json` before sending the nonce.
 
-The post-nonce GitHub Actions validation job independently checks the worker QA report and three candidate files from the pinned private results commit. It validates the report, compares each candidate's actual byte count and SHA-256 with the report, certifies delivery safety and improvement-log completeness, records the QA report's own byte count/SHA-256 in the evidence manifest, and uploads the evidence package as a seven-day Actions artifact. A distinct downstream finalizer Actions job downloads that artifact, rechecks its manifest and metadata, confirms the private branch still matches the validated commit, independently revalidates the live assignment and lock, and completes the fenced job. The worker does not create, upload, or manage the artifact, call an Actions dispatch API, or inspect downstream Actions. Its only signal is the authorized opaque nonce update to `signal.json` on the existing `worker-evidence-ready` branch; that push triggers the workflow.
+The post-nonce GitHub Actions validation job independently checks the worker QA report and three candidate files from the pinned private results commit. It validates the report, compares each candidate's actual byte count and SHA-256 with the report, certifies delivery safety and improvement-log completeness, records the QA report's own byte count/SHA-256 in the evidence manifest, and uploads the evidence package as a seven-day Actions artifact. A distinct downstream finalizer Actions job downloads that artifact, rechecks its manifest and metadata, confirms the private branch still matches the validated commit, independently revalidates the live assignment and lock, and completes the fenced job. The worker does not create, upload, or manage the artifact, or call an Actions dispatch API. It may inspect the matching post-nonce Actions run and validator diagnostics read-only under the bounded repair loop below. Its only trigger signal is the authorized opaque nonce update to `signal.json` on the existing `worker-evidence-ready` branch; that push triggers the workflow.
 
 The worker report may record PASS only when it records
 all required checks passing. PARTIAL is accepted when delivery safety passes
