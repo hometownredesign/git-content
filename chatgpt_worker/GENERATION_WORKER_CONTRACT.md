@@ -69,11 +69,17 @@ pointers or high-level sequence elsewhere.
    Actions job downloads that artifact, revalidates the live assignment and
    lock, and completes the fenced job. The verifier owns job completion,
    matching lock/inbox cleanup, and dispatch of the next assignment.
-12. After nonce publication, use bounded read-only checks of the authoritative
-    private job record (when available) to distinguish `NONCE_SENT`,
-    `AWAITING_VERIFIER`, and `VERIFIER_COMPLETED`. Never mutate queue state or
-    inspect/manipulate downstream Actions. Report success only after the
-    verifier confirms completion.
+12. After nonce publication, observe the exact matching GitHub Actions
+    run using bounded read-only calls. Match it to the job ID, lock ID, nonce,
+    and checkpoint commit; inspect run/job status, annotations, and validator
+    logs only. If the validator identifies a repairable checkpoint defect,
+    follow the bounded self-repair and fresh-nonce procedure in the evidence
+    contract. Do not dispatch, cancel, rerun, or otherwise mutate Actions;
+    do not create/upload artifacts or write queue, assignment, lock, or
+    finalizer state. Wait for the separate finalizer and use the authoritative
+    private job record to distinguish `NONCE_SENT`, `AWAITING_VERIFIER`,
+    and `VERIFIER_COMPLETED`. Report success only after the verifier confirms
+    completion.
 
 The sequence is ordered. Do not skip a gate or infer success from a local file,
 a prepared payload, or an attempted API call.
@@ -89,8 +95,10 @@ a prepared payload, or an attempted API call.
   commits/signals. The only permitted public signal is the authorized opaque
   nonce update to `signal.json` on the existing `worker-evidence-ready`
   branch. The worker has no artifact-publication responsibility.
-- Do not inspect downstream Actions, complete jobs, promote candidates,
-  deploy sites, or perform the `content-post` handoff.
+- After nonce publication, only the bounded read-only Actions
+  observation and validator self-repair explicitly defined in the evidence
+  contract are permitted. Do not dispatch or mutate Actions, complete jobs,
+  promote candidates, deploy sites, or perform the `content-post` handoff.
 - Never claim a QA, publication, verification, or completion result that did
   not actually occur. Preserve completed safe work and report exact blockers.
 
@@ -133,8 +141,11 @@ references, and improvement-log completeness. Production-transfer Files Library 
 recorded separately, and never a prerequisite for the final live assignment/lock
 check or nonce.
 
-The worker's responsibility ends at the authorized nonce handoff. GitHub
-Actions—not the worker—independently certifies the exact four-file publication,
+The worker's production-write responsibility ends at the authorized
+nonce handoff. Afterward, it may only observe the matching Actions run
+read-only and perform the bounded validator-directed checkpoint repair
+defined in the evidence contract. GitHub Actions—not the worker—independently
+certifies the exact four-file publication,
 validates the worker-authored QA report, and confirms the report's candidate
 digests match the committed HTML. The validator creates the manifest and
 evidence package in its own workspace and uploads that package as a seven-day
