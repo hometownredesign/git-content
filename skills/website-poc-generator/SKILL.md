@@ -505,7 +505,11 @@ hard gate is deliberately limited to safe, truthful delivery:
 - CSS is embedded; there are no required external stylesheets, scripts,
   build steps, sibling assets, or unresolved local file references.
 - Required template/license attribution remains in source comments and is
-  absent from visible page content.
+  absent from visible page content. The canonical HTML comment begins
+  `<!-- Template attribution: HTML5 UP, {Template}` and includes
+  `Creative Commons Attribution 3.0 Unported`, the exact license URL
+  `https://creativecommons.org/licenses/by/3.0/`, and `No endorsement implied.`.
+  Use the assigned template name in place of `{Template}`.
 - Compute exact byte count and SHA-256 for each saved file. Record the values
   and verify them again immediately before publication.
 

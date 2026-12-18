@@ -214,12 +214,16 @@ entry for each non-passing named check, failed/incomplete viewport, and
 quality shortcoming. The audit must not guess at undocumented helper
 functions or require local parity with Actions implementation details.
 
-For template attribution, inspect each saved HTML comment directly. It must
-name the assigned template (Forty, Landed, or Story) and include the exact
-phrases `Creative Commons Attribution 3.0 Unported` and
-`No endorsement implied.`. Record a failure honestly and add a matching
-improvement entry if the comment is defective; do not mark it PASS merely
-because an improvement entry exists.
+For template attribution, inspect each saved HTML comment directly. The
+canonical comment must begin `<!-- Template attribution: HTML5 UP, {Template}`
+with the assigned template name (Forty, Landed, or Story), and include the
+exact phrases `Creative Commons Attribution 3.0 Unported`,
+`https://creativecommons.org/licenses/by/3.0/`, and `No endorsement implied.`.
+A differently worded comment may truthfully document attribution but does not
+pass the current Actions `template_attribution_comments` check. If existing
+HTML is intentionally preserved, report that check as FAIL and add a matching
+actionable improvement_log entry; do not change the validator or claim PASS
+merely because a different attribution comment exists.
 
 The report requirements below are the worker's canonical publication
 contract. Emit the canonical shape and preserve actual evidence. GitHub
