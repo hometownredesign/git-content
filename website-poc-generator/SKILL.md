@@ -114,6 +114,84 @@ The worker creates exactly four publication files in the same lock-scoped result
 
 The worker generates native-qa.json from the exact final saved candidate bytes and QA actually performed. It includes the three candidate byte counts and SHA-256 values, the job and current lock identity, QA status, actual check outcomes, and an actionable improvement_log for every failed, blocked, unverified, or unmet quality finding. A PARTIAL report must not have an empty improvement_log when shortcomings exist. Do not claim PASS for checks that did not run and pass. The report is a worker deliverable; no separate GitHub Action is needed to create it.
 
+**Mandatory parity with the production Actions evidence builder (hard gate):**
+Before generating the final report for a queued job, fetch and inspect
+`chatgpt_worker/scripts/build_evidence_artifact.py` from the same current
+`chatgpt-worker` branch head used for this skill refresh. Treat its
+`_validate_qa` function and referenced constants/helpers as the authoritative
+consumer contract. This is read-only contract inspection; do not dispatch,
+run, or otherwise invoke GitHub Actions. Do not rely only on a JSON schema,
+an older skill copy, or a worker's remembered report format. If the consumer
+contract changes, update this skill's checklist and local audit before
+publishing.
+
+At minimum, the worker's local duplicate-key-safe audit must explicitly
+verify all of the following against the exact report object that will be
+published:
+
+- Top-level `schema_version` is integer `1`; `run_id` is a non-empty
+  string; at least one of `created_at` or `created_at_utc` is a valid
+  timezone-aware ISO-8601 timestamp (if both are present, they identify the
+  same instant); `runtime_profile` is exactly
+  `chatgpt_native` or `browser_github_limited`; and
+  `finished_checks` is boolean `true`.
+- Top-level `job_id` and `lock_id` exactly match the live assigned job and
+  current owned lock. Top-level `native_qa_status` is exactly `PASS` or
+  `PARTIAL`. **Top-level `delivery_status` must be the string
+  `VERIFIED` exactly.** This is a separate report-level field; a nested
+  candidate delivery status, a prose statement, or a local checkpoint value
+  does not satisfy it. Do not lowercase, infer, or silently substitute this
+  value. The source URL's hostname must match the queued website hostname.
+- Top-level `improvement_log` is an array. Every entry is an object with a
+  valid `candidate_slot`, a non-passing `status`, and non-empty string
+  fields `category`, `severity`, `check`, `finding`, and
+  `recommended_adjustment`. A PARTIAL report must have a non-empty log.
+  Every non-passing named candidate check must have its own matching entry
+  for the same slot and exact case-sensitive check name; every candidate
+  shortcoming must be represented; and every failed viewport must have the
+  required `browser_viewport_and_interaction_matrix` entry.
+- `candidate_results` is an array of exactly three objects, with Forty,
+  Landed, and Story represented exactly once, each using its assigned
+  template and exact filename. Each candidate's `delivery_status` is
+  exactly `VERIFIED`. Its `delivery_checks` array contains each required
+  check exactly once, each with status `PASS` and a non-empty finding:
+  `truthful_source_grounded_content`,
+  `safe_core_contact_actions`,
+  `no_unsafe_forms_or_file_uploads`, and
+  `standalone_html_document_integrity`.
+- Each candidate has array-valued `failures` and `static_errors`, an
+  allowed `status` (`PASS` or `PARTIAL`), an allowed
+  `static_check_status`, valid named QA checks and viewport records, and
+  `quality_dimensions` as an object containing `functional`, `visual`,
+  and `experience`. Each dimension must itself be an object with an
+  allowed status and non-empty evidence. Candidate byte counts, SHA-256
+  values, UTF-8/HTML5 structure, template attribution, standalone dependency
+  rules, file-upload prohibition, and overall PASS/PARTIAL consistency must
+  satisfy the current evidence builder's exact checks.
+
+Do not publish based on a partial checklist. Audit every validation branch
+and helper in the current evidence builder, including any additional
+constraints not enumerated above. If the worker cannot establish parity with
+the current consumer contract, preserve the candidates and queue state and
+report the exact unresolved contract item; do not send a nonce.
+
+**Committed-report identity check is mandatory before nonce:** After the
+four-file commit, resolve the exact lock-scoped run directory from the
+complete private branch tree and fetch `native-qa.json` from that exact
+directory and commit. Do not use a root-level file, a different run, a
+local copy, or a worker summary as a substitute. Parse the fetched bytes
+with duplicate-key rejection; verify Git blob identity, byte count, SHA-256,
+and semantic equality with the locally audited report. Then independently
+assert from the fetched top-level JSON object that
+`delivery_status == "VERIFIED"`, `job_id` and `lock_id` match, and all
+candidate references/digests still match the three committed HTML files.
+Record the exact run path, commit, QA blob SHA, report SHA-256, and the
+observed top-level `delivery_status` value in the local checkpoint. If any
+comparison or assertion fails, do not send the nonce. Correct only the report
+when candidate bytes remain valid, republish all four files together in one
+new checkpoint commit, and repeat the complete read-back audit. Never
+silently trust a worker-reported value that differs from the committed JSON.
+
 **Before publishing, enforce exact validator parity for improvement_log:**
 for every candidate checks[] item with status other than PASS or
 NOT_REQUIRED, add a separate log entry using that candidate's exact slot_id
