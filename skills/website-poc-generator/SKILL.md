@@ -622,6 +622,8 @@ Four-file upload, per-file integrity verification, retry, and response handling 
 
 Before committing the four-file checkpoint, validate the final `native-qa.json` against the current public verifier contract, not merely against a locally inferred or cached schema. This gate is mandatory for every queued run and must complete before the private commit and nonce.
 
+**Required report timestamp parity:** `native-qa.json` MUST contain a top-level `created_at` value that is a non-empty, timezone-aware ISO-8601 date-time string (for example, `2026-12-18T01:50:03.857343Z`). `created_at_utc` is useful provenance but is not an alias and does not satisfy the verifier's `created_at` requirement. When both fields are present, preserve `created_at_utc` and set `created_at` to the same creation instant unless a distinct report-creation instant is deliberately recorded. Reject missing, null, empty, whitespace-only, malformed, or timezone-naive values before creating any Git blob. Validate the exact final serialized JSON that will be committed, not merely an earlier in-memory object.
+
 Check all of the following locally against the exact report that will be published:
 
 - `runtime_profile` is exactly `chatgpt_native` or `browser_github_limited`. It describes the execution environment, never QA quality or parity; values such as `full_parity` are invalid.

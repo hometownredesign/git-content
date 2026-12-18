@@ -9,6 +9,21 @@ DELIVERY_SAFETY_CHECKS = {
 }
 
 SLOT_NAMES = {"Forty": "forty", "Landed": "landed", "Story": "story"}
+
+def validate_worker_report_created_at(qa: dict[str, object]) -> str:
+    """Require the worker's exact top-level created_at verifier field."""
+    from datetime import datetime
+
+    value = qa.get("created_at")
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("native-qa.json created_at must be a non-empty string")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("native-qa.json created_at must be a timezone-aware ISO-8601 date-time") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("native-qa.json created_at must be a timezone-aware ISO-8601 date-time")
+    return value
 VIEWPORT_NAMES = {
     "1440x900": "desktop",
     "768x900": "tablet",

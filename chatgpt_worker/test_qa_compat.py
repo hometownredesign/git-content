@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from chatgpt_worker.qa_compat import normalize_current_report
+from chatgpt_worker.qa_compat import normalize_current_report, validate_worker_report_created_at
 from chatgpt_worker.scripts.build_evidence_artifact import (
     EvidenceError,
     _validate_candidate_assignment,
@@ -13,6 +13,32 @@ from chatgpt_worker.scripts.build_evidence_artifact import (
 
 
 class QACompatibilityTests(unittest.TestCase):
+
+    def test_worker_report_created_at_requires_nonempty_timezone_aware_iso8601(self) -> None:
+        for invalid in (
+            {},
+            {"created_at": None},
+            {"created_at": ""},
+            {"created_at": "   "},
+            {"created_at": "2026-12-18T01:50:03"},
+            {"created_at": "not-a-date"},
+            {"created_at_utc": "2026-12-18T01:50:03Z"},
+        ):
+            with self.subTest(report=invalid):
+                with self.assertRaisesRegex(ValueError, "created_at"):
+                    validate_worker_report_created_at(invalid)
+
+        for valid in (
+            "2026-12-18T01:50:03Z",
+            "2026-12-18T01:50:03.857343+00:00",
+            "2026-12-17T20:50:03-05:00",
+        ):
+            with self.subTest(created_at=valid):
+                self.assertEqual(
+                    validate_worker_report_created_at({"created_at": valid}),
+                    valid,
+                )
+
     def _normalize(self, slot: str, template: object, filename: str) -> dict[str, object]:
         record: dict[str, object] = {
             "slot_id": slot,
