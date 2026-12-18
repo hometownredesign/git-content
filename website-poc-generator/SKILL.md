@@ -134,15 +134,45 @@ do not make local source-code staging a gate. A missing connector-to-runtime
 transport route, local Python import, or verifier module is never by itself a
 publication blocker.
 
-For standalone_html_document_integrity, prefer a structured evidence object
-on the candidate's standalone_dependency_free_html check:
-embedded_stylesheet=true, external_stylesheet=false, and
-external_script=false. The compatibility normalizer also accepts truthful
-legacy summaries with equivalent negative wording; do not require one exact
-English sentence or reject a report solely because word order differs. Never
-invent evidence: these values must reflect the saved HTML. The Actions
-evidence builder independently inspects the committed HTML bytes for the
-stylesheet and script policy and remains authoritative.
+**Exact serialized delivery-safety input contract (mandatory):** The
+worker-side audit must validate these exact JSON locations and types before
+publication; equivalent information elsewhere in the report is not a
+substitute.
+
+- Top-level `delivery_safety` is an object with `status: "PASS"` and
+  `checks` as an **array**, not an object/map. It contains exactly one
+  record for each required ID. Each record is an object with `id` equal to
+  the required check ID, `status: "PASS"`, and a non-empty `evidence`
+  string. Required IDs are `truthful_source_grounded_content`,
+  `safe_core_contact_actions`, `no_unsafe_forms_or_file_uploads`, and
+  `standalone_html_document_integrity`.
+- In each candidate's `checks` array, include a record with
+  `name: "delivery_safety"`, `status: "PASS"`, and a non-empty
+  `summary`. The summary must explicitly support all three claims:
+  truthful source-grounded content; safe contact actions; and no upload or
+  file-upload controls. This candidate-local summary is required for every
+  candidate; top-level attestations alone are insufficient.
+- In each candidate's `checks` array, the
+  `standalone_dependency_free_html` record must have `status: "PASS"`
+  and either a `summary` that explicitly states there is one embedded
+  stylesheet, no external stylesheet, and no external script, or an
+  `evidence` object with boolean fields
+  `embedded_stylesheet: true`, `external_stylesheet: false`, and
+  `external_script: false`. A generic evidence string is not a substitute
+  for the required summary or structured object.
+- These attestations must be derived from the actual saved HTML and verified
+  source material. Never mark them PASS merely to satisfy the schema.
+  Remote-image rendering limitations and unverified source contact-form
+  details remain separately and honestly represented in native QA; they do
+  not change these delivery-safety fields unless the actual candidate
+  content fails the stated safety requirements.
+
+The worker-side audit must reject an object-map at top-level
+`delivery_safety.checks`, a missing candidate-local `delivery_safety`
+summary, or an unsupported standalone check shape. Do not locally stage,
+import, execute, or reproduce the Actions validator. GitHub Actions remains
+the sole executable authority and independently validates the committed
+four-file checkpoint.
 
 At minimum, the worker's local duplicate-key-safe audit must explicitly
 verify all of the following against the exact report object that will be
