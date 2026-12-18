@@ -738,11 +738,15 @@ HTML byte mismatch or QA-report semantic mismatch prevents nonce authorization. 
 
 Save the three standalone HTML candidates and local run checkpoint in the run
 output directory. Preserve the live assignment's job ID and current lock ID.
-Never select or claim another job. For queue work, verify exact HTML read-back and semantic QA-report read-back for the four-file commit before sending the nonce. After nonce publication, do not
-inspect or manipulate downstream Actions; the public verifier owns job
-completion and lock/inbox cleanup. Report the actual worker QA result,
-published paths, local-only deliverables, and exact blockers. Do not update
-queue completion state, promote, deploy, or perform the `content-post` handoff.
+Never select or claim another job. For queue work, verify exact HTML
+read-back and semantic QA-report read-back for the four-file commit before
+sending the nonce. After nonce publication, follow the bounded, read-only
+Actions observation and validator self-repair loop above. Never manipulate
+Actions state or update queue completion/assignment/lock state; the public
+finalizer owns completion and lock/inbox cleanup. Report the actual worker QA
+result, every validator attempt and repair, published paths, local-only
+deliverables, and exact furthest verified phase. Do not promote, deploy, or
+perform the `content-post` handoff.
 
 ## Completion gate
 
