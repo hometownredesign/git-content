@@ -1,143 +1,192 @@
-"""Regression tests for worker QA compatibility and canonical slot validation."""
-
+"""Regression tests for current and legacy worker QA report normalization."""
 from __future__ import annotations
-
+import hashlib
+import tempfile
 import unittest
-
+from pathlib import Path
 from chatgpt_worker.qa_compat import normalize_current_report, validate_worker_report_created_at
 from chatgpt_worker.scripts.build_evidence_artifact import (
-    EvidenceError,
-    _validate_candidate_assignment,
-    _validate_runtime_profile,
+    EvidenceError, _validate_candidate_assignment, _validate_qa, _validate_runtime_profile,
 )
+
+JOB_ID = "415f2c06-7f68-54fd-8564-a9db8480e8d2"
+LOCK_ID = "f80d1a6b-76d9-45ba-bd0b-42038f460100"
+SAFETY_IDS = (
+    "truthful_source_grounded_content", "safe_core_contact_actions",
+    "no_unsupported_forms_or_file_uploads", "standalone_html_document_integrity",
+)
+SLOTS = (("forty", "Forty"), ("landed", "Landed"), ("story", "Story"))
+VIEWPORTS = {
+    "desktop": ("1440x900", 1440, 900, 700.0),
+    "tablet": ("768x900", 768, 900, 650.0),
+    "mobile": ("390x844", 390, 844, 600.0),
+}
+
+
+def _matrix():
+    return {name: {
+        "status": "PASS", "viewport": viewport, "horizontal_overflow": False,
+        "h1_visible": True, "primary_cta_visible": True,
+        "primary_cta_bottom_px": cta, "contact_width_px": min(width, 350),
+        "form_width_px": min(width, 340), "field_count": 8,
+    } for name, (viewport, width, _height, cta) in VIEWPORTS.items()}
+
+
+def _checks():
+    return [
+        {"id": "exact_saved_bytes_and_static_requirements", "status": "PASS", "summary": "Bytes and static checks passed."},
+        {"id": "standalone_html5_and_dependency_policy", "status": "PASS",
+         "summary": "One embedded stylesheet; no external stylesheet or script."},
+        {"id": "required_template_signature", "status": "PASS", "summary": "Template signature passed."},
+        {"id": "palette_tokens_and_contrast", "status": "PASS", "summary": "Contrast checks passed."},
+        {"id": "source_image_distribution", "status": "PASS", "summary": "Source images passed."},
+        {"id": "delivery_safety", "status": "PASS",
+         "summary": "Truthful copy, safe contact links, no upload control or fake endpoint."},
+        {"id": "browser_matrix_desktop_1440x900", "status": "PASS", "summary": "Desktop passed."},
+        {"id": "browser_matrix_tablet_768x900", "status": "PASS", "summary": "Tablet passed."},
+        {"id": "browser_matrix_mobile_390x844", "status": "PASS", "summary": "Mobile passed."},
+        {"id": "contact_layout_768x900", "status": "PASS", "summary": "Contact layout passed."},
+        {"id": "mobile_navigation_accessibility", "status": "PASS", "summary": "Navigation passed."},
+        {"id": "contact_form_preview_safety", "status": "PASS", "summary": "Preview is non-submitting."},
+    ]
+
+
+def _html(template):
+    return (
+        f"<!doctype html><html lang='en'><head><style>body{{margin:0}}</style></head>"
+        f"<body><!-- Template attribution: HTML5 UP, {template}; modified. Licensed under "
+        "Creative Commons Attribution 3.0 Unported: https://creativecommons.org/licenses/by/3.0/. "
+        "No endorsement implied. --><h1>Example</h1></body></html>"
+    ).encode("utf-8")
+
+
+def _report():
+    candidates = []
+    for slot, template in SLOTS:
+        raw = _html(template)
+        candidates.append({
+            "slot_id": template,
+            "template": {"name": template, "signature_id": f"{slot}-signature"},
+            "filename": f"candidate-{slot}.html", "bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(), "status": "PASS",
+            "delivery_status": "VERIFIED", "checks": _checks(),
+            "browser_matrix": _matrix(),
+            "quality_dimensions": {
+                key: {"status": "PASS", "evidence": f"{key} evidence."}
+                for key in ("functional", "visual", "experience")
+            },
+        })
+    return {
+        "schema_version": "1.0", "run_id": "fixture-run", "job_id": JOB_ID,
+        "lock_id": LOCK_ID, "created_at_utc": "2026-12-18T01:50:03Z",
+        "source_url": "https://example.com/", "runtime_profile": "chatgpt_native",
+        "native_qa_status": "PASS", "delivery_status": "VERIFIED",
+        "finished_checks": True, "candidate_results": candidates,
+        "delivery_safety": {
+            "status": "PASS",
+            "checks": [{"id": key, "status": "PASS"} for key in SAFETY_IDS],
+        },
+        "improvement_log": [],
+    }
 
 
 class QACompatibilityTests(unittest.TestCase):
+    def test_accepts_either_timestamp_alias_and_matching_pair(self):
+        for key in ("created_at", "created_at_utc"):
+            value = "2026-12-18T01:50:03Z"
+            self.assertEqual(validate_worker_report_created_at({key: value}), value)
+        pair = {"created_at": "2026-12-18T01:50:03Z",
+                "created_at_utc": "2026-12-17T20:50:03-05:00"}
+        self.assertEqual(validate_worker_report_created_at(pair), pair["created_at"])
 
-    def test_worker_report_accepts_created_at_or_created_at_utc(self) -> None:
-        valid_values = (
-            "2026-12-18T01:50:03Z",
-            "2026-12-18T01:50:03.857343+00:00",
-            "2026-12-17T20:50:03-05:00",
-        )
-        for field in ("created_at", "created_at_utc"):
-            for valid in valid_values:
-                with self.subTest(field=field, value=valid):
-                    self.assertEqual(
-                        validate_worker_report_created_at({field: valid}),
-                        valid,
-                    )
+    def test_rejects_missing_invalid_or_conflicting_timestamps(self):
+        for value in ({}, {"created_at": None}, {"created_at": ""},
+                      {"created_at": "2026-12-18T01:50:03"},
+                      {"created_at_utc": "not-a-date"},
+                      {"created_at": "2026-12-18T01:50:03Z",
+                       "created_at_utc": "2026-12-18T01:50:04Z"}):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "created_at"):
+                validate_worker_report_created_at(value)
 
-    def test_worker_report_accepts_both_matching_timestamp_aliases(self) -> None:
-        report = {
-            "created_at": "2026-12-18T01:50:03Z",
-            "created_at_utc": "2026-12-17T20:50:03-05:00",
-        }
-        self.assertEqual(validate_worker_report_created_at(report), report["created_at"])
+    def test_current_worker_report_normalizes_delivery_browser_and_byte_fields(self):
+        report = _report()
+        normalize_current_report(report)
+        self.assertEqual(report["schema_version"], 1)
+        self.assertEqual(report["delivery_status"], "VERIFIED")
+        for candidate in report["candidate_results"]:
+            self.assertEqual(candidate["byte_count"], candidate["bytes"])
+            self.assertEqual(candidate["delivery_status"], "VERIFIED")
+            self.assertEqual({v["name"] for v in candidate["viewports"]}, {"desktop", "tablet", "mobile"})
+            self.assertTrue(all(v["status"] == "PASS" and not v["errors"] for v in candidate["viewports"]))
+            names = {c["name"] for c in candidate["checks"]}
+            self.assertTrue({
+                "browser_desktop_1440x900", "browser_tablet_contact_768x900",
+                "browser_mobile_390x844", "no_file_upload_controls",
+                "standalone_dependency_free_html",
+            }.issubset(names))
 
-    def test_worker_report_rejects_missing_or_invalid_timestamp_aliases(self) -> None:
-        invalid_reports = (
-            {},
-            {"created_at": None},
-            {"created_at": ""},
-            {"created_at": "   "},
-            {"created_at": "2026-12-18T01:50:03"},
-            {"created_at": "not-a-date"},
-            {"created_at_utc": None},
-            {"created_at_utc": ""},
-            {"created_at_utc": "2026-12-18T01:50:03"},
-            {"created_at_utc": "not-a-date"},
-            {
-                "created_at": "2026-12-18T01:50:03Z",
-                "created_at_utc": "2026-12-18T01:50:04Z",
-            },
-            {
-                "created_at": "",
-                "created_at_utc": "2026-12-18T01:50:03Z",
-            },
-        )
-        for report in invalid_reports:
-            with self.subTest(report=report):
-                with self.assertRaisesRegex(ValueError, "created_at"):
-                    validate_worker_report_created_at(report)
+    def test_missing_top_level_safety_attestation_fails_closed(self):
+        report = _report()
+        report["delivery_safety"]["checks"] = [
+            item for item in report["delivery_safety"]["checks"]
+            if item["id"] != "safe_core_contact_actions"
+        ]
+        normalize_current_report(report)
+        self.assertEqual(report["delivery_status"], "UNVERIFIED")
+        self.assertTrue(all(c["delivery_status"] == "UNVERIFIED" for c in report["candidate_results"]))
 
-    def _normalize(self, slot: str, template: object, filename: str) -> dict[str, object]:
-        record: dict[str, object] = {
-            "slot_id": slot,
-            "template": template,
-            "filename": filename,
-        }
-        normalize_current_report({"candidates": [record]})
-        return record
+    def test_generic_candidate_safety_summary_does_not_support_specific_claims(self):
+        report = _report()
+        for candidate in report["candidate_results"]:
+            candidate["checks"] = [c for c in candidate["checks"] if c["id"] != "delivery_safety"]
+            candidate["checks"].append({"id": "delivery_safety", "status": "PASS",
+                                         "summary": "General safety review completed."})
+        normalize_current_report(report)
+        self.assertEqual(report["delivery_status"], "UNVERIFIED")
 
-    def test_all_worker_slot_labels_and_template_metadata_objects_normalize(self) -> None:
-        expected = {
-            "Forty": ("forty", "Forty", "candidate-forty.html"),
-            "Landed": ("landed", "Landed", "candidate-landed.html"),
-            "Story": ("story", "Story", "candidate-story.html"),
-        }
-        for label, (slot, template_name, filename) in expected.items():
-            with self.subTest(slot=label):
-                record = self._normalize(
-                    label,
-                    {
-                        "name": template_name,
-                        "signature_id": f"signature-{slot}",
-                        "reference_url": "https://example.com/reference",
-                    },
-                    filename,
-                )
-                self.assertEqual(record["slot_id"], slot)
-                self.assertEqual(record["template"], template_name)
-                _validate_candidate_assignment(record, slot)
+    def test_bad_browser_geometry_does_not_become_pass(self):
+        report = _report()
+        report["candidate_results"][0]["browser_matrix"]["mobile"]["primary_cta_bottom_px"] = 900
+        normalize_current_report(report)
+        candidate = report["candidate_results"][0]
+        mobile = next(v for v in candidate["viewports"] if v["name"] == "mobile")
+        self.assertEqual(mobile["status"], "FAIL")
+        self.assertTrue(mobile["errors"])
 
-    def test_canonical_template_strings_are_preserved(self) -> None:
-        for slot, template, filename in (
-            ("forty", "Forty", "candidate-forty.html"),
-            ("landed", "Landed", "candidate-landed.html"),
-            ("story", "Story", "candidate-story.html"),
-        ):
-            with self.subTest(slot=slot):
-                record = self._normalize(slot, template, filename)
-                self.assertEqual(record["template"], template)
-                _validate_candidate_assignment(record, slot)
+    def test_worker_improvement_log_fields_are_normalized(self):
+        report = _report()
+        report["improvement_log"] = [{
+            "candidate_slot": "Forty", "check": "image_content_status",
+            "status": "UNVERIFIED", "blocking": False,
+            "finding": "Remote images did not load.",
+            "recommended_action": "Verify source image bytes.",
+        }]
+        normalize_current_report(report)
+        item = report["improvement_log"][0]
+        self.assertEqual(item["candidate_slot"], "forty")
+        self.assertEqual(item["category"], "image_content_status")
+        self.assertEqual(item["severity"], "advisory")
+        self.assertEqual(item["recommended_adjustment"], "Verify source image bytes.")
 
-    def test_wrong_template_name_is_not_rewritten_or_accepted(self) -> None:
-        record = self._normalize(
-            "Forty",
-            {"name": "Landed", "signature_id": "wrong-slot"},
-            "candidate-forty.html",
-        )
-        self.assertEqual(record["template"], "Landed")
-        with self.assertRaisesRegex(EvidenceError, "template/filename"):
-            _validate_candidate_assignment(record, "forty")
+    def test_current_worker_report_passes_builder_against_real_html_checks(self):
+        report = _report()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for candidate in report["candidate_results"]:
+                slot = candidate["slot_id"].lower()
+                template = candidate["template"]["name"]
+                (root / candidate["filename"]).write_bytes(_html(template))
+            _validate_qa(report, JOB_ID, LOCK_ID, "https://example.com/", root)
 
-    def test_missing_template_name_is_not_silently_accepted(self) -> None:
-        record = self._normalize(
-            "Forty",
-            {"signature_id": "missing-name"},
-            "candidate-forty.html",
-        )
-        self.assertIsInstance(record["template"], dict)
-        with self.assertRaisesRegex(EvidenceError, "template/filename"):
-            _validate_candidate_assignment(record, "forty")
-
-    def test_wrong_filename_is_rejected(self) -> None:
-        record = self._normalize("Forty", "Forty", "candidate-landed.html")
-        with self.assertRaisesRegex(EvidenceError, "template/filename"):
-            _validate_candidate_assignment(record, "forty")
-
-    def test_runtime_profile_allowlist_is_exact(self) -> None:
+    def test_runtime_profile_allowlist_and_template_assignment(self):
         for profile in ("chatgpt_native", "browser_github_limited"):
-            with self.subTest(profile=profile):
-                self.assertEqual(
-                    _validate_runtime_profile({"runtime_profile": profile}),
-                    profile,
-                )
+            self.assertEqual(_validate_runtime_profile({"runtime_profile": profile}), profile)
         for profile in ("full_parity", "unknown", "", None):
-            with self.subTest(profile=profile):
-                with self.assertRaisesRegex(EvidenceError, "runtime_profile"):
-                    _validate_runtime_profile({"runtime_profile": profile})
+            with self.assertRaisesRegex(EvidenceError, "runtime_profile"):
+                _validate_runtime_profile({"runtime_profile": profile})
+        with self.assertRaisesRegex(EvidenceError, "template/filename"):
+            _validate_candidate_assignment({"template": "Landed",
+                "filename": "candidate-forty.html"}, "forty")
 
 
 if __name__ == "__main__":

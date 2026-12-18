@@ -278,6 +278,86 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             raise EvidenceError(f"{slot} byte_count does not match its published HTML bytes")
         if record.get("sha256") != hashlib.sha256(payload).hexdigest():
             raise EvidenceError(f"{slot} sha256 does not match its published HTML bytes")
+        # Independently inspect the committed HTML for template attribution,
+        # standalone dependency policy, and file-upload controls. These checks
+        # use the actual bytes, not a worker-supplied status label.
+        checks = record.get("checks", [])
+        if not isinstance(checks, list):
+            raise EvidenceError(f"{slot} checks must be an array when present")
+
+        def update_check(name: str, actual_status: str, summary: str) -> None:
+            existing = next((item for item in checks
+                             if isinstance(item, dict) and item.get("name") == name), None)
+            if existing is None:
+                checks.append({"name": name, "status": actual_status, "summary": summary})
+            else:
+                if existing.get("status") == "PASS" and actual_status != "PASS":
+                    existing["status"] = actual_status
+                if not existing.get("summary"):
+                    existing["summary"] = summary
+
+        template_name = TEMPLATES[slot]
+        attribution_ok = bool(re.search(
+            r"<!--\s*Template attribution:\s*HTML5 UP,\s*"
+            + re.escape(template_name)
+            + r"\b[\s\S]*?Creative Commons Attribution 3\.0 Unported"
+              r"[\s\S]*?https://creativecommons\.org/licenses/by/3\.0/"
+              r"[\s\S]*?No endorsement implied\.\s*-->",
+            html_source,
+            re.IGNORECASE,
+        ))
+        update_check(
+            "template_attribution_comments",
+            "PASS" if attribution_ok else "FAIL",
+            "Committed HTML contains the assigned HTML5 UP attribution and CC BY 3.0 notice."
+            if attribution_ok else "Assigned template attribution comment or license notice is missing.",
+        )
+
+        has_file_input = bool(re.search(
+            r"<input\b(?=[^>]*\btype\s*=\s*(?:['\"]\s*file\s*['\"]|file(?:\s|/?>)))[^>]*>",
+            html_source,
+            re.IGNORECASE,
+        ))
+        update_check(
+            "no_file_upload_controls",
+            "FAIL" if has_file_input else "PASS",
+            "Committed HTML contains no file-upload input."
+            if not has_file_input else "Committed HTML contains a file-upload input.",
+        )
+
+        style_count = len(re.findall(r"<style(?:\s|>)", html_source, re.IGNORECASE))
+        external_stylesheet = any(
+            re.search(r"\brel\s*=\s*['\"][^'\"]*\bstylesheet\b", tag, re.IGNORECASE)
+            and re.search(r"\bhref\s*=", tag, re.IGNORECASE)
+            for tag in re.findall(r"<link\b[^>]*>", html_source, re.IGNORECASE)
+        )
+        external_script = any(
+            re.search(r"\bsrc\s*=", tag, re.IGNORECASE)
+            for tag in re.findall(r"<script\b[^>]*>", html_source, re.IGNORECASE)
+        )
+        standalone_ok = style_count == 1 and not external_stylesheet and not external_script
+        update_check(
+            "standalone_dependency_free_html",
+            "PASS" if standalone_ok else "FAIL",
+            "Committed HTML has one embedded stylesheet and no external stylesheet or script."
+            if standalone_ok else "Committed HTML does not meet the standalone stylesheet/script policy.",
+        )
+        record["checks"] = checks
+        static_ids = {
+            "exact_saved_bytes_and_static_requirements",
+            "no_file_upload_controls",
+            "standalone_dependency_free_html",
+        }
+        check_statuses = {
+            item.get("name"): item.get("status")
+            for item in checks if isinstance(item, dict)
+        }
+        static_pass = all(check_statuses.get(name) == "PASS" for name in static_ids)
+        record["static_check_status"] = "PASS" if static_pass else "FAIL"
+        if static_pass:
+            record["static_errors"] = []
+        elif not record.get("static_errors"):
+            record["static_errors"] = ["One or more independently checked static requirements failed."]
         viewports = record.get("viewports", [])
         if not isinstance(viewports, list):
             raise EvidenceError(f"{slot} viewports must be an array when present")
