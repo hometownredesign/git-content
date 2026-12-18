@@ -202,7 +202,15 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
     if qa_status not in ALLOWED_QA_STATUSES:
         raise EvidenceError("native_qa_status must be PASS or PARTIAL for candidate delivery")
     if qa.get("delivery_status") != "VERIFIED":
-        raise EvidenceError("delivery_status must be VERIFIED before evidence publication")
+        details = qa.get("delivery_status_errors")
+        if isinstance(details, list) and details:
+            concise = "; ".join(str(item) for item in details[:12])
+            suffix = f"; additional failures: {len(details) - 12}" if len(details) > 12 else ""
+            raise EvidenceError(
+                "delivery_status must be VERIFIED before evidence publication; "
+                f"normalizer findings: {concise}{suffix}"
+            )
+        raise EvidenceError("delivery_status must be VERIFIED before evidence publication; see normalized delivery-safety checks")
     source_url = qa.get("source_url")
     if not isinstance(source_url, str) or urlsplit(source_url).hostname != urlsplit(website_url).hostname:
         raise EvidenceError("native-qa.json source_url host does not match the queued website")
