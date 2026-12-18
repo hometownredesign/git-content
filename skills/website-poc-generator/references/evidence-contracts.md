@@ -192,15 +192,46 @@ The private `temp` branch is not part of the new protocol. Do not create, read, 
 
 Before publishing `native-qa.json`, require `runtime_profile` to be exactly `chatgpt_native` or `browser_github_limited`, as defined in the runtime capability matrix. This is an execution-environment enum, not a QA grade. Never write `full_parity` or another parity/quality label into this field. Record QA outcome in `native_qa_status` and actual browser details in `browser`. Reject and correct an invalid runtime_profile locally before creating the four-file publication commit; do not wait for the post-nonce validator to discover this schema error.
 
-### Pre-publication compatibility gate and verifier regression tests
+### Worker-side report contract audit (no local Actions verifier)
 
-The worker must run the **same executable validation code used by the
-post-nonce Actions evidence builder** against the exact final report and exact
-three final HTML files before any Git blob is created. This is a mandatory
-pre-publication gate, separate from (and not a replacement for) independent
-Actions validation.
+The worker must validate its own report before publication, but must not
+stage, import, execute, or attempt to reproduce the production Actions
+validator. In particular, fetching the verifier source files and relaying
+their exact contents into a separate local runtime is not required. Do not
+run `_validate_qa`, `build_evidence_artifact.py`, or the Actions
+compatibility regression suite as a pre-publication gate. A connector-to-
+runtime transport limitation is not a production blocker.
 
-#### Pin and stage the current verifier
+The worker-side audit is limited to the stable, documented contract in this
+file and the skill: strict duplicate-key-safe JSON parsing; schema and
+timestamp shape; exact live job/lock identity; approved runtime profile;
+source-host match; exactly three unique candidate slots and canonical
+filenames; actual candidate byte counts, SHA-256 and Git blob identities;
+delivery-safety attestations supported by the saved HTML; template-specific
+attribution comments; standalone HTML and no-upload requirements; truthful
+QA statuses; structured quality dimensions; and one actionable improvement
+entry for each non-passing named check, failed/incomplete viewport, and
+quality shortcoming. The audit must not guess at undocumented helper
+functions or require local parity with Actions implementation details.
+
+For template attribution, inspect each saved HTML comment directly. It must
+name the assigned template (Forty, Landed, or Story) and include the exact
+phrases `Creative Commons Attribution 3.0 Unported` and
+`No endorsement implied.`. Record a failure honestly and add a matching
+improvement entry if the comment is defective; do not mark it PASS merely
+because an improvement entry exists.
+
+The report requirements below are the worker's canonical publication
+contract. Emit the canonical shape and preserve actual evidence. GitHub
+Actions remains the sole executable authority for validation of the exact
+committed four-file checkpoint and may reject it with a specific diagnostic.
+If Actions rejects a checkpoint, use its actual log to identify the precise
+defect, correct only the affected report or HTML as appropriate, republish
+the complete four-file checkpoint, verify committed read-back, and send a
+fresh nonce under the existing ownership protocol. Do not regenerate sound
+candidates or change unrelated QA findings.
+
+### Pin and stage the current verifier
 
 Fetch these four files from one current chatgpt-worker branch head in
 hometownredesignsites/git-content using the authenticated GitHub connector:
