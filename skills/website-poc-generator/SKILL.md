@@ -620,22 +620,137 @@ Four-file upload, per-file integrity verification, retry, and response handling 
 
 ## Mandatory verifier-compatibility gate before publication
 
-Before committing the four-file checkpoint, validate the final `native-qa.json` against the current public verifier contract, not merely against a locally inferred or cached schema. This gate is mandatory for every queued run and must complete before the private commit and nonce.
+This is a hard pre-publication gate for every queued run. It must pass against
+the **actual current verifier implementation** before creating any candidate
+Git blob, tree, commit, or nonce. A prose checklist, cached schema, prior
+customer report, or worker-authored approximation is not a substitute.
 
-**Required report timestamp parity:** `native-qa.json` MUST contain a top-level `created_at` value that is a non-empty, timezone-aware ISO-8601 date-time string (for example, `2026-12-18T01:50:03.857343Z`). `created_at_utc` is useful provenance but is not an alias and does not satisfy the verifier's `created_at` requirement. When both fields are present, preserve `created_at_utc` and set `created_at` to the same creation instant unless a distinct report-creation instant is deliberately recorded. Reject missing, null, empty, whitespace-only, malformed, or timezone-naive values before creating any Git blob. Validate the exact final serialized JSON that will be committed, not merely an earlier in-memory object.
+### Refresh the executable contract
 
-Check all of the following locally against the exact report that will be published:
+Using the authenticated GitHub connector, fetch these exact files from the
+same current chatgpt-worker branch head in hometownredesignsites/git-content:
 
-- `runtime_profile` is exactly `chatgpt_native` or `browser_github_limited`. It describes the execution environment, never QA quality or parity; values such as `full_parity` are invalid.
-- The report contains exactly three candidate records, with unique slots that normalize to `forty`, `landed`, and `story`.
-- Each candidate's template is either the canonical display-name string or the supported metadata object with a non-empty `name` field. For the current worker format, retain the object and its metadata in the published JSON; the verifier adapter extracts `name` in memory only.
-- After slot normalization, the template display name and filename match exactly: `Forty` / `candidate-forty.html`, `Landed` / `candidate-landed.html`, and `Story` / `candidate-story.html`.
-- All required report fields, job/lock identity, candidate byte counts, SHA-256 values, delivery-safety attestations, and improvement-log entries are valid and refer to the exact final HTML bytes.
+- chatgpt_worker/qa_compat.py
+- chatgpt_worker/scripts/build_evidence_artifact.py
+- chatgpt_worker/run_paths.py
+- chatgpt_worker/test_qa_compat.py
 
-Run the compatibility checks described in [the evidence contract](references/evidence-contracts.md). A malformed runtime profile, unsupported template shape, unknown/duplicate slot, wrong template name, or wrong filename is a report defect: correct the report before publication, without changing sound candidate HTML. Do not rely on the post-nonce Actions validator to discover a worker-report defect.
+Record the branch head and each fetched blob SHA in the local checkpoint.
+Stage these files in a temporary local working directory at their exact
+repository-relative paths. Do not edit them. If any file cannot be fetched,
+the files do not share one branch head, or Python cannot import the staged
+modules, do not publish; use the documented bounded read/runtime recovery and
+report the exact blocker. Never substitute an older installed copy.
 
-If the report passes this local gate but the Actions validator rejects a supported representation, classify the failure from the validator log. Treat it as a verifier compatibility defect, preserve the committed HTML and QA blob identities, fix the adapter and add a regression test for the exact representation, then revalidate the existing checkpoint only after live assignment/lock ownership is confirmed and a fresh nonce is authorized. Never regenerate candidates or rewrite the published report merely to accommodate a verifier-side adapter bug. A fresh nonce must not be sent until the correction and regression test are committed and the original checkpoint is independently re-read and verified.
+### Build the report to the verifier's accepted input shape
 
+The committed report is the worker's original evidence, not the adapter's
+normalized in-memory representation. Preserve truthful statuses and evidence.
+At minimum, ensure it contains:
+
+- Top-level schema_version: 1, non-empty run_id, job_id, lock_id, source_url,
+  finished_checks: true, native_qa_status: PASS or PARTIAL, and
+  delivery_status: VERIFIED.
+- A top-level created_at or created_at_utc (either is accepted). Every
+  supplied timestamp must be a non-empty, timezone-aware ISO-8601 date-time.
+  If both are supplied, they must represent the same instant. Reject
+  missing-both, null, empty, whitespace-only, malformed, or timezone-naive
+  values. Do not impose a created_at-only rule.
+- runtime_profile exactly chatgpt_native or browser_github_limited; this is
+  the execution environment, not a QA grade.
+- A top-level delivery_safety object with status PASS and a checks array
+  containing passing entries for all four canonical IDs:
+  truthful_source_grounded_content, safe_core_contact_actions,
+  no_unsafe_forms_or_file_uploads, and standalone_html_document_integrity.
+- Exactly three unique candidate_results, one each for forty, landed, and
+  story. Each must identify its matching template and filename,
+  delivery_status VERIFIED, exact final HTML byte_count and sha256, a checks
+  array, and structured quality_dimensions.
+- Each candidate's checks must include a delivery_safety summary explicitly
+  evidencing truthful source-grounded content, safe contact actions, and no
+  upload/file-upload controls. Include standalone_dependency_free_html with
+  a summary explicitly stating there is one embedded stylesheet and no
+  external stylesheet or script. These candidate summaries are required in
+  addition to the top-level delivery-safety attestations; do not assume the
+  adapter copies global evidence into each candidate.
+- Browser evidence must use the supported browser_matrix object with desktop,
+  tablet, and mobile entries when those checks were performed. Each entry
+  must record its actual status, exact viewport (1440x900, 768x900, or
+  390x844), explicit horizontal_overflow: false, h1_visible: true,
+  primary_cta_visible: true, numeric primary_cta_bottom_px, numeric
+  contact_width_px and form_width_px, and positive integer field_count.
+  Values must be measured, not invented. A blocked or incomplete browser
+  check stays BLOCKED/UNVERIFIED/PARTIAL; never fill missing measurements to
+  force a pass.
+- quality_dimensions must be an object with functional, visual, and
+  experience; each is an object with an allowed status and non-empty evidence
+  string. Plain strings are invalid.
+- improvement_log must be an array. Every non-PASS/non-NOT_REQUIRED check,
+  viewport shortcoming, and quality-dimension shortcoming must have an
+  actionable matching entry using the normalized candidate slot and exact
+  check name where applicable. PARTIAL with shortcomings cannot have an
+  empty log.
+
+The current adapter supports selected legacy aliases, but do not depend on
+aliases when the canonical representation above can be emitted directly.
+Normalization is in-memory only: never serialize adapter-mutated data back
+over the worker's original report.
+
+### Execute the exact verifier locally before publication
+
+After the three HTML files and final serialized native-qa.json are saved in
+one local run directory, run the exact fetched verifier validation function
+against those files. From the temporary working directory containing the
+fetched modules, use this pattern (substitute actual UUIDs, source URL, and
+local run directory):
+
+~~~python
+from pathlib import Path
+from chatgpt_worker.scripts.build_evidence_artifact import _read_json, _validate_qa
+
+run_dir = Path("/absolute/path/to/final-four-file-run")
+_, qa = _read_json(run_dir / "native-qa.json", "worker native-qa.json")
+_validate_qa(
+    qa,
+    "ACTUAL-JOB-UUID",
+    "ACTUAL-LOCK-UUID",
+    "https://actual-assigned-source.example",
+    run_dir,
+)
+print("CURRENT VERIFIER ACCEPTED THIS FOUR-FILE REPORT")
+~~~
+
+This must execute successfully with no exception. It invokes the same
+normalization and report/HTML validation used by the Actions evidence
+builder, including timestamp, runtime profile, top-level and per-candidate
+delivery-safety evidence, browser-matrix geometry, byte counts/digests,
+template attribution, standalone HTML policy, structured quality dimensions,
+and improvement-log completeness. The report parser must reject duplicate
+JSON keys. Run the fetched regression suite as an additional check:
+
+~~~bash
+python -m unittest chatgpt_worker.test_qa_compat -v
+~~~
+
+Do not treat a passing unit suite as a substitute for validating this exact
+customer report and these exact three HTML files. Do not treat a hand-written
+schema check as a substitute for the exact verifier call.
+
+If validation fails, fix the local report or candidate only when the actual
+candidate is defective, then recompute all affected digests and rerun the
+entire gate. Do not create Git blobs, a tree, a commit, or a nonce while any
+compatibility error remains. Only after both the exact-report validation and
+applicable regression suite pass may the worker publish the four files
+together in the single atomic checkpoint.
+
+If the exact current verifier accepts the report locally but Actions rejects
+the same supported representation, classify the failure from the validator
+log as a verifier defect. Preserve all four committed blob identities, fix
+the adapter and add a regression test for that exact representation, require
+the regression workflow to pass, then revalidate the existing checkpoint
+only after live assignment/lock ownership is confirmed and fresh nonce
+authorization is established. Never regenerate sound HTML or rewrite a
+valid published QA report merely to accommodate an adapter bug.
 
 
 ### Explicit same-customer retry handling
