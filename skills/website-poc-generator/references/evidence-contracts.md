@@ -275,10 +275,17 @@ verifier contract requires:
   `delivery_status: "VERIFIED"`; exact `byte_count` and `sha256`;
   candidate checks; and structured `quality_dimensions`.
 - Each candidate's `checks` array contains a `delivery_safety` record
-  with `status: "PASS"` and non-empty `summary`. The summary must
-  explicitly support truthful source-grounded content, safe contact actions,
-  and no upload/file-upload controls. This candidate-local summary is
-  required; top-level checks alone are insufficient.
+  with `status: "PASS"` and non-empty `summary`. **The production
+  normalizer currently performs literal, case-insensitive substring checks:
+  the summary must contain `truthful`, `safe contact`, and either
+  `no upload` or `no file upload`.** The summary must also truthfully
+  support source-grounded content, safe contact actions, and absence of
+  upload/file-upload controls. Example wording, adapted only when factually
+  supported: "Truthful source-grounded content is supported by verified
+  sources. Safe contact actions are limited to the verified phone link.
+  No upload controls or file-upload flows are present." This
+  candidate-local summary is required; top-level checks alone are
+  insufficient.
 - Each candidate's `checks` array contains
   `standalone_dependency_free_html` with `status: "PASS"` and either:
   (a) a `summary` explicitly stating there is one embedded stylesheet, no
