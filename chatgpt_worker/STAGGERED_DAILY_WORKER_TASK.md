@@ -34,6 +34,7 @@ recurring task.
    - `skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md`
    - `skills/website-poc-generator/references/worker-lock-protocol.md`
    - `skills/website-poc-generator/references/recovery-procedures.md`
+   - `skills/website-poc-generator/references/source-research.md`
 
    Verify the resolved commit and each fetched file's exact repository path
    and blob SHA against that commit's complete Git tree. If the connector
