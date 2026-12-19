@@ -182,6 +182,16 @@ The worker creates exactly four publication files in the same lock-scoped result
 
 The worker generates native-qa.json from the exact final saved candidate bytes and QA actually performed. It includes the three candidate byte counts and SHA-256 values, the job and current lock identity, QA status, actual check outcomes, and an actionable improvement_log for every failed, blocked, unverified, or unmet quality finding. A PARTIAL report must not have an empty improvement_log when shortcomings exist. Do not claim PASS for checks that did not run and pass. The report is a worker deliverable; no separate GitHub Action is needed to create it.
 
+**Exact template-attribution pre-publication gate (all three HTML files):**
+Before publication, inspect the actual saved HTML bytes for each candidate independently. The required HTML attribution comment must begin with the literal, template-specific prefix:
+- Forty: `<!-- Template attribution: HTML5 UP, Forty`
+- Landed: `<!-- Template attribution: HTML5 UP, Landed`
+- Story: `<!-- Template attribution: HTML5 UP, Story`
+
+The same HTML comment must also contain the exact strings `Creative Commons Attribution 3.0 Unported`, `https://creativecommons.org/licenses/by/3.0/`, and `No endorsement implied.`. A comment that merely mentions HTML5 UP or contains equivalent attribution in different wording is not compliant with the Actions check. A CSS comment does not substitute for the required HTML comment. Do not rely on visual review, a general attribution checklist, or a prior template/source note.
+
+Implement this as a deterministic local string/pattern check against each final saved candidate, using its assigned slot/template; report the exact missing prefix or phrase. If any candidate fails, repair only its attribution comment, then rerun the check across all three final files. After any HTML edit, recalculate that candidate's byte count and SHA-256 and update the report. Confirm the committed read-back HTML still contains the correct exact prefix and required phrases before nonce handoff. Do not publish or signal while any candidate fails this gate. Do not add a failure to improvement_log as a substitute for correcting this mandatory template-attribution requirement.
+
 **Mandatory pre-publication improvement-log reconciliation (hard gate):**
 Do not write the improvement_log while QA checks are still being discovered.
 First finish QA and all report normalization, then build a required-entry
