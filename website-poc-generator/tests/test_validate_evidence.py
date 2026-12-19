@@ -56,7 +56,7 @@ def make_package(root: Path, slots: tuple[int, ...] = (1, 2, 3)) -> None:
 
     slot_map = {1: ("forty", "Forty"), 2: ("landed", "Landed"), 3: ("story", "Story")}
     for slot in slots:
-        slug, template = slot_map[slot]:
+        slug, template = slot_map[slot]
         candidate_id = f"{slug}-attempt-1"
         candidate_ids.append(candidate_id)
         html_path = root / f"candidate-{slug}.html"
