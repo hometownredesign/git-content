@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from chatgpt_worker.qa_compat import normalize_current_report, validate_worker_report_created_at
 from chatgpt_worker.queue import complete
+from chatgpt_worker.scripts.handoff_completed_jobs import build_assignment
 from datetime import datetime, timedelta, timezone
 from chatgpt_worker.scripts.build_evidence_artifact import (
     EvidenceError, _validate_candidate_assignment, _validate_qa, _validate_runtime_profile,
@@ -288,6 +289,31 @@ class QACompatibilityTests(unittest.TestCase):
                   "candidates": candidates}
         with self.assertRaisesRegex(Exception, "Forty and Story"):
             complete(job, lock, now, result)
+
+    def test_handoff_assignment_accepts_two_or_three_candidate_artifacts(self):
+        for slots in (("forty", "story"), ("forty", "landed", "story")):
+            artifacts = {}
+            candidate_records = {}
+            for slot in slots:
+                template = slot.title()
+                filename = f"candidate-{slot}.html"
+                payload = _html(template)
+                artifacts[slot] = payload
+                candidate_records[slot] = {
+                    "filename": filename, "delivery_status": "VERIFIED",
+                    "bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
+                }
+            job = {
+                "job_id": JOB_ID,
+                "row": {"business": "Example Company", "website": "https://example.com/"},
+                "result": {"qa_status": "PARTIAL", "delivery_status": "VERIFIED",
+                           "artifact_commit": "a" * 40, "run_path": "results/example/run-fixture",
+                           "candidates": candidate_records},
+            }
+            assignment, files = build_assignment(job, artifacts, "123456-123456789012345678")
+            expected = {"1", "3"} if len(slots) == 2 else {"1", "2", "3"}
+            self.assertEqual(set(assignment["candidates"]), expected)
+            self.assertEqual(set(files), {f"concept-{number}.html" for number in expected})
 
     def test_runtime_profile_allowlist_and_template_assignment(self):
         for profile in ("chatgpt_native", "browser_github_limited"):

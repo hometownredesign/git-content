@@ -7,6 +7,10 @@ on:
       - "chatgpt_worker/qa_compat.py"
       - "chatgpt_worker/scripts/build_evidence_artifact.py"
       - "chatgpt_worker/test_qa_compat.py"
+      - "chatgpt_worker/queue.py"
+      - "chatgpt_worker/git_store.py"
+      - "chatgpt_worker/scripts/handoff_completed_jobs.py"
+      - "chatgpt_worker/scripts/finalize_verified_job.py"
       - ".github/workflows/qa-compat-regression.yml"
   pull_request:
     branches: [chatgpt-worker]
