@@ -248,6 +248,18 @@ class QACompatibilityTests(unittest.TestCase):
                 (root / candidate["filename"]).write_bytes(_html(template))
             _validate_qa(report, JOB_ID, LOCK_ID, "https://example.com/", root)
 
+    def test_builder_accepts_forty_and_story_without_landed(self):
+        report = _report()
+        report["candidate_results"] = [
+            item for item in report["candidate_results"] if item["slot_id"] != "Landed"
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for candidate in report["candidate_results"]:
+                template = candidate["template"]["name"]
+                (root / candidate["filename"]).write_bytes(_html(template))
+            _validate_qa(report, JOB_ID, LOCK_ID, "https://example.com/", root)
+
     def test_runtime_profile_allowlist_and_template_assignment(self):
         for profile in ("chatgpt_native", "browser_github_limited"):
             self.assertEqual(_validate_runtime_profile({"runtime_profile": profile}), profile)
