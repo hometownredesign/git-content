@@ -311,9 +311,12 @@ class QACompatibilityTests(unittest.TestCase):
                            "candidates": candidate_records},
             }
             assignment, files = build_assignment(job, artifacts, "123456-123456789012345678")
-            expected = {"1", "3"} if len(slots) == 2 else {"1", "2", "3"}
+            expected = {"1", "2"} if len(slots) == 2 else {"1", "2", "3"}
             self.assertEqual(set(assignment["candidates"]), expected)
             self.assertEqual(set(files), {f"concept-{number}.html" for number in expected})
+            templates = {number: item["template_id"] for number, item in assignment["candidates"].items()}
+            self.assertEqual(templates, {"1": "forty", "2": "story"} if len(slots) == 2
+                             else {"1": "forty", "2": "landed", "3": "story"})
 
     def test_runtime_profile_allowlist_and_template_assignment(self):
         for profile in ("chatgpt_native", "browser_github_limited"):

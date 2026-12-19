@@ -25,6 +25,16 @@ from chatgpt_worker.queue import QueueConflict  # noqa: E402
 PRIVATE_REPOSITORY = "https://github.com/hometownredesignsites/git-content-private.git"
 PRIVATE_BRANCH = "chatgpt-worker"
 SLOTS = (("forty", "1"), ("landed", "2"), ("story", "3"))
+
+
+def assignment_slots(artifacts: dict[str, bytes]) -> tuple[tuple[str, str], ...]:
+    """Compact new Forty/Story batches; preserve the numbered legacy trio."""
+    names = frozenset(artifacts)
+    if names == frozenset({"forty", "story"}):
+        return (("forty", "1"), ("story", "2"))
+    if names == frozenset({"forty", "landed", "story"}):
+        return SLOTS
+    raise QueueConflict("The completed job must contain Forty and Story; Landed is optional.")
 SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 BATCH_RE = re.compile(r"[0-9]+-[0-9]+")
 
@@ -91,8 +101,7 @@ def build_assignment(job: dict[str, Any], artifacts: dict[str, bytes], batch_id:
         raise ValueError("The completed job has no result or source row.")
     if result.get("qa_status") not in {"PASS", "PARTIAL"} or result.get("delivery_status") != "VERIFIED":
         raise QueueConflict("Only verified PASS or PARTIAL jobs may be handed off.")
-    if frozenset(artifacts) not in {frozenset({"forty", "story"}), frozenset({"forty", "landed", "story"})}:
-        raise QueueConflict("The completed job must contain Forty and Story; Landed is optional.")
+    slots = assignment_slots(artifacts)
     company = str(row.get("business") or row.get("company") or "").strip()
     website = str(row.get("website") or "").strip()
     if not company or not website:
@@ -112,7 +121,7 @@ def build_assignment(job: dict[str, Any], artifacts: dict[str, bytes], batch_id:
         raise QueueConflict("Candidate verification records do not match the delivered candidate set.")
     candidates = {}
     files = {}
-    for slot, number in SLOTS:
+    for slot, number in slots:
         if slot not in artifacts:
             continue
         record = records.get(slot)
@@ -127,6 +136,7 @@ def build_assignment(job: dict[str, Any], artifacts: dict[str, bytes], batch_id:
                 or not payload.lstrip().lower().startswith((b"<!doctype html", b"<html"))):
             raise QueueConflict("A candidate does not match its verified delivery record.")
         candidates[number] = {
+            "template_id": slot,
             "input_file": f"concept-{number}.html",
             "source_candidate": (run_path / filename).as_posix(),
             "source_run": source_job_id,
