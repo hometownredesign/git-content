@@ -68,7 +68,10 @@ def make_package(root: Path, slots: tuple[int, ...] = (1, 2, 3)) -> None:
             'aria-expanded="false" aria-label="Open navigation">'
             '<span aria-hidden="true"></span><span aria-hidden="true"></span>'
             '<span aria-hidden="true"></span></button><nav id="mobile-nav" hidden></nav></header>'
-            '<main><h1>Fixture</h1></main></body></html>',
+            '<main><section class="hero"><img src="https://example.test/hero.jpg" alt="Hero fixture"></section>'
+            '<section id="services"><h2>Services</h2><img src="https://example.test/services.jpg" alt="Services fixture"></section>'
+            '<section id="projects"><h2>Projects</h2><img src="https://example.test/projects.jpg" alt="Projects fixture"></section>'
+            '</main></body></html>',
             encoding="utf-8",
         )
         raw = html_path.read_bytes()
@@ -170,13 +173,16 @@ def make_package(root: Path, slots: tuple[int, ...] = (1, 2, 3)) -> None:
         record("image-review.json", {
             "record_type": "image_review", "html_sha256": digest,
             "status": "PASS", "images": [{
-                "url": "https://example.test/hero.jpg", "relevant": True,
-                "crop_ok": True, "alt_accurate": True, "observed_subject": "Deck",
-                "source_width": 2880, "source_height": 1800,
+                "url": url, "relevant": True, "crop_ok": True, "alt_accurate": True,
+                "observed_subject": "Fixture photo", "source_width": 2880, "source_height": 1800,
                 "requested_width": 2880, "rendered_css_width": 1440,
                 "resolution_status": "PASS",
-                "resolution_finding": "Source width supports desktop hero at 2x density.",
-            }], "missing_image_urls": [], "issues": [],
+                "resolution_finding": "Source width supports the rendered image at 2x density.",
+            } for url in (
+                "https://example.test/hero.jpg",
+                "https://example.test/services.jpg",
+                "https://example.test/projects.jpg",
+            )], "missing_image_urls": [], "issues": [],
         })
         scorecard = {
             "is_advisory": True,
