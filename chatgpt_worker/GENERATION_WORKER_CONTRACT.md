@@ -2,7 +2,7 @@
 
 ## Purpose and scope
 
-The worker creates exactly three independent website candidates for the one
+The worker creates two standard independent website candidates (Forty and Story) for the one
 customer assigned in
 `git-content-private:chatgpt-worker/private_automation/queue/generation/current-todo/assignment.json`.
 The public dispatcher selects the customer. A worker processes only that live
@@ -12,6 +12,10 @@ This contract defines the worker's orchestration boundaries and identifies
 the authoritative procedure for each operational concern. It intentionally
 does not duplicate lock mechanics, upload mechanics, digest handling, retry
 logic, or interruption-recovery steps.
+
+## Candidate-set transition
+
+Landed is being phased out. New jobs contain Forty and Story only. Landed remains an optional third candidate for legacy assignments. The only valid sets are Forty + Story and Forty + Landed + Story. Generate, recover, QA, publish, and validate exactly the candidates present in the live assignment; do not require or synthesize Landed when absent.
 
 ## Document authority
 
@@ -41,7 +45,7 @@ pointers or high-level sequence elsewhere.
    Missing local files are not proof of missing remote candidates. Generate only
    slots proven absent from both verified local storage and the complete remote
    tree; preserve every existing candidate blob identity.
-6. Generate only genuinely missing Forty, Landed, or Story slots using the
+6. Generate only genuinely missing Forty or Story slots, plus Landed only when it is present in the assignment using the
    generator skill, then QA all final candidate bytes (including recovered
    candidates).
 7. Run available native QA against the exact final candidate bytes and make
@@ -49,9 +53,9 @@ pointers or high-level sequence elsewhere.
    final candidate bytes; unresolved non-safety findings produce PARTIAL, not
    a delivery stop.
 8. Generate and validate native-qa.json locally from the final candidate bytes,
-   then publish all three candidate HTML files and native-qa.json together in
-   one tree/commit using the evidence contract. Read back and verify all four
-   files before authorizing the public nonce.
+   then publish all assigned candidate HTML files and native-qa.json together in
+   one tree/commit using the evidence contract. Read back and verify every
+   published file before authorizing the public nonce.
 9. Attempt best-effort deletion of temporary Files Library staging folders/files
    created for this production transfer. Record any 401/403, timeout, deletion
    error, or unconfirmed result in the local checkpoint as PENDING or FAILED.
@@ -63,7 +67,7 @@ pointers or high-level sequence elsewhere.
    `worker-evidence-ready` branch. That signal contains no customer data; its
    push is the configured GitHub Actions workflow trigger. Do not call an
    Actions workflow-dispatch API or otherwise operate the workflow.
-11. GitHub Actions independently validates the four-file commit and worker QA
+11. GitHub Actions independently validates the candidate-and-QA commit and worker QA
    report, creates the manifest/evidence package in its own workspace, and
    uploads that package as a seven-day Actions artifact. A distinct finalizer
    Actions job downloads that artifact, revalidates the live assignment and
@@ -144,7 +148,7 @@ read-only gate cannot be completed.
 
 A local-only simulation may use the private simulation schema and a reachable,
 non-customer business website. It writes only to a fresh local output folder,
-requires `native_qa_status: PASS`, and verifies all three candidate digests.
+requires `native_qa_status: PASS`, and verifies every submitted candidate digest.
 It does not acquire the production lock, read or change production jobs, write
 to production results/evidence refs, or send the public nonce.
 
@@ -152,9 +156,9 @@ to production results/evidence refs, or send the public nonce.
 ## End-to-end completion invariant
 
 Candidate publication is not completion. The worker generates native-qa.json
-and publishes it in the same commit as the three candidate HTML files. The
+and publishes it in the same commit as the submitted candidate HTML files. The
 worker verifies exact decoded bytes, byte counts, SHA-256 values, and Git blob IDs
-for all four files; native-qa.json additionally passes duplicate-key-safe
+for every published file; native-qa.json additionally passes duplicate-key-safe
 parsing, semantic equality, report schema, job/lock identity, candidate
 references, and improvement-log completeness. Production-transfer Files Library staging cleanup is best-effort housekeeping,
 recorded separately, and never a prerequisite for the final live assignment/lock
@@ -164,7 +168,7 @@ The worker's production-write responsibility ends at the authorized
 nonce handoff. Afterward, it may only observe the matching Actions run
 read-only and perform the bounded validator-directed checkpoint repair
 defined in the evidence contract. GitHub Actions—not the worker—independently
-certifies the exact four-file publication,
+certifies the exact candidate-and-QA publication,
 validates the worker-authored QA report, and confirms the report's candidate
 digests match the committed HTML. The validator creates the manifest and
 evidence package in its own workspace and uploads that package as a seven-day
@@ -177,7 +181,7 @@ manage Actions artifacts.
 Candidate publication operations are checkpointed independently: blob
 creation, tree creation, commit creation, and branch-ref update. Preserve
 successful returned SHAs and resume from the last verified object. Publish
-all four files in one tree/commit; do not publish the QA report in a second
+all submitted candidate files plus native-qa.json in one tree/commit; do not publish the QA report in a second
 commit or regenerate verified candidates because a later validation step
 failed.
 

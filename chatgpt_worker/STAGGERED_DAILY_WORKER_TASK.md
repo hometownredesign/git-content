@@ -151,7 +151,7 @@ recurring task.
    - [Runtime preflight and tool recovery](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md)
 5. Process the assigned job through the complete authorized lifecycle in the
    generation worker contract: preflight, lock-safe generation and QA,
-   four-file publication, committed-file read-back, optional best-effort Files
+   candidate-and-QA publication, committed-file read-back, optional best-effort Files
    staging cleanup, final ownership revalidation, and one nonce handoff. Do not stop after candidates are generated or committed
    while a required safe phase remains. Pause only for a genuine hard blocker
    (such as lost ownership, an unsafe candidate, unavailable required storage,
