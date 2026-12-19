@@ -252,16 +252,28 @@ Repeat the same audit on the committed read-back report before nonce handoff.
 This is a worker-side consistency audit of the documented contract, not
 permission to execute or recreate the production Actions validator.
 
-For template attribution, inspect each saved HTML comment directly. The
-canonical comment must begin `<!-- Template attribution: HTML5 UP, {Template}`
-with the assigned template name (Forty, Landed, or Story), and include the
-exact phrases `Creative Commons Attribution 3.0 Unported`,
-`https://creativecommons.org/licenses/by/3.0/`, and `No endorsement implied.`.
-A differently worded comment may truthfully document attribution but does not
-pass the current Actions `template_attribution_comments` check. If existing
-HTML is intentionally preserved, report that check as FAIL and add a matching
-actionable improvement_log entry; do not change the validator or claim PASS
-merely because a different attribution comment exists.
+For template attribution, inspect the actual saved HTML bytes in each candidate
+independently. The required HTML comment (not merely a CSS comment) must begin
+with the exact template-specific literal prefix:
+- Forty: `<!-- Template attribution: HTML5 UP, Forty`
+- Landed: `<!-- Template attribution: HTML5 UP, Landed`
+- Story: `<!-- Template attribution: HTML5 UP, Story`
+
+That same HTML comment must contain the exact strings
+`Creative Commons Attribution 3.0 Unported`,
+`https://creativecommons.org/licenses/by/3.0/`, and
+`No endorsement implied.`. Merely mentioning HTML5 UP, placing equivalent wording
+in a differently formatted comment, or placing attribution only in CSS does
+not satisfy the Actions `template_attribution_comments` check.
+
+Run a deterministic local string/pattern check on all three final saved HTML
+files before publication and again on committed read-back. Report the exact
+missing prefix or phrase. If any candidate fails, repair only its attribution
+comment, then rerun the check across all three candidates. Recalculate that
+candidate's byte count and SHA-256 and update native-qa.json after any HTML
+edit. This is a mandatory delivery-contract check: do not publish or send a
+nonce while it fails, and do not treat an improvement_log entry as a substitute
+for fixing the required attribution. Do not change or weaken the validator.
 
 The report requirements below are the worker's canonical publication
 contract. Emit the canonical shape and preserve actual evidence. GitHub
