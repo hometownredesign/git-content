@@ -281,7 +281,7 @@ submitted candidate HTML files.
 
 The required sequence is: generate and safety-check candidates; complete
 available QA; generate and validate native-qa.json; publish all submitted candidate files and native-qa.json
-together; read back and verify all four; optionally clean up temporary Files
+together; read back and verify every submitted candidate and the QA report; optionally clean up temporary Files
 staging on a best-effort basis; revalidate live assignment/lock; send the nonce
 once; confirm verifier completion from the authoritative job record.
 
@@ -679,8 +679,8 @@ SHA-256 values, delivery-safety checks, and improvement_log. It publishes
 candidate-forty.html and candidate-story.html plus native-qa.json together; include candidate-landed.html only when assigned in one tree/commit in the assigned private results
 directory on `hometownredesignsites/git-content-private:chatgpt-worker`.
 Never publish worker deliverables or verifier evidence to a private `temp` branch. The verifier keeps its evidence package in the Actions workspace and uploads it as a seven-day GitHub Actions artifact.
-Verify all returned blob IDs; require exact read-back bytes for the three
-HTML files and semantic JSON read-back for `native-qa.json` before sending the nonce.
+Verify all returned blob IDs; require exact read-back bytes for every submitted
+HTML file and semantic JSON read-back for `native-qa.json` before sending the nonce.
 
 The post-nonce GitHub Actions validation job independently checks the worker QA report and submitted candidate files from the pinned private results commit. It validates the report, compares each candidate's actual byte count and SHA-256 with the report, certifies delivery safety and improvement-log completeness, records the QA report's own byte count/SHA-256 in the evidence manifest, and uploads the evidence package as a seven-day Actions artifact. A distinct downstream finalizer Actions job downloads that artifact, rechecks its manifest and metadata, confirms the private branch still matches the validated commit, independently revalidates the live assignment and lock, and completes the fenced job. The worker does not create, upload, or manage the artifact or call an Actions dispatch API. After nonce publication, it may make bounded read-only observations of the exact matching Actions run, job status, annotations, and validator logs, solely to follow the bounded self-repair procedure in the evidence contract. Its only workflow trigger is the authorized opaque nonce update to `signal.json` on the existing `worker-evidence-ready` branch.
 
