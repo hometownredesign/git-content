@@ -11,6 +11,8 @@ on:
       - "chatgpt_worker/git_store.py"
       - "chatgpt_worker/scripts/handoff_completed_jobs.py"
       - "chatgpt_worker/scripts/finalize_verified_job.py"
+      - "website-poc-generator/validate_evidence.py"
+      - "website-poc-generator/tests/test_validate_evidence.py"
       - ".github/workflows/qa-compat-regression.yml"
   pull_request:
     branches: [chatgpt-worker]
@@ -35,3 +37,5 @@ jobs:
           python-version: "3.12"
       - name: Run QA compatibility regression tests
         run: python -m unittest chatgpt_worker.test_qa_compat -v
+      - name: Run evidence validator regression tests
+        run: python -m unittest discover -s website-poc-generator/tests -p "test_validate_evidence.py" -v

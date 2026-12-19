@@ -44,7 +44,7 @@ def png_bytes(width: int, height: int) -> bytes:
     )
 
 
-def make_package(root: Path) -> None:
+def make_package(root: Path, slots: tuple[int, ...] = (1, 2, 3)) -> None:
     evidence = root / "evidence"
     evidence.mkdir(parents=True)
     base = {"schema_version": "1.0", "run_id": "fixture-run", "created_at": NOW}
@@ -54,7 +54,9 @@ def make_package(root: Path) -> None:
     attempts = []
     assignments = []
 
-    for slot, slug, template in ((1, "forty", "Forty"), (2, "landed", "Landed"), (3, "story", "Story")):
+    slot_map = {1: ("forty", "Forty"), 2: ("landed", "Landed"), 3: ("story", "Story")}
+    for slot in slots:
+        slug, template = slot_map[slot]:
         candidate_id = f"{slug}-attempt-1"
         candidate_ids.append(candidate_id)
         html_path = root / f"candidate-{slug}.html"
@@ -214,7 +216,7 @@ def make_package(root: Path) -> None:
             "evidence_path": f"evidence/{candidate_id}/final-status.json",
         })
         attempts.append({
-            "attempt_number": slot, "batch_number": 1, "batch_attempt_number": slot,
+            "attempt_number": len(attempts) + 1, "batch_number": 1, "batch_attempt_number": len(attempts) + 1,
             "candidate_id": candidate_id, "candidate_path": relative_html,
             "slot": slot, "template": template, "template_signature_id": template.lower(),
             "status": "PASS", "delivery_status": "VERIFIED", "qualifies_as_pass": True, "failed_check_ids": [],
@@ -236,11 +238,11 @@ def make_package(root: Path) -> None:
     (evidence / "index.md").write_text("Test fixture evidence index.", encoding="utf-8")
     write_json(evidence / "candidate-ledger.json", {
         **base, "record_type": "candidate_ledger", "candidate_id": None,
-        "execution_mode": "skill", "target_passing_slots": 3, "target_delivery_slots": 3,
+        "execution_mode": "skill", "target_passing_slots": len(slots), "target_delivery_slots": len(slots),
         "initial_attempt_limit": 3, "continuation_attempt_limit": 3,
-        "max_total_attempts": 6, "attempts_used": 3, "batch_attempts": [3, 0],
-        "delivery_status": "VERIFIED", "delivered_count": 3, "delivered_slots": passing_slots,
-        "quality_incomplete_slots": [], "passing_count": 3, "passing_slots": passing_slots, "missing_slots": [],
+        "max_total_attempts": 6, "attempts_used": len(slots), "batch_attempts": [len(slots), 0],
+        "delivery_status": "VERIFIED", "delivered_count": len(slots), "delivered_slots": passing_slots,
+        "quality_incomplete_slots": [], "passing_count": len(slots), "passing_slots": passing_slots, "missing_slots": [],
         "continuation": {"eligible": False, "reason": "All slots passed."},
         "terminal_status": "PASS", "attempts": attempts,
     })
@@ -272,6 +274,12 @@ class ValidateEvidenceTests(unittest.TestCase):
         audit = Audit(root)
         audit.validate()
         return audit
+
+    def test_complete_two_slot_package_passes_without_landed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_package(root, slots=(1, 3))
+            self.assertEqual([], self.run_audit(root).errors)
 
     def test_complete_three_slot_package_passes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
