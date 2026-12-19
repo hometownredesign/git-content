@@ -2,7 +2,7 @@
 """Validate standalone HTML candidates for the Website POC Generator.
 
 Usage:
-  python validate_candidates.py candidate-forty.html candidate-landed.html candidate-story.html
+  python validate_candidates.py candidate-forty.html candidate-story.html [candidate-landed.html]
 
 Uses only the Python standard library. These checks are structural heuristics,
 not a substitute for browser rendering, accessibility testing, or visual QA.

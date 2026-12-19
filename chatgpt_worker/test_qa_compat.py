@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from chatgpt_worker.qa_compat import normalize_current_report, validate_worker_report_created_at
+from chatgpt_worker.queue import complete
+from datetime import datetime, timedelta, timezone
 from chatgpt_worker.scripts.build_evidence_artifact import (
     EvidenceError, _validate_candidate_assignment, _validate_qa, _validate_runtime_profile,
 )
@@ -259,6 +261,33 @@ class QACompatibilityTests(unittest.TestCase):
                 template = candidate["template"]["name"]
                 (root / candidate["filename"]).write_bytes(_html(template))
             _validate_qa(report, JOB_ID, LOCK_ID, "https://example.com/", root)
+
+    def test_queue_completion_accepts_two_or_three_candidates(self):
+        now = datetime.now(timezone.utc)
+        for slots in (("forty", "story"), ("forty", "landed", "story")):
+            candidates = {
+                slot: {"filename": f"candidate-{slot}.html", "delivery_status": "VERIFIED",
+                       "qa_status": "PASS", "bytes": 10, "sha256": "a" * 64}
+                for slot in slots
+            }
+            job = {"job_id": JOB_ID, "status": "assigned"}
+            lock = {"job_id": JOB_ID, "lock_id": LOCK_ID,
+                    "expires_at_utc": (now + timedelta(hours=1)).isoformat()}
+            result = {"lock_id": LOCK_ID, "qa_status": "PASS", "delivery_status": "VERIFIED",
+                      "candidates": candidates}
+            self.assertEqual(complete(job, lock, now, result)["status"], "completed")
+
+    def test_queue_completion_rejects_incomplete_candidate_sets(self):
+        now = datetime.now(timezone.utc)
+        candidates = {"forty": {"filename": "candidate-forty.html", "delivery_status": "VERIFIED",
+                                "qa_status": "PASS", "bytes": 10, "sha256": "a" * 64}}
+        job = {"job_id": JOB_ID, "status": "assigned"}
+        lock = {"job_id": JOB_ID, "lock_id": LOCK_ID,
+                "expires_at_utc": (now + timedelta(hours=1)).isoformat()}
+        result = {"lock_id": LOCK_ID, "qa_status": "PASS", "delivery_status": "VERIFIED",
+                  "candidates": candidates}
+        with self.assertRaisesRegex(Exception, "Forty and Story"):
+            complete(job, lock, now, result)
 
     def test_runtime_profile_allowlist_and_template_assignment(self):
         for profile in ("chatgpt_native", "browser_github_limited"):
