@@ -53,7 +53,7 @@ defect.
   choice with defensible provenance, or an intentional image-free treatment,
   supports the brand. FAIL: knowingly unrelated imagery, a stretched
   thumbnail, unsupported claims about unseen pixels, or three near-identical
-  layouts with different palettes.
+  layouts with their assigned palettes; two templates may intentionally share the same palette.
 
 ### Experience quality
 
