@@ -2013,8 +2013,11 @@
         },
         "target_passing_slots": {
           "type": "integer",
-          "const": 3,
-          "description": "Quality-PASS target; it does not gate safe candidate delivery or continuation."
+          "description": "Target number of quality-passing slots: Forty and Story, with Landed optional.",
+          "enum": [
+            2,
+            3
+          ]
         },
         "initial_attempt_limit": {
           "type": "integer",
