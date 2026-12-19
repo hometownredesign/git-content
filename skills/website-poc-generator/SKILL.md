@@ -20,6 +20,7 @@ following complete instruction set pinned to that same commit:
 - `skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md`
 - `skills/website-poc-generator/references/worker-lock-protocol.md`
 - `skills/website-poc-generator/references/recovery-procedures.md`
+- `skills/website-poc-generator/references/source-research.md`
 
 Verify each exact path and blob SHA against the complete Git tree for the
 resolved commit. Follow the fetched files, not cached skill text, an installed
