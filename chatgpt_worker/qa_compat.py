@@ -192,7 +192,7 @@ def normalize_current_report(qa: dict[str, object]) -> None:
             "no_unsafe_forms_or_file_uploads", "no_unsupported_forms_or_file_uploads"),
         "standalone_html_document_integrity": ("standalone_html_document_integrity",),
     }
-    all_safe = len(records) == 3 and isinstance(qa.get("delivery_safety"), dict) and qa["delivery_safety"].get("status") == "PASS"
+    all_safe = len(records) in (2, 3) and isinstance(qa.get("delivery_safety"), dict) and qa["delivery_safety"].get("status") == "PASS"
     delivery_errors: list[str] = []
 
     for record in records:

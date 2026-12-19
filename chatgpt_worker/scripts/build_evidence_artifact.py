@@ -233,8 +233,8 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
     if qa_status == "PARTIAL" and not improvement_log:
         raise EvidenceError("PARTIAL requires a non-empty improvement_log")
     records = qa.get("candidate_results")
-    if not isinstance(records, list) or len(records) != 3:
-        raise EvidenceError("candidate_results must contain exactly three entries")
+    if not isinstance(records, list) or len(records) not in (2, 3):
+        raise EvidenceError("candidate_results must contain Forty and Story, with Landed optional")
     seen: set[str] = set()
     for record in records:
         if not isinstance(record, dict):
@@ -449,10 +449,11 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                 raise EvidenceError(
                     f"{slot} has a failed viewport without a browser QA improvement_log entry"
                 )
-    if seen != set(FINAL_FILES):
-        raise EvidenceError("candidate_results must contain Forty, Landed, and Story exactly once")
+    allowed_sets = {frozenset({"forty", "story"}), frozenset(FINAL_FILES)}
+    if frozenset(seen) not in allowed_sets:
+        raise EvidenceError("candidate_results must contain Forty and Story, optionally Landed, exactly once")
     if qa_status == "PASS" and any(record.get("status") != "PASS" for record in records):
-        raise EvidenceError("overall PASS requires all three candidate results to pass")
+        raise EvidenceError("overall PASS requires every submitted candidate result to pass")
 
 def _iso_utc(value: datetime) -> str:
     return value.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")

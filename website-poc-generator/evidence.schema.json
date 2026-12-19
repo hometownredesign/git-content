@@ -2325,8 +2325,11 @@
         },
         "target_delivery_slots": {
           "type": "integer",
-          "const": 3,
-          "description": "Required number of delivery-safe candidate slots for a completed PASS or PARTIAL delivery."
+          "description": "Required number of delivery-safe candidate slots: Forty and Story, with Landed optional.",
+          "enum": [
+            2,
+            3
+          ]
         }
       },
       "required": [

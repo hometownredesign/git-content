@@ -261,3 +261,15 @@ class QACompatibilityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OptionalLandedCompatibilityTests(unittest.TestCase):
+    def test_two_candidate_report_is_retained_without_synthetic_landed(self) -> None:
+        qa = {"candidate_results": [
+            {"slot_id": "forty", "delivery_status": "UNVERIFIED", "checks": []},
+            {"slot_id": "story", "delivery_status": "UNVERIFIED", "checks": []},
+        ]}
+        normalize_current_report(qa)
+        self.assertEqual([item["slot_id"] for item in qa["candidate_results"]], ["forty", "story"])
+        self.assertNotIn("landed", [item["slot_id"] for item in qa["candidate_results"]])
+
