@@ -200,11 +200,14 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "minItems": 2,
+          "maxItems": 3,
+          "uniqueItems": true
         },
         "deliverables": {
           "type": "object",
-          "minProperties": 0,
+          "minProperties": 2,
           "maxProperties": 3,
           "propertyNames": {
             "pattern": "^candidate-(forty|landed|story)\\.html$"
@@ -259,7 +262,11 @@
               "candidate_id"
             ],
             "additionalProperties": true
-          }
+          },
+          "required": [
+            "candidate-forty.html",
+            "candidate-story.html"
+          ]
         },
         "evidence_index": {
           "type": "string"
