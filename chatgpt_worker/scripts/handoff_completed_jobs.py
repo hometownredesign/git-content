@@ -91,8 +91,8 @@ def build_assignment(job: dict[str, Any], artifacts: dict[str, bytes], batch_id:
         raise ValueError("The completed job has no result or source row.")
     if result.get("qa_status") not in {"PASS", "PARTIAL"} or result.get("delivery_status") != "VERIFIED":
         raise QueueConflict("Only verified PASS or PARTIAL jobs may be handed off.")
-    if set(artifacts) != {"forty", "landed", "story"}:
-        raise QueueConflict("The completed job does not contain exactly three candidates.")
+    if frozenset(artifacts) not in {frozenset({"forty", "story"}), frozenset({"forty", "landed", "story"})}:
+        raise QueueConflict("The completed job must contain Forty and Story; Landed is optional.")
     company = str(row.get("business") or row.get("company") or "").strip()
     website = str(row.get("website") or "").strip()
     if not company or not website:
@@ -108,9 +108,13 @@ def build_assignment(job: dict[str, Any], artifacts: dict[str, bytes], batch_id:
     records = result.get("candidates")
     if not isinstance(records, dict):
         raise ValueError("The completed job has no candidate verification records.")
+    if set(records) != set(artifacts):
+        raise QueueConflict("Candidate verification records do not match the delivered candidate set.")
     candidates = {}
     files = {}
     for slot, number in SLOTS:
+        if slot not in artifacts:
+            continue
         record = records.get(slot)
         if not isinstance(record, dict):
             raise ValueError("A candidate verification record is missing.")

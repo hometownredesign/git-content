@@ -14,7 +14,7 @@ from typing import Any, Callable
 from uuid import UUID
 
 from chatgpt_worker.queue import (
-    FINAL_FILES, QueueConflict, complete, make_lock, mark_handed_off, parse_time,
+    FINAL_FILES, QueueConflict, complete, make_lock, mark_handed_off, parse_time, valid_candidate_slots,
     reconcile_sources, reserve_handoff, timestamp,
 )
 
@@ -595,8 +595,8 @@ class GitJobStore:
                 or result_record.get("delivery_status") != "VERIFIED"):
             raise QueueConflict("Completed result has no verified candidate delivery status")
         candidates = result_record.get("candidates")
-        if not isinstance(candidates, dict) or set(candidates) != set(FINAL_FILES):
-            raise QueueConflict("Result must contain exactly Forty, Landed, and Story")
+        if not valid_candidate_slots(candidates):
+            raise QueueConflict("Result must contain Forty and Story, with Landed optional")
         for slot, candidate in candidates.items():
             if (not isinstance(candidate, dict) or candidate.get("filename") != FINAL_FILES[slot]
                     or candidate.get("delivery_status") != "VERIFIED"

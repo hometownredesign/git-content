@@ -90,8 +90,8 @@ def main() -> int:
             raise QueueConflict("QA report does not authorize verified candidate delivery.")
         qa_candidates = {item.get("slot_id"): item for item in qa.get("candidate_results", [])
                          if isinstance(item, dict)}
-        if set(qa_candidates) != set(FINAL_FILES):
-            raise QueueConflict("QA report must describe exactly the three delivered candidate slots.")
+        if frozenset(qa_candidates) not in {frozenset({"forty", "story"}), frozenset(FINAL_FILES)}:
+            raise QueueConflict("QA report must describe Forty and Story, with Landed optional.")
 
         result_slug = job.get("result_slug")
         if not isinstance(result_slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", result_slug):
@@ -99,7 +99,13 @@ def main() -> int:
         resolved_run_path = resolve_run_path(args.private_root, args.job_id, args.lock_id)
         run_path = resolved_run_path.relative_to(args.private_root).as_posix()
         candidate_records = {}
+        present_slots = {slot for slot, filename in FINAL_FILES.items()
+                         if (resolved_run_path / filename).is_file()}
+        if present_slots != set(qa_candidates):
+            raise QueueConflict("The candidate files on the private branch do not match the QA report candidate set.")
         for slot, filename in FINAL_FILES.items():
+            if slot not in qa_candidates:
+                continue
             target = resolved_run_path / filename
             if target.is_symlink() or not target.is_file():
                 raise QueueConflict(f"Uploaded candidate {filename} is missing or unsafe.")

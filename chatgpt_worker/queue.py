@@ -12,6 +12,11 @@ from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 LOCK_TTL = timedelta(minutes=90)
 JOB_NAMESPACE = "https://github.com/hometownredesignsites/git-content-private/chatgpt-worker/"
 FINAL_FILES = {"forty": "candidate-forty.html", "landed": "candidate-landed.html", "story": "candidate-story.html"}
+VALID_CANDIDATE_SETS = {frozenset({"forty", "story"}), frozenset(FINAL_FILES)}
+
+
+def valid_candidate_slots(candidates: Any) -> bool:
+    return isinstance(candidates, dict) and frozenset(candidates) in VALID_CANDIDATE_SETS
 
 
 class QueueConflict(ValueError):
@@ -113,10 +118,10 @@ def complete(job: dict[str, Any], lock: dict[str, Any], now: datetime,
         raise QueueConflict("Candidate delivery integrity has not been verified")
     qa_status = result_record["qa_status"]
     candidates = result_record.get("candidates")
-    if not isinstance(candidates, dict) or set(candidates) != set(FINAL_FILES):
-        raise QueueConflict("Result must contain exactly Forty, Landed, and Story")
-    for slot, filename in FINAL_FILES.items():
-        candidate = candidates[slot]
+    if not valid_candidate_slots(candidates):
+        raise QueueConflict("Result must contain Forty and Story, with Landed optional")
+    for slot, candidate in candidates.items():
+        filename = FINAL_FILES[slot]
         if (not isinstance(candidate, dict) or candidate.get("filename") != filename
                 or candidate.get("delivery_status") != "VERIFIED"
                 or candidate.get("qa_status") not in {"PASS", "PARTIAL"}):
