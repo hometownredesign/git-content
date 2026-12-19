@@ -209,10 +209,48 @@ source-host match; exactly three unique candidate slots and canonical
 filenames; actual candidate byte counts, SHA-256 and Git blob identities;
 delivery-safety attestations supported by the saved HTML; template-specific
 attribution comments; standalone HTML and no-upload requirements; truthful
-QA statuses; structured quality dimensions; and one actionable improvement
-entry for each non-passing named check, failed/incomplete viewport, and
-quality shortcoming. The audit must not guess at undocumented helper
+QA statuses; structured quality dimensions; and complete actionable
+improvement_log coverage. The audit must not guess at undocumented helper
 functions or require local parity with Actions implementation details.
+
+#### Exact improvement-log reconciliation, including synthesized browser checks
+
+The worker must not audit only the check objects it originally authored.
+The compatibility normalizer derives additional named checks from
+browser_matrix before the Actions validator evaluates improvement_log.
+Therefore the worker's required-entry ledger must include both:
+
+1. Every candidate checks[] item with status other than PASS or NOT_REQUIRED,
+   using the exact normalized candidate slot and exact case-sensitive name.
+2. Each browser_matrix result that is missing, invalid, or not PASS, using
+   the exact synthesized name:
+   - desktop: browser_desktop_1440x900
+   - tablet: browser_tablet_contact_768x900
+   - mobile: browser_mobile_390x844
+
+For any candidate with a viewport status other than PASS or non-empty viewport
+errors, the ledger must additionally include
+browser_viewport_and_interaction_matrix. The exact per-viewport entry does
+not replace this aggregate viewport entry, and the aggregate entry does not
+replace the exact per-viewport entry.
+
+Also require at least one actionable candidate-level entry for every slot
+with any other shortcoming (candidate/static status, failures/static_errors,
+or a non-PASS functional, visual, or experience dimension). Do not invent
+check names for quality dimensions: use a truthful dimension-specific
+category/finding and the documented candidate_slot/check convention, while
+ensuring the slot has an entry. Every named non-PASS check must have its own
+exact pair; one generic entry for the slot is never enough.
+
+Build this ledger only after all QA and normalization decisions are final.
+Strictly parse the final serialized native-qa.json with duplicate-key
+rejection, derive the complete required pair set, and compare it with the
+actual improvement_log pairs (candidate_slot, check). Report the missing
+pairs explicitly. Do not publish if any pair is missing. Correct the report,
+serialize and parse it again, and repeat until no required pair is missing.
+Repeat the same audit on the committed read-back report before nonce handoff.
+This is a worker-side consistency audit of the documented contract, not
+permission to execute or recreate the production Actions validator.
 
 For template attribution, inspect each saved HTML comment directly. The
 canonical comment must begin `<!-- Template attribution: HTML5 UP, {Template}`

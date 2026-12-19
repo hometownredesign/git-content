@@ -182,16 +182,49 @@ The worker creates exactly four publication files in the same lock-scoped result
 
 The worker generates native-qa.json from the exact final saved candidate bytes and QA actually performed. It includes the three candidate byte counts and SHA-256 values, the job and current lock identity, QA status, actual check outcomes, and an actionable improvement_log for every failed, blocked, unverified, or unmet quality finding. A PARTIAL report must not have an empty improvement_log when shortcomings exist. Do not claim PASS for checks that did not run and pass. The report is a worker deliverable; no separate GitHub Action is needed to create it.
 
-**Before publishing, enforce exact validator parity for improvement_log:**
-for every candidate checks[] item with status other than PASS or
-NOT_REQUIRED, add a separate log entry using that candidate's exact slot_id
-as candidate_slot and the exact case-sensitive check name as check. A Landed
-failure named exact_saved_bytes_and_static_requirements therefore requires
-that exact check string in a Landed improvement-log entry; another Landed
-issue does not cover it. Add the required browser-matrix entry for any failed
-viewport, and cover every candidate-level shortcoming. Run the documented worker-side improvement-log completeness audit against the final report before publication. GitHub Actions remains the sole executable authority for production validation after nonce handoff. If it fails, correct the QA report rather
-than changing sound HTML, rerun the audit, and only then publish the four-file
-checkpoint.
+**Mandatory pre-publication improvement-log reconciliation (hard gate):**
+Do not write the improvement_log while QA checks are still being discovered.
+First finish QA and all report normalization, then build a required-entry
+ledger from the final report for all three slots. For every candidate
+checks[] item whose status is not PASS or NOT_REQUIRED, require a distinct
+improvement_log entry with candidate_slot equal to the exact normalized
+slot_id and check equal to the exact, case-sensitive checks[].name. Matching
+only the candidate slot, using a paraphrased check name, or logging a different
+finding for that candidate does not satisfy the requirement.
+
+Also derive the browser checks that the Actions compatibility normalizer
+creates from browser_matrix; these are not optional just because they were
+not explicitly present in the worker's original checks[] array:
+- desktop -> browser_desktop_1440x900
+- tablet -> browser_tablet_contact_768x900
+- mobile -> browser_mobile_390x844
+If a corresponding browser_matrix result is not PASS, or its measured
+geometry is missing/invalid and therefore normalizes to a non-PASS status,
+add an exact matching entry for that synthesized check name. If any viewport
+has a non-PASS status or non-empty errors, also add the required
+browser_viewport_and_interaction_matrix entry for that candidate. Do not
+invent measurements or change a non-PASS result to avoid logging it.
+
+For each candidate with any shortcoming (candidate status/static status,
+failures/static_errors, viewport result, non-PASS check, or non-PASS
+functional/visual/experience dimension), require at least one actionable
+candidate-level entry. Each individual non-PASS/non-NOT_REQUIRED named check
+still requires its own exact entry; a generic candidate-level entry never
+substitutes for it. Every entry must carry a truthful non-PASS status,
+category, severity, finding, and recommended_adjustment.
+
+Run this reconciliation against the final serialized native-qa.json after
+strict duplicate-key-safe parsing, not against an earlier in-memory draft.
+Compute the required ledger and compare it with the actual entries using the
+exact pair (candidate_slot, check). Publication is forbidden if the missing
+pair set is non-empty. Print/save the missing pairs in the local checkpoint,
+repair the report, serialize and parse it again, and repeat until the set is
+empty. Perform the same audit again after committed read-back. This is a
+worker-side contract check, not execution or recreation of the Actions
+validator. GitHub Actions remains the sole executable authority after nonce
+handoff. If it fails, use its actual diagnostic to update the report or
+affected HTML as appropriate, rerun this full reconciliation, and only then
+republish all four files and send a fresh authorized nonce.
 
 Before acquiring or replacing the global lock, perform a **read-only capability preflight**. Confirm that the current session can read the live GitHub branch and required queue files, access the documented blob/tree/commit/ref tools and their complete schemas, create and verify a writable local output directory, and run Python for exact-byte hashing and JSON validation. This preflight checks tool availability, schemas, and local runtime capability; it does not attempt a synthetic GitHub write.
 
