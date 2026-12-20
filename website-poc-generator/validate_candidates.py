@@ -346,8 +346,8 @@ def inspect_image_ledger(path: Path) -> tuple[list[str], dict | None]:
     if not isinstance(ledger, dict) or not isinstance(ledger.get("images"), list):
         return [f"{path}: missing valid <!-- {IMAGE_LEDGER_MARKER} {{...}} --> comment"], None
     entries = ledger["images"]
-    if len(entries) != 6:
-        issues.append(f"{path}: image ledger must contain exactly 6 selected photographs; found {len(entries)}")
+    if len(entries) < 6:
+        issues.append(f"{path}: image ledger must contain at least 6 selected photographs; found {len(entries)}")
     ids = [str(item.get("image_id", "")).strip() for item in entries if isinstance(item, dict)]
     if len(ids) != len(entries) or any(not item for item in ids):
         issues.append(f"{path}: every image-ledger entry needs a non-empty stable image_id")
@@ -372,13 +372,15 @@ def inspect_image_ledger(path: Path) -> tuple[list[str], dict | None]:
         elif url and not any(canonical_photo_url(el["src"]) == canonical_photo_url(url) for el in element_by_id[image_id]):
             issues.append(f"{path}: rendered src for {image_id} does not match its ledger URL")
 
-        required = ("section", "source_type", "source_page", "creator", "terms_url", "alt")
+        required = ("section", "source_type", "source_page", "creator", "rights_basis", "alt")
         for field in required:
             if not str(item.get(field, "")).strip():
                 issues.append(f"{path}: {image_id} missing image provenance field '{field}'")
         if item.get("source_type") in {"pexels", "unsplash"}:
             if not str(item.get("photo_page", "")).strip():
                 issues.append(f"{path}: stock image {image_id} needs its individual photo_page URL")
+            if not str(item.get("terms_url", "")).strip():
+                issues.append(f"{path}: stock image {image_id} needs its reviewed license/terms URL")
             if not str(item.get("license_summary", "")).strip():
                 issues.append(f"{path}: stock image {image_id} needs a verified license_summary")
         if item.get("attribution_required") is True and not str(item.get("attribution_text", "")).strip():
