@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timedelta, timezone
 import hashlib
+import html
 import json
 from pathlib import Path
 import re
@@ -171,6 +172,118 @@ def _validate_candidate_assignment(record: dict[str, object], slot: str) -> None
         raise EvidenceError(f"{slot} template/filename does not match its assigned slot")
 
 
+
+IMAGE_LEDGER_MARKER = "IMAGE-ASSET-LEDGER:"
+IMAGE_SOURCE_TYPES = {"business_source", "pexels", "unsplash", "fixed_category_pool"}
+
+
+def _canonical_photo_url(value: str) -> str:
+    value = (value or "").strip()
+    parsed = urlsplit(value)
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        return ""
+    path = re.sub(r"/+", "/", parsed.path)
+    wix = re.search(r"/media/([^/]+)", path, re.IGNORECASE)
+    if wix:
+        return "wix-media:" + wix.group(1)
+    return parsed.netloc.lower() + path.rstrip("/")
+
+
+def _tag_attribute(tag: str, name: str) -> str:
+    match = re.search(
+        r"\\b" + re.escape(name) + r"\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))",
+        tag, re.IGNORECASE
+    )
+    if not match:
+        return ""
+    return html.unescape(next((value for value in match.groups() if value is not None), "")).strip()
+
+
+def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, object]:
+    comments = re.findall(
+        r"<!--\\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\\s*(\\{[\\s\\S]*?\\})\\s*-->",
+        html_source, re.IGNORECASE
+    )
+    if len(comments) != 1:
+        raise EvidenceError(f"{slot} must contain exactly one machine-readable IMAGE-ASSET-LEDGER comment")
+    try:
+        ledger = json.loads(comments[0])
+    except (TypeError, ValueError) as error:
+        raise EvidenceError(f"{slot} IMAGE-ASSET-LEDGER is not valid JSON") from error
+    entries = ledger.get("images") if isinstance(ledger, dict) else None
+    if not isinstance(entries, list) or len(entries) < 6:
+        raise EvidenceError(f"{slot} image ledger must contain at least six photographs")
+    ids = [str(item.get("image_id", "")).strip() for item in entries if isinstance(item, dict)]
+    if len(ids) != len(entries) or any(not value for value in ids) or len(set(ids)) != len(ids):
+        raise EvidenceError(f"{slot} image ledger must have one unique, non-empty stable image_id per photograph")
+    urls = [_canonical_photo_url(str(item.get("url", ""))) for item in entries if isinstance(item, dict)]
+    if len(urls) != len(entries) or any(not value for value in urls) or len(set(urls)) != len(urls):
+        raise EvidenceError(f"{slot} image ledger contains invalid or duplicate canonical photo URLs")
+
+    image_tags = re.findall(r"<img\\b[^>]*>", html_source, re.IGNORECASE)
+    elements: dict[str, list[dict[str, str]]] = {}
+    heroes = []
+    for tag in image_tags:
+        image_id = _tag_attribute(tag, "data-image-id")
+        src = _canonical_photo_url(_tag_attribute(tag, "src"))
+        role = _tag_attribute(tag, "data-image-role").lower()
+        if image_id:
+            elements.setdefault(image_id, []).append({"src": src, "role": role})
+        if role == "hero":
+            heroes.append(image_id)
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        image_id = str(item.get("image_id", "")).strip()
+        url = _canonical_photo_url(str(item.get("url", "")))
+        if not image_id or image_id not in elements or not any(el["src"] == url for el in elements[image_id]):
+            raise EvidenceError(f"{slot} ledger image {image_id!r} is not rendered by a matching <img data-image-id> and src")
+        for field in ("section", "source_type", "source_page", "creator", "rights_basis", "alt"):
+            if not isinstance(item.get(field), str) or not item[field].strip():
+                raise EvidenceError(f"{slot} image {image_id} is missing required provenance field {field}")
+        source_type = item.get("source_type")
+        if source_type not in IMAGE_SOURCE_TYPES:
+            raise EvidenceError(f"{slot} image {image_id} has unsupported source_type {source_type!r}")
+        if source_type in {"pexels", "unsplash", "fixed_category_pool"}:
+            for field in ("photo_page", "terms_url", "license_summary"):
+                if not isinstance(item.get(field), str) or not item[field].strip():
+                    raise EvidenceError(f"{slot} stock image {image_id} is missing reviewed {field}")
+        if item.get("attribution_required") is True and not str(item.get("attribution_text", "")).strip():
+            raise EvidenceError(f"{slot} image {image_id} requires attribution_text")
+    if len(heroes) != 1 or not heroes[0] or heroes[0] not in ids:
+        raise EvidenceError(f"{slot} must mark exactly one rendered ledger image with data-image-role=hero")
+    hero_entry = next(item for item in entries if item["image_id"] == heroes[0])
+    return {"slot": slot, "entries": entries, "hero_id": heroes[0],
+            "hero_url": _canonical_photo_url(str(hero_entry["url"]))}
+
+
+def _validate_candidate_image_set(image_sets: dict[str, dict[str, object]]) -> None:
+    if len(image_sets) not in (2, 3):
+        raise EvidenceError("image contract requires the complete Forty + Story candidate set, optionally Landed")
+    values = list(image_sets.values())
+    hero_ids = [str(item["hero_id"]) for item in values]
+    hero_urls = [str(item["hero_url"]) for item in values]
+    if len(set(hero_ids)) != len(hero_ids) or len(set(hero_urls)) != len(hero_urls):
+        raise EvidenceError("each candidate must use a different hero photograph")
+    for candidate in values:
+        peers = [peer for peer in values if peer is not candidate]
+        exclusive = 0
+        for entry in candidate["entries"]:
+            image_id = str(entry["image_id"]).strip()
+            photo_url = _canonical_photo_url(str(entry["url"]))
+            shared = any(
+                image_id == str(other["image_id"]).strip()
+                or photo_url == _canonical_photo_url(str(other["url"]))
+                for peer in peers for other in peer["entries"]
+            )
+            if not shared:
+                exclusive += 1
+        if exclusive < 3:
+            raise EvidenceError(
+                f"{candidate['slot']} needs at least three candidate-exclusive photos including its hero; found {exclusive}"
+            )
+
+
 def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                  website_url: str, run_path: Path) -> None:
     normalize_current_report(qa)
@@ -236,6 +349,7 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
     if not isinstance(records, list) or len(records) not in (2, 3):
         raise EvidenceError("candidate_results must contain Forty and Story, with Landed optional")
     seen: set[str] = set()
+    image_sets: dict[str, dict[str, object]] = {}
     for record in records:
         if not isinstance(record, dict):
             raise EvidenceError("each candidate_results entry must be an object")
@@ -278,6 +392,7 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             html_source = payload.decode("utf-8")
         except UnicodeDecodeError as error:
             raise EvidenceError(f"{slot} candidate is not valid UTF-8") from error
+        image_sets[slot] = _inspect_candidate_image_contract(html_source, slot)
         if not re.match(r"<!doctype\s+html\s*>", html_source.lstrip("\ufeff \t\r\n"), re.IGNORECASE):
             raise EvidenceError(f"{slot} candidate is missing the HTML5 doctype")
         if not re.search(r"<html(?:\s|>)", html_source, re.IGNORECASE):
@@ -411,6 +526,7 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             if any(dimensions[name].get("status") != "PASS"
                    for name in ("functional", "visual", "experience")):
                 raise EvidenceError(f"{slot} overall PASS requires all three quality dimensions to pass")
+    _validate_candidate_image_set(image_sets)
     for record in records:
         slot = record["slot_id"]
         dimensions = record.get("quality_dimensions", {})
