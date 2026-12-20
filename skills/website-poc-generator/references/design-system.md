@@ -49,10 +49,10 @@ defect.
   and intended section fit are defensible. When suitable imagery is
   unavailable, CSS, color, and typography must form an intentional visual
   treatment. The three candidates retain recognizable template identities
-  and meaningful structural/content differences. PASS: a considered image
-  choice with defensible provenance, or an intentional image-free treatment,
-  supports the brand. FAIL: knowingly unrelated imagery, a stretched
-  thumbnail, unsupported claims about unseen pixels, or three near-identical
+  and meaningful structural/content differences. PASS: a considered six-image set with defensible provenance, a unique hero,
+  and at least three candidate-exclusive images supports the brand. FAIL:
+  knowingly unrelated imagery, a stretched thumbnail, unsupported claims
+  about unseen pixels, missing image count/uniqueness, or three near-identical
   layouts with their assigned palettes; two templates may intentionally share the same palette.
 
 ### Experience quality
