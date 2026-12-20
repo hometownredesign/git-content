@@ -58,13 +58,17 @@ truthfulness standard.
    form fields, email address, phone number, or submission endpoint. Mark
    contact and form behavior UNVERIFIED and use no fabricated inquiry UI.
    This uncertainty is a source-fidelity limitation, not a generation blocker.
-7. **Handle imagery independently.** Use business-owned imagery only when its
-   provenance is clear, or independently licensed commercial stock whose
-   license/usage permission is actually documented. A publicly reachable
-   image URL is not proof of a license. Do not reuse one stock selection across
-   all three candidates when separate selections are required. If licensing
-   cannot be verified, use the approved image-free CSS/color treatment; do not
-   block candidate generation or mislabel a public URL as licensed.
+7. **Handle imagery independently.** Prefer business-owned imagery when its
+   provenance is clear. If the source site does not provide six suitable images
+   for each candidate, search Pexels and Unsplash for relevant commercial-use
+   photographs; open the photo page and the applicable license/terms, and record
+   the evidence before use. A publicly reachable image URL is not proof of a
+   license. Give each candidate a unique hero and at least three
+   candidate-exclusive images; do not reuse one stock selection across
+   candidates to meet the exclusive-image minimum. If licensing or relevance
+   cannot be established, do not use that asset or silently substitute an
+   image-free CSS treatment; record the exact image shortfall and continue only
+   under the image-policy exception procedure.
 8. **Report the limitation accurately.** Set source coverage and any
    unavailable contact/form/image checks to UNVERIFIED or PARTIAL as the
    schema permits. Explain the inaccessible primary site, secondary sources
