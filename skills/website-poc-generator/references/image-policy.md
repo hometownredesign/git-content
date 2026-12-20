@@ -38,3 +38,35 @@ If the matching fixed pool has no entry or no fallback passes its image-byte/loa
 10. **Six-image candidate requirement.** Every submitted standalone HTML candidate must use at least **six distinct, meaningful photographic assets** selected before layout generation: one unique hero plus five supporting images placed in relevant content sections. At least **three of the six images per candidate must be candidate-exclusive**, including its hero, and must not be shared with another candidate in the same run. Prefer six unique assets per candidate whenever available. A repeated URL, alternate crop, resized rendition, query-string variant, logo, icon, SVG mark, emoji, gradient, texture, decorative shape, empty container, or placeholder counts as zero additional photographs. Images must be relevant to the business and section; never imply stock imagery depicts the actual business, staff, customers, projects, or location. Prefer business-owned source imagery; fill source gaps with suitable Pexels or Unsplash images whose commercial-use terms have been checked and recorded. Curated category-pool images are a last-resort supplement, not a replacement for source research or stock sourcing. If six suitable assets cannot be obtained, record the exact shortfall and do not mark the candidate image set complete. Continue safe work and report the precise blocker; do not invent URLs, claim pixel inspection, or silently waive the requirement.
 
 For each candidate, keep the concise image ledger defined above. Identify the hero and candidate-exclusive images, and place the supporting images across meaningful content sections rather than concentrating them in one gallery. Verify visible placement and nonzero rendered dimensions at desktop and mobile whenever browser access is available. If browser/image-pixel access is unavailable, mark those observations UNVERIFIED; static URL presence alone must not be represented as a visual/load pass. The existing independent validator may continue checking its current minimum image structure; do not claim that it certifies the six-image or cross-candidate uniqueness requirements unless its actual checks are updated.
+
+### Enforced image manifest and candidate-set contract
+
+The six-image policy is now machine-checked across the complete submitted candidate set by `website-poc-generator/validate_candidates.py`. Do not treat the prior three-image distribution check or a visual impression as satisfying this contract.
+
+Each candidate HTML must contain exactly one machine-readable comment:
+`<!-- IMAGE-ASSET-LEDGER: {"version":1,"images":[...]} -->`
+The JSON comment is provenance metadata, not visible page content. Include at least six entries. Each entry must contain:
+- `image_id`: stable identity for the underlying photograph. Use the Pexels/Unsplash photo-page ID or stable source media ID where available; otherwise use the canonical asset URL identity. A new crop, query string, rendition, thumbnail, or alternate CDN URL must retain the same identity.
+- `url`: exact absolute image URL used by the page.
+- `section`: the actual section where it is used.
+- `source_type`: `business_source`, `pexels`, `unsplash`, or `fixed_category_pool`.
+- `source_page`: exact page where the image was found.
+- `creator`: credited creator or the literal `not credited on source page`; never guess.
+- `rights_basis`: concise statement of the rights evidence actually reviewed.
+- `alt`: truthful alt text that does not imply a stock photo depicts the business.
+- For Pexels/Unsplash: `photo_page`, `terms_url`, and `license_summary` are mandatory and must refer to pages actually opened and reviewed.
+- `attribution_required`: boolean; if true, include `attribution_text`.
+
+Every ledger photograph must be rendered by an `<img>` with matching `data-image-id` and exact source URL. Mark exactly one hero image with `data-image-role="hero"`; the hero must also appear in the ledger. This keeps the six selected assets visible to the deterministic validator and avoids counting CSS gradients, logos, icons, decorative backgrounds, or unused ledger entries as photographs.
+
+Run the validator once with the entire candidate set, not one file at a time:
+`python website-poc-generator/validate_candidates.py candidate-forty.html candidate-story.html`
+Add `candidate-landed.html` only for an assigned legacy three-candidate set. The validator checks six or more ledger assets per candidate, unique IDs and canonical URLs within each candidate, rendered use and URL-to-ledger matching, exactly one marked hero, different heroes across candidates, and at least three exclusive photos per candidate. It also checks stock photo-page/terms/creator/rights fields. A validator PASS is structural and provenance-metadata validation; it does not claim remote pixels loaded, image relevance was visually confirmed, resolution was measured, or legal advice was provided.
+
+For cross-host duplicate photographs, retain the same stable `image_id` from the source photo page even if the CDN URL differs. When the source provides no stable ID, use the canonical asset URL and do not claim cross-host visual deduplication was verified. If duplicate identity cannot be resolved, mark it unverified and do not count it toward the three-exclusive minimum.
+
+A fixed-pool URL is not commercially cleared merely because it appears in the repository. It may count toward the six only when its individual photo page and applicable terms are found and reviewed and the ledger records that evidence. Otherwise it is an unverified candidate, not a rights-cleared substitute for Pexels/Unsplash research.
+
+### Runtime verification boundaries
+
+Attempt bounded URL/header and image-dimension checks only when the active runtime has a supported, reliable route. Record HTTP status, content type, dimensions, and timestamp only when actually observed. A successful HTTP response alone is not proof of visual relevance or rights. If bytes/pixels cannot be inspected in the ChatGPT runtime, leave those specific fields UNVERIFIED; do not repeat known failing Wix probes and do not block safe generation solely on pixel access. Browser QA should verify that each selected image actually renders with nonzero dimensions and sensible cropping whenever that capability is available.
