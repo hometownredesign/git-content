@@ -247,6 +247,17 @@ def normalize_current_report(qa: dict[str, object]) -> None:
         standalone_summary = standalone.get("summary", "")
         if not isinstance(standalone_summary, str):
             standalone_summary = ""
+        # Structured evidence is authoritative when all three dependency
+        # facts are explicitly present. Generate a factual finding for the
+        # downstream delivery attestation instead of rejecting the report
+        # merely because the worker omitted a redundant prose summary.
+        if not standalone_summary and _standalone_evidence_supported(standalone):
+            evidence = standalone.get("evidence")
+            if isinstance(evidence, dict):
+                standalone_summary = (
+                    "Embedded CSS is present; no external stylesheets or scripts are used."
+                )
+                standalone["summary"] = standalone_summary
 
         delivery_checks = []
         candidate_safe = record.get("delivery_status") == "VERIFIED"
