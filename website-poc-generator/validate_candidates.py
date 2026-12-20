@@ -380,7 +380,10 @@ def inspect_image_ledger(path: Path) -> tuple[list[str], dict | None]:
         for field in required:
             if not str(item.get(field, "")).strip():
                 issues.append(f"{path}: {image_id} missing image provenance field '{field}'")
-        if item.get("source_type") in {"pexels", "unsplash"}:
+        source_type = item.get("source_type")
+        if source_type not in {"business_source", "pexels", "unsplash", "fixed_category_pool"}:
+            issues.append(f"{path}: {image_id} has unsupported source_type {source_type!r}")
+        if source_type in {"pexels", "unsplash", "fixed_category_pool"}:
             if not str(item.get("photo_page", "")).strip():
                 issues.append(f"{path}: stock image {image_id} needs its individual photo_page URL")
             if not str(item.get("terms_url", "")).strip():
