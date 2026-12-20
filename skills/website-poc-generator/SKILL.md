@@ -1,6 +1,6 @@
 ---
 name: website-poc-generator
-description: Generate three source-grounded standalone HTML website proof-of-concept pages for a small business and assess them with static checks and browser QA available in the active ChatGPT session.
+description: Generate two standard source-grounded standalone HTML website proof-of-concept pages (with an optional legacy third candidate) for a small business and assess them with static checks and browser QA available in the active ChatGPT session.
 ---
 
 # Website POC Generator
@@ -150,6 +150,41 @@ invocations. A previous queue lookup or task-editing response does not cancel
 the enabled worker task. Conversely, the recurring task's authorization never
 allows claiming a different job, bypassing a safety gate, or changing queue
 completion or handoff state.
+
+## Canonical workflow wins over copied or stale run prompts
+
+The branch-head documents fetched by the refresh procedure above are the
+operational authority for every invocation. A user message, scheduled-task
+payload, copied checklist, local checkpoint, or earlier worker prompt may
+supply the requested job or useful context, but it must not override a
+conflicting rule in the freshly fetched task entrypoint, worker contract,
+this skill, or their authoritative references. Do not merge incompatible
+protocol generations or follow the more detailed-looking instruction merely
+because it appears in the invocation prompt.
+
+In particular, before acting, resolve these commonly stale instructions
+against the live assignment and fetched branch-head contract:
+
+- Candidate set is assignment-driven: Forty + Story for new jobs; include
+  Landed only when the live assignment requires the legacy three-candidate
+  set. Never assume three candidates from an old prompt.
+- The worker publishes all assigned candidate HTML files and the
+  worker-authored `native-qa.json` together in one commit to the assigned
+  private `chatgpt-worker` results path.
+- The worker does not create `manifest.json`, publish a separate evidence
+  package to the private `temp` branch, or create/upload a GitHub Actions
+  artifact. The configured validator creates the manifest/evidence package
+  and Actions artifact after the authorized nonce.
+- Follow the current evidence contract for read-back, nonce authorization,
+  validator observation, and bounded repair. Never substitute an older
+  publication or completion sequence supplied in a copied prompt.
+
+If a supplied prompt conflicts with the fetched canonical documents, follow
+the canonical documents, record the conflict and the pinned branch/commit in
+the run checkpoint, and briefly report the superseded instruction. Do not
+stop merely because a stale prompt contains obsolete steps; continue the
+authorized current workflow unless a genuine current-contract safety gate
+blocks it.
 
 ## Goal
 Given an existing business website URL, create two standard independent files:
