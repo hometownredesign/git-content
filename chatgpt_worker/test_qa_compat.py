@@ -1,6 +1,7 @@
 """Regression tests for current and legacy worker QA report normalization."""
 from __future__ import annotations
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,11 +56,30 @@ def _checks():
 
 
 def _html(template):
+    prefix = template.lower()
+    entries = []
+    tags = []
+    for index in range(1, 7):
+        image_id = f"{prefix}-photo-{index}"
+        url = f"https://assets.example.com/{image_id}.jpg"
+        entries.append({
+            "image_id": image_id, "url": url,
+            "section": "hero" if index == 1 else "supporting",
+            "source_type": "business_source",
+            "source_page": "https://example.com/gallery/",
+            "creator": "not credited on source page",
+            "rights_basis": "business source-site image",
+            "alt": "Relevant business photograph",
+            "attribution_required": False,
+        })
+        role = ' data-image-role="hero"' if index == 1 else ""
+        tags.append(f'<img data-image-id="{image_id}"{role} src="{url}" alt="Relevant business photograph">')
+    ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
     return (
-        f"<!doctype html><html lang='en'><head><style>body{{margin:0}}</style></head>"
+        f"<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html lang='en'><head><style>body{{margin:0}}</style></head>"
         f"<body><!-- Template attribution: HTML5 UP, {template}; modified. Licensed under "
         "Creative Commons Attribution 3.0 Unported: https://creativecommons.org/licenses/by/3.0/. "
-        "No endorsement implied. --><h1>Example</h1></body></html>"
+        "No endorsement implied. --><h1>Example</h1>" + "".join(tags) + "</body></html>"
     ).encode("utf-8")
 
 
