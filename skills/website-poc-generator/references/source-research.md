@@ -86,3 +86,14 @@ or explicit user-provided fact establishes what the business does, or a
 material identity conflict makes even category-level copy unsafe. Record the
 queries/routes tried, source URLs opened, conflict or missing fact, and why
 omitting the disputed claim would still leave no truthful business content.
+
+### Image sourcing: required dynamic stock search
+
+Image sourcing is a separate, explicit research pass; the fixed category-pool preparer is not a stock-search engine. Before layout generation, inventory suitable business-owned photographs and then fill each candidate's six-image plan from source pages and targeted stock searches.
+
+1. Extract and record business-site image URLs, source page/section, alt text, and stable media identity. Prefer original project, product, service, staff, facility, and gallery photography that is genuinely relevant.
+2. For every remaining slot, search Pexels first and Unsplash second. Search for the exact subject needed by the section, not merely a broad business category. Use separate queries for hero and supporting imagery where possible. Example query pattern: `<business category> <specific service or subject> editorial photography`; `<equipment/material/process> commercial photography`; `<product or environment> wide horizontal photo`.
+3. Open the individual photo page for every selected stock image. Confirm the creator, actual subject, image page ID, available download/asset URL, and applicable commercial-use terms. Do not rely on search snippets, image-CDN URLs, or a platform homepage as license evidence. Do not invent creators or infer that a search result is licensed.
+4. Record the search query, individual photo page, exact asset URL, stable photo ID, creator, terms URL, license summary, attribution requirement, alt text, and intended section in the HTML image ledger. If a term or creator cannot be verified, do not mark the asset rights-cleared or count it toward a complete six-image set.
+5. Allocate assets to all candidates together before writing HTML. Give every candidate a different hero and at least three exclusive images, including that hero. Compare stable photo IDs and canonical URLs across the full set. Reuse a source image only when it is genuinely appropriate in each design; prefer fully distinct sets where enough suitable images exist.
+6. Do not use a fixed fallback pool to avoid the dynamic search. It is a last resort only when an individual photo page and commercial-use terms can still be verified. If no six suitable rights-supported images can be found, report the exact shortfall instead of fabricating or silently waiving the requirement.
