@@ -1,4 +1,3 @@
-<!-- MIRROR: canonical source is skills/website-poc-generator/references/design-system.md; keep synchronized. -->
 ## Required quality dimensions
 
 Every candidate must meet all three dimensions below. They are equally
