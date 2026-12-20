@@ -1,4 +1,3 @@
-<!-- MIRROR: canonical source is skills/website-poc-generator/SKILL.md; keep synchronized. -->
 ---
 name: website-poc-generator
 description: Generate three source-grounded standalone HTML website proof-of-concept pages for a small business and assess them with static checks and browser QA available in the active ChatGPT session.
