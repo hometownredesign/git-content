@@ -1,3 +1,4 @@
+<!-- MIRROR: canonical source is skills/website-poc-generator/SKILL.md; keep synchronized. -->
 ---
 name: website-poc-generator
 description: Generate three source-grounded standalone HTML website proof-of-concept pages for a small business and assess them with static checks and browser QA available in the active ChatGPT session.
@@ -9,30 +10,67 @@ description: Generate three source-grounded standalone HTML website proof-of-con
 
 At the start of every queued production invocation, before reading the inbox,
 checking or acquiring a lock, creating a run directory, researching, or
-generating anything, fetch the current branch-head copies of these files from
-`hometownredesignsites/git-content`, branch `chatgpt-worker`:
+generating anything, resolve the current commit at
+`hometownredesignsites/git-content:chatgpt-worker` exactly once. Fetch the
+following complete instruction set pinned to that same commit:
 
-- `skills/website-poc-generator/SKILL.md` (this skill)
-- `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md` (worker entrypoint)
+- `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md` (scheduled entrypoint)
 - `chatgpt_worker/GENERATION_WORKER_CONTRACT.md`
+- `skills/website-poc-generator/SKILL.md` (this canonical installed skill)
 - `skills/website-poc-generator/references/evidence-contracts.md`
 - `skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md`
 - `skills/website-poc-generator/references/worker-lock-protocol.md`
+- `skills/website-poc-generator/references/recovery-procedures.md`
+- `skills/website-poc-generator/references/source-research.md`
 
-Follow the fetched files instead of cached skill text, an installed older
-copy, or saved task instructions that disagree with them. Read any linked
-reference needed for the current phase from that same branch. Record the
-branch and fetched commit SHA in the run checkpoint when the read route
-exposes it. If files were fetched successfully but the route omits the commit
-SHA, record that metadata limitation and the fetched blob SHAs; it does not
-invalidate the instructions or block production. This per-run refresh
-means skill changes take effect on the next worker invocation without sending
-each account a separate update message. If none of the available GitHub read
-routes can fetch the current files, do not begin production work or modify
-queue state; report the exact failed read so the instructions can be refreshed.
+Verify each exact path and blob SHA against the complete Git tree for the
+resolved commit. Follow the fetched files, not cached skill text, an installed
+older copy, a previous invocation's local copy, or saved task instructions
+that disagree. Re-read the fetched entrypoint, contract, skill, and applicable
+references as the authority for this invocation. Record the pinned branch and
+commit SHA plus each verified blob SHA in the run checkpoint. If the read
+route omits commit metadata, record that limitation and the verified blob
+SHAs; it does not block production when the same pinned commit and tree have
+been verified.
 
+If any required file is absent from the complete tree, its content fails the
+blob-SHA check, or supported authenticated GitHub read routes cannot retrieve
+it, do not begin production or modify private queue state. Try remaining
+supported authenticated read routes against the same pinned commit; a single
+route failure is not proof of absence or permission failure. Report the exact
+path, pinned commit, expected/actual SHA, and retrieval errors. Never fall
+back silently to stale instructions.
+
+This refresh runs automatically at the start of every scheduled or manually
+invoked worker run. Skill and validator-repair updates on `chatgpt-worker`
+therefore take effect on the next invocation without sending individual
+workers prompts or account-specific reminders.
 Private queue documentation retrieval is governed by the scheduled
 worker entrypoint's **resilient private documentation retrieval** procedure.
+
+**Private-repository tool routing is mandatory:** use the authenticated
+GitHub connector's repository/file, Git data, and fetch operations for
+`git-content-private`. Do not use Web Search, public web retrieval, or an
+unauthenticated browser/web fetch as a substitute for the connector. If using
+the documented GitHub Contents API or raw-content URL fallbacks, invoke those
+URLs through the authenticated GitHub connector's fetch operation, pinned to
+the already resolved private branch head. A 404 from a web route, unsupported
+route, or single connector operation is only that route's failure; it does not
+establish missing files or repository permission failure. Continue with the
+remaining supported authenticated connector routes and compare exact bytes
+with the verified tree blob SHA.
+
+Classify the observed result precisely:
+- **Route failure:** one retrieval method failed; continue fallback attempts.
+- **Missing documentation:** the exact required path is absent from a complete,
+  verified tree at the resolved head.
+- **Authentication/access failure:** the authenticated connector cannot read
+  the repository or its branch/tree, not merely one file route.
+- **Integrity failure:** content was returned but does not match the expected
+  tree blob SHA; stop before production state or writes.
+
+Never describe a route failure as a permission problem without evidence from
+the authenticated repository/tree access itself.
 Before reading an assignment or live lock, retrieve the canonical queue README
 and all three schemas from the live private `chatgpt-worker` branch. A failed
 `fetch_file` call for a file listed in the verified tree is not proof that
@@ -56,6 +94,37 @@ cannot be retrieved and verified, stop before production writes and report
 the exact path, branch head, attempts, and errors. Never infer absence from a
 failed fetch or infer absence from an incomplete/truncated tree.
 
+## Recurring worker schedule is immutable
+
+The recurring Website POC worker schedule is not part of the worker's task
+state and must never be managed by a worker. This rule is unconditional and
+applies after **every outcome**: success, partial success, failure,
+blocked/preflight failure, API or connector error, claim conflict, timeout,
+or an invocation that cannot find eligible work.
+
+- Never pause, disable, stop, cancel, delete, skip, snooze, or reschedule the
+  recurring task.
+- Never edit its recurrence, enabled/paused state, next-run time, or any other
+  scheduler setting.
+- Never call a scheduler or automation control to change, suspend, or restore
+  the schedule. Do not pause it and do not attempt to resume it; leave schedule
+  management entirely outside the worker.
+- A successful job return ends only the current invocation. It does not mean
+  the recurring task is complete; the next scheduled invocation must remain
+  enabled and run normally.
+- A failed or blocked invocation ends only that attempt. Report the precise
+  outcome and recovery state, preserve the assignment/lock according to the
+  applicable ownership and recovery rules, and allow the next scheduled
+  invocation to run normally.
+- Do not condition schedule behavior on whether work remains in the inbox,
+  whether the current job was returned, or whether an error occurred.
+
+The worker may stop the **current invocation** when a documented safety
+condition requires it (for example, another worker owns an unexpired lock).
+That is not permission to stop or alter the recurring schedule. Only a
+separate, explicit user request to change the scheduler outside the worker
+authorizes schedule management.
+
 ## Invocation intent
 
 Classify the current invocation before acting:
@@ -63,8 +132,8 @@ Classify the current invocation before acting:
 - **Scheduled production invocation:** When this skill is invoked by the user's
   enabled recurring `Website POC Worker` task, that scheduled invocation is
   authorization to process one live assigned job under this skill. Refresh
-  instructions, inspect the current inbox and job, complete the required
-  preflight and publication-capability check, acquire or resume the matching
+  instructions, inspect the current inbox and job, complete the read-only runtime and GitHub tool/schema
+  preflight, acquire or resume the matching
   lock, and continue through the worker workflow. Do not stop after reporting
   that a job exists, and do not treat a previous message saying “no worker run
   launched” as a prohibition on this separate scheduled invocation.
@@ -84,19 +153,24 @@ allows claiming a different job, bypassing a safety gate, or changing queue
 completion or handoff state.
 
 ## Goal
-Given an existing business website URL, create exactly three independent files:
+Given an existing business website URL, create two standard independent files:
 - `candidate-forty.html`
-- `candidate-landed.html`
 - `candidate-story.html`
 
+`candidate-landed.html` is a legacy optional third candidate and may be omitted on new runs.
+
 Each file is a complete HTML5 document with all CSS in one embedded `<style>` element. Keep this standalone output format; do not emit HTML/CSS chunks, separate stylesheets, build steps, or shared runtime dependencies. Standalone candidate files must meet the source, design, asset, and ChatGPT-native QA requirements below.
+
+## Candidate-set transition: Landed is optional
+
+Landed is being phased out. New runs default to exactly two candidates: Forty (slot 1) and Story (slot 3). Do not generate Landed unless the active assignment, an explicit user request, or a legacy three-candidate workflow requires it. Backward compatibility is mandatory: a complete Forty + Landed + Story submission remains valid. A submission must contain either Forty + Story or all three; never submit Landed by itself or an incomplete set. Apply generation, attribution, byte/hash, QA, improvement-log, evidence, and publication checks to every candidate actually submitted. Never require a Landed HTML file, QA record, or artifact for a valid two-candidate run.
 
 ## Inputs
 Required: existing business website URL. If absent, ask only for the URL before proceeding.
 
 Optional: business name when unclear; additional source URLs or user facts; output directory or naming preference. Reuse facts already provided in the conversation; do not ask the user to repeat them.
 
-For queue work, follow the ordered worker lifecycle in [the generation worker contract](../../chatgpt_worker/GENERATION_WORKER_CONTRACT.md). The [single-lock protocol](references/worker-lock-protocol.md) is authoritative for assignment ownership, lock identity, lease, resume, reclaim, and fencing. The [evidence contract](references/evidence-contracts.md) is authoritative for candidate/QA-report publication, local QA artifacts, digests, retries, and nonce. The worker cannot create GitHub Actions artifacts and must not call the Actions artifact API. The worker publishes only the three candidate HTML files and worker-authored `native-qa.json` to the private `chatgpt-worker` results path. After the nonce, GitHub Actions independently validates the four files, creates and uploads the evidence package as a seven-day Actions artifact, and passes it to a separate finalizer Actions job. The finalizer downloads the artifact and revalidates the live assignment and lock before completion. The private `temp` branch is not used by this protocol. A standalone skill run without queue context may omit queue identifiers.
+For queue work, follow the ordered worker lifecycle in [the generation worker contract](../../chatgpt_worker/GENERATION_WORKER_CONTRACT.md). The [single-lock protocol](references/worker-lock-protocol.md) is authoritative for assignment ownership, lock identity, lease, resume, reclaim, and fencing. The [evidence contract](references/evidence-contracts.md) is authoritative for candidate/QA-report publication, local QA artifacts, digests, retries, and nonce. The worker cannot create GitHub Actions artifacts and must not call the Actions artifact API. The worker publishes the submitted candidate HTML files (Forty and Story, plus Landed only when included) and worker-authored `native-qa.json` to the private `chatgpt-worker` results path. After the nonce, GitHub Actions independently validates every submitted candidate and the QA report, creates and uploads the evidence package as a seven-day Actions artifact, and passes it to a separate finalizer Actions job. The finalizer downloads the artifact and revalidates the live assignment and lock before completion. The private `temp` branch is not used by this protocol. A standalone skill run without queue context may omit queue identifiers.
 
 ## Workflow
 
@@ -104,189 +178,113 @@ Use the following compact sequence. Open linked references at the phase where th
 
 ### 0. Preflight, generation, QA, and publication
 
-The queue lifecycle is: **refresh instructions → confirm assignment → inspect the actual GitHub publication capability → acquire/resume lock → generate and safety-check three candidates → complete available native QA → generate and validate native-qa.json locally → publish all four files together in one candidate checkpoint commit to private `git-content-private:chatgpt-worker` → verify candidate bytes and QA-report semantics → send nonce → existing GitHub validator and verifier**.
+The queue lifecycle is: **refresh instructions → confirm assignment → complete read-only runtime and GitHub tool/schema preflight → acquire/resume lock → generate and safety-check Forty and Story (and Landed only when required) → complete available native QA → generate and validate native-qa.json locally → publish every submitted candidate plus the QA report together in one checkpoint commit to private `git-content-private:chatgpt-worker` → verify candidate bytes and QA-report semantics → send nonce → existing GitHub validator and verifier**.
 
-The worker creates exactly four publication files in the same lock-scoped results directory:
+The worker creates exactly three publication files for a standard run in the same lock-scoped results directory:
 - candidate-forty.html
-- candidate-landed.html
 - candidate-story.html
 - native-qa.json
 
-The worker generates native-qa.json from the exact final saved candidate bytes and QA actually performed. It includes the three candidate byte counts and SHA-256 values, the job and current lock identity, QA status, actual check outcomes, and an actionable improvement_log for every failed, blocked, unverified, or unmet quality finding. A PARTIAL report must not have an empty improvement_log when shortcomings exist. Do not claim PASS for checks that did not run and pass. The report is a worker deliverable; no separate GitHub Action is needed to create it.
+A legacy three-candidate run additionally includes `candidate-landed.html`, for four files total. The candidate set is either Forty + Story or Forty + Landed + Story.
 
-**No local verifier staging or execution gate:** Do not fetch, stage, import, or execute
-`qa_compat.py`, `build_evidence_artifact.py`, `run_paths.py`, or the
-Actions regression suite as a prerequisite for report creation, publication,
-or nonce delivery. Do not attempt to relay verifier source code from the
-authenticated connector into a separate Python/container runtime. Connector
-response-to-runtime transport is not a production capability requirement.
-The worker does not need to reproduce or import the production validator.
+The worker generates native-qa.json from the exact final saved candidate bytes and QA actually performed. It includes the three byte counts and SHA-256 values for every submitted candidate, the job and current lock identity, QA status, actual check outcomes, and an actionable improvement_log for every failed, blocked, unverified, or unmet quality finding. A PARTIAL report must not have an empty improvement_log when shortcomings exist. Do not claim PASS for checks that did not run and pass. The report is a worker deliverable; no separate GitHub Action is needed to create it.
 
-**Actions is the executable authority.** GitHub Actions validates the exact
-committed four-file checkpoint in its authorized environment. The worker
-performs the stable report-contract, ownership, candidate digest, strict JSON,
-delivery-safety, attribution, improvement-log, and committed read-back checks
-defined in this skill and the evidence contract. It must not locally
-reimplement the Actions validator or require parity with its private helper
-functions. If a report-contract rule is unclear, use the canonical report
-requirements in the evidence contract and the explicit requirements below;
-do not make local source-code staging a gate. A missing connector-to-runtime
-transport route, local Python import, or verifier module is never by itself a
-publication blocker.
+**Exact template-attribution pre-publication gate (every submitted HTML file):**
+Before publication, inspect the actual saved HTML bytes for each candidate independently. The required HTML attribution comment must begin with the literal, template-specific prefix:
+- Forty: `<!-- Template attribution: HTML5 UP, Forty`
+- Landed: `<!-- Template attribution: HTML5 UP, Landed`
+- Story: `<!-- Template attribution: HTML5 UP, Story`
 
-**Exact serialized delivery-safety input contract (mandatory):** The
-worker-side audit must validate these exact JSON locations and types before
-publication; equivalent information elsewhere in the report is not a
-substitute.
+The same HTML comment must also contain the exact strings `Creative Commons Attribution 3.0 Unported`, `https://creativecommons.org/licenses/by/3.0/`, and `No endorsement implied.`. A comment that merely mentions HTML5 UP or contains equivalent attribution in different wording is not compliant with the Actions check. A CSS comment does not substitute for the required HTML comment. Do not rely on visual review, a general attribution checklist, or a prior template/source note.
 
-- Top-level `delivery_safety` is an object with `status: "PASS"` and
-  `checks` as an **array**, not an object/map. It contains exactly one
-  record for each required ID. Each record is an object with `id` equal to
-  the required check ID, `status: "PASS"`, and a non-empty `evidence`
-  string. Required IDs are `truthful_source_grounded_content`,
-  `safe_core_contact_actions`, `no_unsafe_forms_or_file_uploads`, and
-  `standalone_html_document_integrity`.
-- In each candidate's `checks` array, include a record with
-  `name: "delivery_safety"`, `status: "PASS"`, and a non-empty
-  `summary`. **Because the production normalizer currently uses literal
-  substring checks, the summary must contain all three exact lowercase
-  tokens/phrases (case-insensitive matching): `truthful`, `safe contact`,
-  and `no upload` (or `no file upload`).** Use explicit, truthful wording
-  such as: "Truthful source-grounded content is supported by the assigned
-  business sources. Safe contact actions are limited to the verified
-  telephone link. No upload controls, file inputs, or attachment flows are
-  present." Adapt the facts to the actual candidate; do not copy claims that
-  are not true. This candidate-local summary is required for every
-  candidate; top-level attestations alone are insufficient.
-- In each candidate's `checks` array, the
-  `standalone_dependency_free_html` record must have `status: "PASS"`
-  and either a `summary` that explicitly states there is one embedded
-  stylesheet, no external stylesheet, and no external script, or an
-  `evidence` object with boolean fields
-  `embedded_stylesheet: true`, `external_stylesheet: false`, and
-  `external_script: false`. A generic evidence string is not a substitute
-  for the required summary or structured object.
-- These attestations must be derived from the actual saved HTML and verified
-  source material. Never mark them PASS merely to satisfy the schema.
-  Remote-image rendering limitations and unverified source contact-form
-  details remain separately and honestly represented in native QA; they do
-  not change these delivery-safety fields unless the actual candidate
-  content fails the stated safety requirements.
+Implement this as a deterministic local string/pattern check against each final saved candidate, using its assigned slot/template; report the exact missing prefix or phrase. If any candidate fails, repair only its attribution comment, then rerun the check across every submitted final file. After any HTML edit, recalculate that candidate's byte count and SHA-256 and update the report. Confirm the committed read-back HTML still contains the correct exact prefix and required phrases before nonce handoff. Do not publish or signal while any candidate fails this gate. Do not add a failure to improvement_log as a substitute for correcting this mandatory template-attribution requirement.
 
-The worker-side audit must reject an object-map at top-level
-`delivery_safety.checks`, a missing candidate-local `delivery_safety`
-summary, or an unsupported standalone check shape. Do not locally stage,
-import, execute, or reproduce the Actions validator. GitHub Actions remains
-the sole executable authority and independently validates the committed
-four-file checkpoint.
+**Mandatory pre-publication improvement-log reconciliation (hard gate):**
+Do not write the improvement_log while QA checks are still being discovered.
+First finish QA and all report normalization, then build a required-entry
+ledger from the final report for all submitted slots. For every candidate
+checks[] item whose status is not PASS or NOT_REQUIRED, require a distinct
+improvement_log entry with candidate_slot equal to the exact normalized
+slot_id and check equal to the exact, case-sensitive checks[].name. Matching
+only the candidate slot, using a paraphrased check name, or logging a different
+finding for that candidate does not satisfy the requirement.
 
-At minimum, the worker's local duplicate-key-safe audit must explicitly
-verify all of the following against the exact report object that will be
-published:
+Also derive the browser checks that the Actions compatibility normalizer
+creates from browser_matrix; these are not optional just because they were
+not explicitly present in the worker's original checks[] array:
+- desktop -> browser_desktop_1440x900
+- tablet -> browser_tablet_contact_768x900
+- mobile -> browser_mobile_390x844
+If a corresponding browser_matrix result is not PASS, or its measured
+geometry is missing/invalid and therefore normalizes to a non-PASS status,
+add an exact matching entry for that synthesized check name. If any viewport
+has a non-PASS status or non-empty errors, also add the required
+browser_viewport_and_interaction_matrix entry for that candidate. Do not
+invent measurements or change a non-PASS result to avoid logging it.
 
-- Top-level `schema_version` is integer `1`; `run_id` is a non-empty
-  string; at least one of `created_at` or `created_at_utc` is a valid
-  timezone-aware ISO-8601 timestamp (if both are present, they identify the
-  same instant); `runtime_profile` is exactly
-  `chatgpt_native` or `browser_github_limited`; and
-  `finished_checks` is boolean `true`.
-- Top-level `job_id` and `lock_id` exactly match the live assigned job and
-  current owned lock. Top-level `native_qa_status` is exactly `PASS` or
-  `PARTIAL`. **Top-level `delivery_status` must be the string
-  `VERIFIED` exactly.** This is a separate report-level field; a nested
-  candidate delivery status, a prose statement, or a local checkpoint value
-  does not satisfy it. Do not lowercase, infer, or silently substitute this
-  value. The source URL's hostname must match the queued website hostname.
-- Top-level `improvement_log` is an array. Every entry is an object with a
-  valid `candidate_slot`, a non-passing `status`, and non-empty string
-  fields `category`, `severity`, `check`, `finding`, and
-  `recommended_adjustment`. A PARTIAL report must have a non-empty log.
-  Every non-passing named candidate check must have its own matching entry
-  for the same slot and exact case-sensitive check name; every candidate
-  shortcoming must be represented; and every failed viewport must have the
-  required `browser_viewport_and_interaction_matrix` entry.
-- `candidate_results` is an array of exactly three objects, with Forty,
-  Landed, and Story represented exactly once, each using its assigned
-  template and exact filename. Each candidate's `delivery_status` is
-  exactly `VERIFIED`. Its `delivery_checks` array contains each required
-  check exactly once, each with status `PASS` and a non-empty finding:
-  `truthful_source_grounded_content`,
-  `safe_core_contact_actions`,
-  `no_unsafe_forms_or_file_uploads`, and
-  `standalone_html_document_integrity`.
-- Each candidate has array-valued `failures` and `static_errors`, an
-  allowed `status` (`PASS` or `PARTIAL`), an allowed
-  `static_check_status`, valid named QA checks and viewport records, and
-  `quality_dimensions` as an object containing `functional`, `visual`,
-  and `experience`. Each dimension must itself be an object with an
-  allowed status and non-empty evidence. Candidate byte counts, SHA-256 values, UTF-8/HTML5 structure, template attribution, standalone dependency rules, file-upload prohibition, and overall PASS/PARTIAL consistency must satisfy the stable requirements in this skill and the evidence contract. Each candidate's HTML source comment must name its assigned template (Forty, Landed, or Story) and include the exact wording `Creative Commons Attribution 3.0 Unported` and `No endorsement implied.`. Verify the actual saved HTML comments directly; do not infer attribution from QA prose.
+For each candidate with any shortcoming (candidate status/static status,
+failures/static_errors, viewport result, non-PASS check, or non-PASS
+functional/visual/experience dimension), require at least one actionable
+candidate-level entry. Each individual non-PASS/non-NOT_REQUIRED named check
+still requires its own exact entry; a generic candidate-level entry never
+substitutes for it. Every entry must carry a truthful non-PASS status,
+category, severity, finding, and recommended_adjustment.
 
-Do not publish based on a partial checklist. Audit the report fields and committed bytes required by this skill and the evidence contract. GitHub Actions performs authoritative executable validation.
-If a report field, ownership value, candidate digest, or committed read-back
-cannot be verified, preserve the candidates and queue state and report the
-exact unresolved item; do not send a nonce.
+Run this reconciliation against the final serialized native-qa.json after
+strict duplicate-key-safe parsing, not against an earlier in-memory draft.
+Compute the required ledger and compare it with the actual entries using the
+exact pair (candidate_slot, check). Publication is forbidden if the missing
+pair set is non-empty. Print/save the missing pairs in the local checkpoint,
+repair the report, serialize and parse it again, and repeat until the set is
+empty. Perform the same audit again after committed read-back. This is a
+worker-side contract check, not execution or recreation of the Actions
+validator. GitHub Actions remains the sole executable authority after nonce
+handoff. If it fails, use its actual diagnostic to update the report or
+affected HTML as appropriate, rerun this full reconciliation, and only then
+republish all submitted candidate files and native-qa.json and send a fresh authorized nonce.
 
-**Committed-report identity check is mandatory before nonce:** After the
-four-file commit, resolve the exact lock-scoped run directory from the
-complete private branch tree and fetch `native-qa.json` from that exact
-directory and commit. Do not use a root-level file, a different run, a
-local copy, or a worker summary as a substitute. Parse the fetched bytes
-with duplicate-key rejection; verify Git blob identity, byte count, SHA-256,
-and semantic equality with the locally audited report. Then independently
-assert from the fetched top-level JSON object that
-`delivery_status == "VERIFIED"`, `job_id` and `lock_id` match, and all
-candidate references/digests still match the three committed HTML files.
-Record the exact run path, commit, QA blob SHA, report SHA-256, and the
-observed top-level `delivery_status` value in the local checkpoint. If any
-comparison or assertion fails, do not send the nonce. Correct only the report
-when candidate bytes remain valid, republish all four files together in one
-new checkpoint commit, and repeat the complete read-back audit. Never
-silently trust a worker-reported value that differs from the committed JSON.
+Before acquiring or replacing the global lock, perform a **read-only capability preflight**. Confirm that the current session can read the live GitHub branch and required queue files, access the documented blob/tree/commit/ref tools and their complete schemas, create and verify a writable local output directory, and run Python for exact-byte hashing and JSON validation. This preflight checks tool availability, schemas, and local runtime capability; it does not attempt a synthetic GitHub write.
 
-**Before publishing, enforce exact validator parity for improvement_log:**
-for every candidate checks[] item with status other than PASS or
-NOT_REQUIRED, add a separate log entry using that candidate's exact slot_id
-as candidate_slot and the exact case-sensitive check name as check. A Landed
-failure named exact_saved_bytes_and_static_requirements therefore requires
-that exact check string in a Landed improvement-log entry; another Landed
-issue does not cover it. Add the required browser-matrix entry for any failed
-viewport, and cover every candidate-level shortcoming. Run the deterministic worker-side report consistency audit defined in references/evidence-contracts.md against the final report before publication. It checks the documented report contract and exact improvement-log matching; it must not import, stage, or imitate private Actions validator code. If it fails, correct the QA report rather than changing sound HTML, rerun the audit, and only then publish the four-file checkpoint.
+**Do not create test blobs or temporary Files folders before acquiring the lock.** Tool inventory does not prove authenticated write permission; the first real candidate blob creation under the acquired lock is the production capability test. Git blobs created before a tree/commit are unreferenced and harmless; preserve their returned SHAs and resume from them if a later operation fails. Never acquire a lock before the read-only preflight passes or hold a lock merely to repeat a synthetic test.
 
-Before acquiring or replacing the global lock, inspect the actual GitHub publication tool inventory and complete schemas, then prove an isolated Python-to-GitHub Base64 handoff using four unreferenced Git blobs. **The primary bridge is direct tool-argument transport; Files Library uploads are optional fallback only, never a mandatory preflight dependency.** Python reads representative HTML and JSON fixtures as raw bytes, records byte counts and SHA-256 values, and creates unwrapped Base64 ASCII strings with no terminal newline. Transfer each exact string from the Python result into `mcp__GitHub__create_blob` with `encoding: "base64"`; do not route through Files merely out of habit. Fetch each blob with `mcp__GitHub__fetch_blob`. For the currently verified connector, `fetch_blob` returns decoded UTF-8 text in its `content` field and has no separate encoding field; re-encode that string as UTF-8 bytes and compare byte-for-byte with the original raw bytes, including count and SHA-256. If the live schema or behavior differs, inspect the actual response and establish a provable byte-preserving decode path; never infer Base64 from a missing encoding field. Test HTML and JSON both with and without terminal newlines, include non-ASCII UTF-8, and parse JSON with duplicate-key rejection and semantic equality. These tests create unreferenced blobs only: no tree, commit, branch update, or production result path. The direct route passes only when the Base64 strings are transferred without truncation or alteration and every blob read-back passes exact byte/count/hash and JSON checks. If direct tool-argument transport is genuinely unavailable or rejects a payload-size limit, use the Files Base64 bridge as a fallback and verify exact retrieved Base64 text before blob creation. A Files rate-limit or upload-limit response is specific to that optional route: do not classify it as GitHub publication failure or stop if direct transport is available. If Files fallback is temporarily rate-limited, honor its stated retry interval with at most two fresh attempts after the initial attempt while doing only independent read-only preparation; then use the direct route if its end-to-end test passed. Do not create repeated staging folders or loop retries. Temporary Library cleanup is best-effort housekeeping and never gates production. The capability gate fails only when neither a supported transport route nor required GitHub blob creation/read-back can be proven, or when byte/JSON integrity fails. Follow [the evidence contract](references/evidence-contracts.md). Never append newlines, normalize, repair, truncate, or reconstruct payloads. Record tool names/schemas, transport route used, encoding behavior, fixture hashes/results, blob SHAs, read-back results, and any Files throttle/cleanup errors in the local checkpoint. Complete the isolated test before production lock acquisition; otherwise leave production queue state untouched.
+If an actual GitHub write fails after lock acquisition, classify the exact operation and response, preserve completed local work and successful Git object IDs, and follow the bounded recovery in [the evidence contract](references/evidence-contracts.md). Do not infer that all GitHub publication is unavailable from one failed route or call-construction error. If write capability is genuinely unavailable after supported routes are exhausted, follow the lock protocol's safe release/expiry rules and report the exact resumable stage. Files Library is not part of the normal publication path; use it only if direct payload transport is unavailable and the evidence contract's fallback is available. Files throttles and cleanup failures never invalidate a successful direct GitHub route.
 
-**Hard ordering invariant — no lock before preflight PASS:** The isolated four-fixture Base64/GitHub round-trip is a mandatory pre-lock gate for every fresh production invocation and every invocation that would replace an expired lock. Do not create, replace, or otherwise write the production lock until all four fixtures have individually passed exact Base64 argument transport, decoded byte equality/count/SHA-256, Git blob identity, and duplicate-key-safe JSON semantic equality for both JSON fixtures. Tool discovery, a prior worker's successful test, a partial fixture set, or a later successful test does not satisfy this gate. Record a machine-readable checkpoint before any lock write: `publication_preflight.status = "PASS"`, all four fixture results, the transport route used, and observed tool/schema/encoding details. If direct transport is genuinely unavailable or size-limited, Files fallback may satisfy the gate only after its own exact Base64 transfer and blob read-back checks pass. A Files rate-limit does not fail the gate when direct transport has passed. If neither supported route completes all checks, set status to FAILED/BLOCKED and leave production queue state untouched. If a lock already exists and is unexpired, do not modify it; resume only under the lock protocol after this invocation's required preflight passes. A lock write attempted before this checkpoint is a process violation: stop further production writes, preserve the exact branch state, and report it; do not disguise a post-lock test as a pre-lock pass.
+Generate the final submitted candidate HTML files and worker-authored native-qa.json locally. Publish every submitted candidate file and native-qa.json together in one tree and one commit to the assigned lock-scoped path in private git-content-private:chatgpt-worker. The evidence contract is the sole authority for Base64 transport, byte/hash/blob verification, JSON semantic validation, atomic commit/ref update, bounded retries, recovery, and nonce authorization. Do not duplicate those mechanics here.
 
-Generate and validate all four files locally before publication. For each file, calculate raw byte count and SHA-256 from final saved bytes, Base64-encode the exact bytes without line wrapping or a terminal newline, and pass that exact string directly to `mcp__GitHub__create_blob` with `encoding: "base64"`. Fetch each blob, honor the actual returned encoding contract, decode to bytes, and require exact byte equality, byte count, SHA-256, and Git blob identity against the original saved file. Use Files Base64 upload/read only if direct tool-argument transport is demonstrably unavailable or a payload-size limit is observed; a temporary Files throttle must not block an available direct route. Follow the bounded fallback retry policy in the evidence contract and runtime matrix. For `native-qa.json`, also parse both original and decoded read-back bytes with duplicate-key rejection and compare the parsed values semantically: all keys and scalar values must match, object-key order and insignificant whitespace may differ, and array order must remain unchanged. Recheck schema, job/lock identity, source host, candidate filenames/counts/SHA-256 values, delivery-safety attestations, and improvement-log completeness. Do not normalize, append a newline, repair, or reconstruct any payload. The report's committed byte count and SHA-256 must describe the decoded bytes actually read back. Once each file passes its applicable verification, place all four blobs in one tree and one commit in the current lock-scoped directory in `hometownredesignsites/git-content-private`, branch `chatgpt-worker`. Update that exact private `chatgpt-worker` branch using the existing non-forced, concurrency-safe ref-update procedure. The verifier creates its evidence package in the workflow workspace and uploads it as a seven-day GitHub Actions artifact; it does not publish evidence to a private Git branch. Never publish candidate HTML, worker-generated `native-qa.json`, or worker-created manifests/evidence packages to a separate evidence branch. Do not split the QA report into a later commit or trigger a second workflow to create it.
+After publication, read back every committed candidate file and native-qa.json and verify exact HTML bytes plus the QA report's Git blob identity, duplicate-key-safe parsing, semantic equality, schema, job/lock identity, candidate references/digests, delivery-safety attestations, and improvement-log completeness. Preserve successful Git object IDs and resume from the last verified operation. Never split the candidate-and-QA checkpoint, regenerate already verified candidates because a later stage failed, or send the nonce before committed-file verification and live ownership revalidation.
 
-After the four-file commit, read back all four committed files. Require exact byte equality, byte counts, SHA-256 values, and Git blob identity for each HTML candidate. For `native-qa.json`, require successful duplicate-key-safe parsing and semantic equality with the locally validated report; verify schema, job/lock identity, candidate references/digests, delivery-safety attestations, and improvement-log completeness. Record the committed report's actual byte count, SHA-256, blob SHA, and semantic read-back result. Preserve the commit SHA, blob SHAs, and verification results in the local checkpoint. If any file fails its applicable verification, do not send the nonce. Resume from the last verified Git object using the evidence contract; do not regenerate already verified candidates or create a competing partial publication.
+Temporary Files Library staging is optional fallback housekeeping only. If used, cleanup is best-effort; record failures in the local checkpoint and continue the authorized lifecycle. Cleanup is never a publication, ownership, or nonce gate.
 
-After the four-file commit and read-back verification, attempt to delete temporary Files Library staging files/folders created for the production transfer. Cleanup is best-effort and MUST NOT gate the final live assignment/lock check or nonce. If deletion returns 401/403, times out, fails, or cannot be confirmed, record the exact error and temporary item references in the local checkpoint as cleanup_status PENDING or FAILED, then continue the authorized delivery lifecycle. Do not loop retries, create replacement staging folders, or claim cleanup succeeded. Never delete source deliverables or unrelated Library content.
-
-Only after all four files are committed and independently read-back verified under their applicable rules (exact bytes for HTML; semantic JSON equality for the report), and the live assignment/lock remains current, send the nonce once through the existing opaque `signal.json` update on the public `worker-evidence-ready` branch. That push triggers the post-nonce GitHub Actions workflow. Its validation/upload job retrieves the worker QA report and candidate files from the private results commit, verifies report and candidate byte counts/SHA-256 values, validates native-qa.json, confirms the report's candidate digests match the committed HTML, checks delivery-safety attestations and improvement_log, then generates the manifest and uploads the evidence package as a seven-day Actions artifact. A separate finalizer job downloads that artifact, rechecks the private commit and live assignment/lock, and completes the verifier handoff. The worker verifies returned Git blob IDs, exact HTML read-back, and semantic JSON read-back before nonce delivery. The validator must not generate or repair the worker's QA report. The worker must not claim completion until the finalizer/verifier confirms the authoritative job record.
-
-The worker's local screenshots and other diagnostic artifacts remain local-only. They are not part of the four-file publication set. The worker's QA report records what was actually checked; the GitHub validator independently certifies the committed bytes and report consistency. Visual, experience, browser, and other non-safety quality findings may produce PARTIAL, but they do not block delivery when all three candidates pass delivery-safety checks and the three HTML files pass exact-byte verification and the QA report passes semantic read-back verification. Delivery-safety failure, invalid ownership, missing files, report inconsistency, or unverifiable bytes blocks nonce delivery.
+The worker's local screenshots and other diagnostic artifacts remain local-only. They are not part of the candidate-and-QA publication set. The worker's QA report records what was actually checked; the GitHub validator independently certifies the committed bytes and report consistency. Visual, experience, browser, and other non-safety quality findings may produce PARTIAL, but they do not block delivery when all submitted candidates pass delivery-safety checks and the submitted HTML files pass exact-byte verification and the QA report passes semantic read-back verification. Delivery-safety failure, invalid ownership, missing files, report inconsistency, or unverifiable bytes blocks nonce delivery.
 
 Do not infer capabilities from a prior invocation. Before source research, create a fresh writable output directory and perform one marker write/read/delete. Check Python, Playwright, and worker-installed native Chromium once using the explicit executable-path procedure in the runtime matrix; never launch Playwright's managed browser for worker-local QA. In queue mode, follow the single-lock workflow in references/worker-lock-protocol.md. For publication, retries, and response handling, follow references/evidence-contracts.md; for runtime recovery, follow references/chatgpt-runtime-capability-matrix.md. Perform in-session QA using references/qa-requirements.md, with short phase-specific Python cells. Validate QA code; distinguish harness errors from candidate failures; checkpoint results per candidate and viewport; and rerun affected checks against exact saved bytes after corrections. Screenshots are local QA artifacts only; never upload them or treat them as publication deliverables.
 
 ### Access failures: recover and continue
 
-Do not treat a blocked website, unavailable Web Search tool, or failed remote-image load as an automatic stop for the run. Follow the bounded fallback in [source research and contact rules](references/source-research.md), record which routes were actually tried, and use only facts supported by the assignment or captured sources. Omit unknown services, locations, contact details, claims, and form fields; never fill gaps with guesses. A source URL or category fallback already allowed by the image policy remains usable when this runtime cannot fetch it; do not require `naturalWidth > 0`, pixel inspection, or a license check before generating. Image bytes, pixels, relevance, and resolution are informational and may remain UNVERIFIED; they do not block candidate generation or native QA. If no suitable source or approved fallback image exists, use full-bleed CSS/color treatments for the hero and visual panels; do not stretch a small image or substitute an unrelated photo. This image-free visual fallback is a complete candidate design, not a partial result or permission request. If an image is unavailable, classify screenshots as layout-only and continue all required checks, using section geometry and computed contrast for the CSS treatment.
+Do not treat a blocked website, unavailable Web Search tool, or failed remote-image load as an automatic stop for the run. Follow the bounded fallback in [source research and contact rules](references/source-research.md), including its **Primary-site outage: minimum viable source basis** procedure. Record which routes were actually tried, open and capture secondary sources, and use only facts supported by the assignment, explicit user-provided facts, or captured sources. Omit unknown services, locations, contact details, claims, and form fields; never fill gaps with guesses.
 
-Distinguish **continue-work limitations** from **hard stops**. An optional source or image route failing means record the limitation and continue. A transient Python/tool-service error uses the bounded recovery in the runtime matrix; do not abandon completed work or rerun the same failed request unchanged. A changed assignment, competing unexpired lock, or unavailable output storage blocks production writes. If verified inputs are too limited to write truthful business content, do not upload candidates. All three candidates and the worker-generated native-qa.json are one four-file delivery set. Visual, experience, browser, and non-safety static QA findings must remain visible but must not block a safe PARTIAL delivery. Never send the nonce unless all four files are committed together and independently read-back verified under their applicable rules, the assignment/lock is current, all candidates pass delivery safety, and the report metadata and candidate digests match the committed HTML bytes.
+**A primary-site access failure is not a generation gate.** Errors such as ERR_BLOCKED_BY_ADMINISTRATOR, DNS failure, timeout, TLS failure, or a failed browser/web route describe the access path; they do not establish that the business lacks usable source information. Do not stop after one failed primary-site request or one secondary lookup. Do not require the source website's branding, complete service catalog, contact form, or image assets to be available before creating candidates.
+
+**Minimum source-content threshold:** once the assigned business identity and at least one business activity/category are supported by an opened credible secondary source or explicit user-provided facts, generate all submitted candidates. One credible opened listing may be enough for broad category-level copy; corroborate when practical, especially for ambiguous identity or conflicting contact details. Do not invent specific services, project types, equipment, service areas, credentials, years, prices, guarantees, staff, testimonials, or outcomes. If only the assigned name is known and no credible source or user fact establishes what the business does—or credible sources materially conflict so that even category-level copy would be unsafe—then and only then may the worker declare a source-content blocker. The blocker must identify the exact missing fact/conflict and list the exhausted research routes; “website inaccessible” alone is never sufficient.
+
+A source-fidelity limitation is not a delivery-safety failure. If contact details or form behavior cannot be verified, omit them, do not invent a form or endpoint, mark contact/form status UNVERIFIED, and continue. If source coverage is limited, disclose that limitation in native-qa.json and its improvement log. Do not claim source-site or form parity that was not established.
+
+A source URL or category fallback already allowed by the image policy remains usable when this runtime cannot fetch it; do not require `naturalWidth > 0` or pixel inspection before generating. Image bytes, pixels, relevance, and resolution may remain UNVERIFIED, but this does not waive the six-image sourcing requirement. A publicly reachable image URL is not proof of a stock-image license: use Pexels/Unsplash assets only after opening the photo page and confirming the applicable commercial-use terms. If a required image cannot be sourced with defensible relevance and usage rights, record the exact shortage; do not substitute CSS panels, unrelated photos, or template demo imagery and describe the candidate as image-complete. If remote images cannot be rendered in this runtime, classify screenshots as layout-only and continue other required checks.
+
+Distinguish **continue-work limitations** from **hard stops**. A failed optional source or image route means record the limitation and continue. A transient Python/tool-service error uses the bounded recovery in the runtime matrix; do not abandon completed work or rerun the same failed request unchanged. A changed assignment, competing unexpired lock, or unavailable output storage blocks production writes. If the minimum source-content threshold above is met, do not stop before candidate generation merely because primary-site content, branding, contact behavior, or image verification is unavailable. Forty and Story plus the worker-generated native-qa.json are the standard candidate delivery set; Landed is included only for a legacy three-candidate run. Visual, experience, browser, source-fidelity, and non-safety static QA findings must remain visible but must not block a safe PARTIAL delivery. Never send the nonce unless all submitted candidate files and native-qa.json are committed together and independently read-back verified under their applicable rules, the assignment/lock is current, all submitted candidates pass delivery safety, and the report metadata and candidate digests match the committed HTML bytes.
 
 ### Mandatory end-to-end completion and recovery
 
 Candidate HTML and QA report publication form one checkpoint, not separate
 stages. The worker generates native-qa.json from the final candidate bytes
 and QA actually performed, then commits it in the same tree/commit as the
-three candidate HTML files.
+submitted candidate HTML files.
 
 The required sequence is: generate and safety-check candidates; complete
-available QA; generate and validate native-qa.json; publish all four files
-together; read back and verify all four exact files; delete and confirm deletion
-of all production-transfer staging files/folders in Files Library; revalidate
-live assignment/lock; send nonce once; confirm verifier completion from the
-authoritative job record.
+available QA; generate and validate native-qa.json; publish all submitted candidate files and native-qa.json
+together; read back and verify every submitted candidate and the QA report; optionally clean up temporary Files
+staging on a best-effort basis; revalidate live assignment/lock; send the nonce
+once; confirm verifier completion from the authoritative job record.
 
 Do not create a separate QA-finalizer workflow or poller/continuation worker:
 the existing post-nonce workflow has a distinct finalizer job. Do not omit
@@ -294,7 +292,7 @@ native-qa.json from the candidate commit or publish it in a later commit. Do
 not send the nonce after only the HTML files are committed.
 
 Preserve verified blob SHAs and commits. If a candidate is repaired, update
-its report digest and republish the complete four-file set in one new
+its report digest and republish the complete candidate-and-QA set in one new
 checkpoint commit under the current lock. If publication fails, preserve
 successful Git objects and resume from the last verified object; do not
 regenerate already verified candidates. Never write into a stale
@@ -309,81 +307,20 @@ GitHub Actions artifact. A distinct finalizer job downloads the artifact,
 rechecks the private commit and live assignment/lock, and completes the fenced
 job. The validator does not generate or repair native-qa.json.
 
-### Post-nonce validator feedback and bounded self-repair loop
-
-The nonce is a trigger, not the end of the worker's responsibility. After
-sending it, observe the exact matching Actions run read-only and wait for the
-validator/upload job to reach a terminal state. Use the run's job list,
-annotations, and failed-job logs as the authoritative diagnostic input. Do
-not rely on notification email text, stale runs, or a worker's guess about
-the failure.
-
-Classify the result before acting:
-
-- **Queued/in progress:** wait using bounded checks; do not republish or send
-  another nonce while the matching run is still active.
-- **Validator passed / finalizer running:** wait for finalizer completion and
-  then confirm the authoritative job record.
-- **Validator failed:** retrieve all relevant annotations and failed-job logs.
-  Extract every actionable failure, map it to the exact report field,
-  candidate slot/check, committed file, or workflow contract, and build one
-  consolidated repair plan. Correct all understood findings in the same
-  recovery cycle rather than fixing only the first error.
-- **Discovery/startup/infrastructure failure:** distinguish it from a
-  validator rejection. Use bounded retry only when the run diagnostics show
-  a transient or recoverable infrastructure condition. Do not alter
-  candidate content to address a workflow startup problem.
-- **Finalizer failed after validation passed:** do not change candidate HTML
-  or QA merely to retry finalization. Preserve the validated checkpoint and
-  report the exact finalizer/ownership failure; only use the documented
-  finalizer recovery path if one exists.
-
-For a validator rejection, repair only what the diagnostics require. Prefer
-report-only corrections when candidate bytes are sound. If HTML changes are
-necessary, rerun affected static/browser checks and recompute byte counts,
-SHA-256 values, and every dependent QA field. Preserve unaffected candidates
-and all successful prior evidence. Never weaken safety requirements,
-fabricate evidence, suppress a finding, or edit the validator to force a pass.
-
-Before retry publication, revalidate the live assignment and lock identity
-and lease. Publish the complete four-file set together in a new checkpoint
-commit using the existing non-forced concurrency-safe protocol; verify all
-four committed files and report semantics by read-back. Then send a fresh
-nonce using the established signal protocol. Observe the new matching run
-and repeat the same diagnostic loop.
-
-Bound the recovery loop to at most **two validator-driven repair
-republishings after the initial nonce** in one worker invocation. Each retry
-must make a substantive, diagnostics-linked correction; never replay an
-unchanged checkpoint or resend a nonce without a new verified commit. If
-the validator still fails after the bound, or the diagnostics are ambiguous,
-contradictory, unavailable, or indicate a code/workflow defect outside the
-worker's authority, preserve all checkpoints and stop with exact run/job IDs,
-annotations, log excerpts, attempted repairs, and the next safe action.
-A later authorized invocation may resume from the latest verified checkpoint.
-
-The worker must not mutate queue state to declare completion. Only the
-separate Actions finalizer may complete the job, clear the matching assignment
-and lock, and advance the inbox. Report the exact furthest confirmed phase:
-AWAITING_VERIFIER, VALIDATOR_FAILED, VALIDATOR_PASSED, FINALIZER_FAILED,
-or VERIFIER_COMPLETED.
-
 While ownership is valid, keep working through safe, required phases. If the
 invocation is interrupted, preserve the checkpoint and let the next authorized
 invocation resume the same job after revalidating assignment and lock. Stop
 production writes immediately if ownership changes or expires.
 
-After nonce publication, the worker MUST perform bounded, read-only
-observation of the matching GitHub Actions run. This is not queue mutation or
-finalization: the worker may inspect run status, job status, annotations, and
-validator logs, but must never dispatch workflows, alter Actions state, create
-artifacts, or write completion/assignment/lock state. Match the run to the
-exact nonce-triggered signal, job_id, lock_id, and published checkpoint commit;
-never react to an unrelated or stale run. Wait for a terminal validator result
-within a bounded observation window. If still queued/in progress, preserve the
-checkpoint as AWAITING_VERIFIER and resume observation only while the same
-authorized invocation/runtime remains active; do not start a duplicate run
-merely because the first has not completed.
+After nonce publication, follow the bounded read-only Actions
+observation and validator self-repair procedure in the evidence contract.
+Inspect only the exact run associated with this job, lock, checkpoint commit,
+and nonce; never dispatch, cancel, rerun, modify workflow state, create
+artifacts, or write queue/finalizer state. If the validator reports a
+repairable checkpoint defect, use its actual annotations/logs and the
+evidence contract's bounded retry procedure. The finalizer remains the sole
+authority for job completion and lock/inbox cleanup. The final response must
+state the exact furthest verified phase.
 
 ### A failed step does not end the run
 
@@ -507,18 +444,39 @@ work in the same invocation. Do not end the turn, yield control voluntarily,
 ask the user to restart it, or return a checkpoint/report merely because the
 lock was acquired, the assignment was identified, or a run-state file was
 written. The lock is an ownership guard for doing the work, not the work
-itself. The worker is expected to generate the three candidates, complete
-available QA, publish the four-file checkpoint, verify read-back, and perform
+itself. The worker is expected to generate the submitted candidates, complete
+available QA, publish the candidate-and-QA checkpoint, verify read-back, and perform
 the authorized nonce handoff, subject only to the explicit safety and
 ownership gates below.
 
 If a previous runtime's local directory, candidate files, or checkpoint are
-missing, that is a recovery branch, not a stop condition. Set
-`recovery_mode` to `RESUME` only when exact prior artifacts are accessible
-and rehashed; otherwise set it to `FRESH`, create a new run ID and output
-directory, and generate candidates from the current verified business facts
-under the same job and lock. Do not reuse old paths, hashes, or QA results.
-Do not reacquire the same job merely to get a new run directory while the
+missing, enter the recovery decision below before generating anything. A
+missing local copy is not evidence that the remote candidate is absent.
+
+Use exactly one per-run `recovery_mode`:
+- `RESUME_LOCAL`: local candidate bytes exist and match their recorded
+  remote Git blob identities. Reuse those exact bytes and valid digest-bound
+  QA only.
+- `RECOVER_REMOTE`: one or more candidate blobs exist in the current
+  lock-scoped remote results directory but their local bytes are missing or
+  untrusted. Retrieve and verify those exact remote bytes before QA.
+- `FRESH`: only for candidate slots with no valid recoverable local file and
+  no candidate blob in the complete, branch-pinned remote results tree.
+
+Before choosing a mode, revalidate the live assignment and lock, resolve the
+current private results branch head, inspect a complete recursive tree, and
+inspect all submitted candidate paths plus `native-qa.json` in this job's exact
+lock-scoped directory. A failed single-file fetch is a route failure, not
+proof that a candidate is absent. Establish absence only from a complete,
+verified tree at the resolved head.
+
+Make the decision per candidate slot, not all-or-nothing. Preserve every
+verified local or remote candidate. If all remote candidates in the submitted set exist and
+only `native-qa.json` is absent, select `RECOVER_REMOTE`: recover the three
+existing candidates, run QA against those exact bytes, and create only the
+missing report. Do not regenerate candidates merely because the prior
+runtime, local output directory, screenshots, or local checkpoint disappeared.
+Do not reacquire the same job merely to obtain a new run directory while the
 current lock remains valid.
 
 **No silent post-lock stop:** If the current assignment and lock remain valid,
@@ -560,9 +518,9 @@ and `stop_code` in the run checkpoint. If preflight passed, the lock is
 still current, a supported publication route is available, and
 `candidate_generation_status` is `NOT_RUN`, the execution gate fails:
 continue the fresh run instead of returning a terminal status. Once the
-three candidates pass delivery safety, complete available QA, generate and
-validate native-qa.json, then publish all four files together using the
-ordering, capability gate, per-file transfer procedure, retry rules, and
+all submitted candidates pass delivery safety, complete available QA, generate and
+validate native-qa.json, then publish all submitted candidate files and native-qa.json together using the
+ordering, per-file transfer procedure, bounded retry rules, and
 failure classification in [the evidence contract](references/evidence-contracts.md).
 
 Treat the workflow as independently checkpointed phases, not one
@@ -600,7 +558,9 @@ one per failed slot.
 
 ### 1. Establish verified business inputs
 
-Follow [source research and contact rules](references/source-research.md) and [image policy](references/image-policy.md). Inventory source image references with discovered and canonical URLs, alt text, source page/section, and any dimensions encoded in a CDN rendition. Use canonical Wix original URLs in candidate HTML; do not embed image bytes. Image metadata can guide placement but does not verify unseen pixels. Preserve fact-level provenance and form fields, and never invent claims. Remote image retrieval, pixel review, image-relevance review, source resolution, and reuse-term verification are outside this skill's native QA; report them as UNVERIFIED without probing the known Wix limitation or asking for an external handoff.
+**Required candidate image set — read the image policy before generating.** Every submitted candidate must begin generation with a six-image set. Prefer distinct, relevant photographs from the assigned business's existing website and other clearly business-owned source pages. If the source site does not provide six suitable images, fill the remaining slots with relevant photographs sourced from Pexels or Unsplash using the workflow in [image policy](references/image-policy.md). Each candidate must have its own unique hero image and at least three candidate-exclusive photographs in total, including that hero; candidate-exclusive means the image's canonical asset URL is not used by another candidate in the same run. The other images may be shared only when genuinely relevant and useful in each candidate. Never reuse the same photo under a different URL, crop, or query string to satisfy uniqueness. Do not use template demo photography, logos, icons, CSS textures, placeholders, or unrelated category imagery as photographs. Record the six selected images and their source provenance for each candidate. Do not quietly waive the image requirement: if a candidate cannot obtain six relevant, usable image assets, record the exact shortage and continue only under the image-policy exception procedure.
+
+Follow [source research and contact rules](references/source-research.md) and [image policy](references/image-policy.md). Inventory source image references with discovered and canonical URLs, alt text, source page/section, and dimensions when available. Build the required six-image set for every submitted candidate before layout generation; prefer business-owned source images and use Pexels/Unsplash only to fill source gaps. Record provenance and reuse terms for every selected asset. Use canonical Wix original URLs in candidate HTML; do not embed image bytes. Preserve fact-level provenance and form fields, and never invent claims. If this runtime cannot retrieve or inspect remote pixels, report byte, pixel, relevance, and resolution evidence honestly as UNVERIFIED; that limitation does not excuse skipping source discovery, stock sourcing, or the six-image candidate set.
 
 ### 2. Assign design directions and generate
 
@@ -634,15 +594,12 @@ Mirror the source contact behavior from captured evidence. When a source form an
 
 ### 3. Minimum delivery-safety gate and candidate checkpoint
 
-Before full QA, save and reread all three candidate HTML files. The worker's
+Before full QA, save and reread all submitted candidate HTML files. The worker's
 hard gate is deliberately limited to safe, truthful delivery:
 
-- Exactly three files exist: `candidate-forty.html`, `candidate-landed.html`,
-  and `candidate-story.html`; each is a complete standalone UTF-8 HTML5
-  document with an HTML document root.
+- Exactly two required files exist: `candidate-forty.html` and `candidate-story.html`; `candidate-landed.html` is included only when the active assignment is a legacy three-candidate set. Every submitted file is a complete standalone UTF-8 HTML5 document with an HTML document root.
 - Each slot uses its assigned template's recognizable structural signature.
-  The three files must be distinct and must not be generic copies with only
-  changed titles or wording.
+  The submitted files must be distinct and must not be generic copies with only changed titles or wording.
 - Business content is source-grounded. Do not invent contact details,
   services, locations, testimonials, claims, or business facts.
 - Core contact actions use verified destinations and work as represented.
@@ -653,14 +610,18 @@ hard gate is deliberately limited to safe, truthful delivery:
 - CSS is embedded; there are no required external stylesheets, scripts,
   build steps, sibling assets, or unresolved local file references.
 - Required template/license attribution remains in source comments and is
-  absent from visible page content.
+  absent from visible page content. The canonical HTML comment begins
+  `<!-- Template attribution: HTML5 UP, {Template}` and includes
+  `Creative Commons Attribution 3.0 Unported`, the exact license URL
+  `https://creativecommons.org/licenses/by/3.0/`, and `No endorsement implied.`.
+  Use the assigned template name in place of `{Template}`.
 - Compute exact byte count and SHA-256 for each saved file. Record the values
   and verify them again immediately before publication.
 
 This gate is not a design-score gate. Exact palette-token matching, pixel-level
 image/crop review, precise hero geometry, CTA contrast measurements, menu
 implementation details, and visual polish are QA findings, not reasons to
-withhold the three candidates. Keep the assigned template identities and basic
+withhold the submitted candidates. Keep the assigned template identities and basic
 readability, but record any shortcomings for later improvement. Correct only
 delivery-safety defects or obvious, inexpensive defects that can be fixed
 without risking delivery. Do not enter long repair loops for cosmetic or
@@ -669,12 +630,12 @@ experience improvements.
 Record the four per-candidate delivery attestations in native-qa.json:
 truthful source-grounded content, safe core contact actions, no unsafe
 forms/file uploads, and standalone HTML document integrity. Each must be
-supported by the worker's captured evidence. Publish all three candidates
+supported by the worker's captured evidence. Publish all submitted candidates
 immediately after this gate; do not wait for full browser QA.
 
-For queue publication, follow the four-file ordering and transfer procedure
+For queue publication, follow the candidate-and-QA ordering and transfer procedure
 in [the evidence contract](references/evidence-contracts.md). The worker
-commits the three candidate HTML files and native-qa.json together.
+commits the submitted candidate HTML files and native-qa.json together.
 
 ### 4. Full native QA, review, and repair
 
@@ -692,7 +653,7 @@ changed bytes.
 Worker QA results are recorded in the worker-generated native-qa.json.
 Generate the report from the exact final saved candidate bytes and checks
 actually performed. Screenshots and local checkpoints remain local-only.
-Publish the report with the three candidates in one commit; the existing
+Publish the report with the submitted candidates in one commit; the existing
 post-nonce validator independently certifies the committed report and bytes.
 
 Run only the native static and Chromium checks in
@@ -710,51 +671,49 @@ incomplete check, not a candidate failure or PASS. Make at most one bounded
 corrected rerun when practical; otherwise preserve the finding locally and
 continue delivery.
 
-### 5. Publish the four-file checkpoint and signal the verifier
+### 5. Publish the candidate-and-QA checkpoint and signal the verifier
 
 Use [the evidence contract](references/evidence-contracts.md) as the sole
-authority for four-file publication, report integrity, and nonce authorization.
+authority for candidate-and-QA publication, report integrity, and nonce authorization.
 
 The worker generates native-qa.json locally after QA and validates its schema,
 job/lock identity, candidate references, exact candidate byte counts and
 SHA-256 values, delivery-safety checks, and improvement_log. It publishes
-candidate-forty.html, candidate-landed.html, candidate-story.html, and
-native-qa.json together in one tree/commit in the assigned private results
+candidate-forty.html and candidate-story.html plus native-qa.json together; include candidate-landed.html only when assigned in one tree/commit in the assigned private results
 directory on `hometownredesignsites/git-content-private:chatgpt-worker`.
 Never publish worker deliverables or verifier evidence to a private `temp` branch. The verifier keeps its evidence package in the Actions workspace and uploads it as a seven-day GitHub Actions artifact.
-Verify all four returned blob IDs; require exact read-back bytes for the three
-HTML files and semantic JSON read-back for `native-qa.json` before sending the nonce.
+Verify all returned blob IDs; require exact read-back bytes for every submitted
+HTML file and semantic JSON read-back for `native-qa.json` before sending the nonce.
 
-The post-nonce GitHub Actions validation job independently checks the worker QA report and three candidate files from the pinned private results commit. It validates the report, compares each candidate's actual byte count and SHA-256 with the report, certifies delivery safety and improvement-log completeness, records the QA report's own byte count/SHA-256 in the evidence manifest, and uploads the evidence package as a seven-day Actions artifact. A distinct downstream finalizer Actions job downloads that artifact, rechecks its manifest and metadata, confirms the private branch still matches the validated commit, independently revalidates the live assignment and lock, and completes the fenced job. The worker does not create, upload, or manage the artifact, or call an Actions dispatch API. It may inspect the matching post-nonce Actions run and validator diagnostics read-only under the bounded repair loop below. Its only trigger signal is the authorized opaque nonce update to `signal.json` on the existing `worker-evidence-ready` branch; that push triggers the workflow.
+The post-nonce GitHub Actions validation job independently checks the worker QA report and submitted candidate files from the pinned private results commit. It validates the report, compares each candidate's actual byte count and SHA-256 with the report, certifies delivery safety and improvement-log completeness, records the QA report's own byte count/SHA-256 in the evidence manifest, and uploads the evidence package as a seven-day Actions artifact. A distinct downstream finalizer Actions job downloads that artifact, rechecks its manifest and metadata, confirms the private branch still matches the validated commit, independently revalidates the live assignment and lock, and completes the fenced job. The worker does not create, upload, or manage the artifact or call an Actions dispatch API. After nonce publication, it may make bounded read-only observations of the exact matching Actions run, job status, annotations, and validator logs, solely to follow the bounded self-repair procedure in the evidence contract. Its only workflow trigger is the authorized opaque nonce update to `signal.json` on the existing `worker-evidence-ready` branch.
 
 The worker report may record PASS only when it records
 all required checks passing. PARTIAL is accepted when delivery safety passes
 but one or more quality checks fail, are blocked, or remain unverified, and
 the improvement_log accurately records the shortcomings. FAIL or BLOCKED,
 unsafe delivery, invalid ownership, missing files, malformed report, or
-HTML byte mismatch or QA-report semantic mismatch prevents nonce authorization. The worker sends the nonce once after all four files pass their applicable read-back verification and live ownership is current.
+HTML byte mismatch or QA-report semantic mismatch prevents nonce authorization. The worker sends the nonce once after all submitted candidate files and native-qa.json pass their applicable read-back verification and live ownership is current.
 
 ### 6. Save and report
 
 Save the three standalone HTML candidates and local run checkpoint in the run
 output directory. Preserve the live assignment's job ID and current lock ID.
-Never select or claim another job. For queue work, verify exact HTML
-read-back and semantic QA-report read-back for the four-file commit before
-sending the nonce. After nonce publication, follow the bounded, read-only
-Actions observation and validator self-repair loop above. Never manipulate
-Actions state or update queue completion/assignment/lock state; the public
-finalizer owns completion and lock/inbox cleanup. Report the actual worker QA
-result, every validator attempt and repair, published paths, local-only
-deliverables, and exact furthest verified phase. Do not promote, deploy, or
-perform the `content-post` handoff.
+Never select or claim another job. For queue work, verify exact HTML read-back and semantic QA-report
+read-back for the candidate-and-QA commit before sending the nonce. After nonce
+publication, follow the bounded read-only validator observation and
+self-repair procedure in the evidence contract; do not dispatch or manipulate
+Actions or alter queue/finalizer state. The public verifier owns job
+completion and lock/inbox cleanup. Report the actual worker QA result,
+published paths, local-only deliverables, and exact blockers. Do not update
+queue completion state, promote, deploy, or perform the `content-post` handoff.
 
 ## Completion gate
 
-The queue delivery task reaches the nonce stage only when all three candidate files and the worker-generated native-qa.json are committed together, the HTML candidates pass exact byte/read-back verification, and the report passes semantic JSON read-back verification. The post-nonce validator Actions job independently certifies the four-file publication and uploads the evidence artifact; a separate finalizer Actions job downloads it and revalidates the live lock before completion. The existing verifier must still confirm final job completion. Any post-publication candidate edit invalidates affected digests and requires a new four-file checkpoint commit. Quality findings remain recorded for follow-up; they do not prevent PARTIAL delivery. Missing image pixels do not block delivery; record image_content_status as UNVERIFIED and do not claim image approval.
+The queue delivery task reaches the nonce stage only when all submitted candidate files and the worker-generated native-qa.json are committed together, the HTML candidates pass exact byte/read-back verification, and the report passes semantic JSON read-back verification. The post-nonce validator Actions job independently certifies the candidate-and-QA publication and uploads the evidence artifact; a separate finalizer Actions job downloads it and revalidates the live lock before completion. The existing verifier must still confirm final job completion. Any post-publication candidate edit invalidates affected digests and requires a new candidate-and-QA checkpoint commit. Quality findings remain recorded for follow-up; they do not prevent PARTIAL delivery. Missing image pixels do not block delivery; record image_content_status as UNVERIFIED and do not claim image approval.
 
 ## Safe output rule
 
-Standalone runs create local POC files only unless the user separately requests a repository write. A queue-worker invocation is authorized to publish the three candidate HTML files and native-qa.json together to the private results path assigned to its current job and live lock_id, using the scheduled worker's GitHub integration. It must not publish screenshots or evidence-package files. The validator Actions job owns the evidence package and artifact upload; the separate finalizer Actions job owns completion. The worker cannot create or upload Actions artifacts. This publication does not deploy or overwrite a business website.
+Standalone runs create local POC files only unless the user separately requests a repository write. A queue-worker invocation is authorized to publish the submitted candidate HTML files and native-qa.json together to the private results path assigned to its current job and live lock_id, using the scheduled worker's GitHub integration. It must not publish screenshots or evidence-package files. The validator Actions job owns the evidence package and artifact upload; the separate finalizer Actions job owns completion. The worker cannot create or upload Actions artifacts. This publication does not deploy or overwrite a business website.
 ## Queue ownership
 
 Use the single global lock procedure in
@@ -767,3 +726,155 @@ extend a lock.
 
 
 Four-file upload, per-file integrity verification, retry, and response handling are defined in [the evidence contract](references/evidence-contracts.md); runtime recovery is defined in [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). Workers must not pause, resume, disable, or reschedule the recurring automation; any automation change requires explicit user authorization.
+
+## Mandatory verifier-compatibility gate before publication
+
+This is a hard pre-publication gate for every queued run. It must pass against
+the **actual current verifier implementation** before creating any candidate
+Git blob, tree, commit, or nonce. A prose checklist, cached schema, prior
+customer report, or worker-authored approximation is not a substitute.
+
+### Refresh the executable contract
+
+Using the authenticated GitHub connector, fetch these exact files from the
+same current chatgpt-worker branch head in hometownredesignsites/git-content:
+
+- chatgpt_worker/qa_compat.py
+- chatgpt_worker/scripts/build_evidence_artifact.py
+- chatgpt_worker/run_paths.py
+- chatgpt_worker/test_qa_compat.py
+
+Record the branch head and each fetched blob SHA in the local checkpoint.
+Stage these files in a temporary local working directory at their exact
+repository-relative paths. Do not edit them. If any file cannot be fetched,
+the files do not share one branch head, or Python cannot import the staged
+modules, do not publish; use the documented bounded read/runtime recovery and
+report the exact blocker. Never substitute an older installed copy.
+
+### Build the report to the verifier's accepted input shape
+
+The committed report is the worker's original evidence, not the adapter's
+normalized in-memory representation. Preserve truthful statuses and evidence.
+At minimum, ensure it contains:
+
+- Top-level schema_version: 1, non-empty run_id, job_id, lock_id, source_url,
+  finished_checks: true, native_qa_status: PASS or PARTIAL, and
+  delivery_status: VERIFIED.
+- A top-level created_at or created_at_utc (either is accepted). Every
+  supplied timestamp must be a non-empty, timezone-aware ISO-8601 date-time.
+  If both are supplied, they must represent the same instant. Reject
+  missing-both, null, empty, whitespace-only, malformed, or timezone-naive
+  values. Do not impose a created_at-only rule.
+- runtime_profile exactly chatgpt_native or browser_github_limited; this is
+  the execution environment, not a QA grade.
+- A top-level delivery_safety object with status PASS and a checks array
+  containing passing entries for all four canonical IDs:
+  truthful_source_grounded_content, safe_core_contact_actions,
+  no_unsafe_forms_or_file_uploads, and standalone_html_document_integrity.
+- Exactly two or three unique candidate_results: Forty and Story are required; Landed is optional. Each must identify its matching template and filename,
+  delivery_status VERIFIED, candidate status PASS or PARTIAL, exact final
+  HTML byte_count and sha256, a checks array, structured quality_dimensions,
+  a delivery_checks array, static_check_status, failures and static_errors
+  arrays, and viewports evidence. Each delivery_checks entry has a canonical
+  delivery-safety name, status PASS, and a non-empty finding. The four names
+  are truthful_source_grounded_content, safe_core_contact_actions,
+  no_unsafe_forms_or_file_uploads, and standalone_html_document_integrity.
+  Preserve actual candidate QA grade as PASS or PARTIAL; do not substitute
+  native_qa_status for candidate status. Record actual viewport names,
+  statuses, and error arrays; retain measured browser_matrix geometry.
+- When static requirements actually pass, include the named
+  `exact_saved_bytes_and_static_requirements` check as PASS. Include
+  `failures` and `static_errors` arrays even when empty, and a valid
+  `static_check_status`. Each viewport record uses `name` (desktop, tablet,
+  or mobile), its actual allowed `status`, and an `errors` array. Every
+  improvement_log entry must include a non-passing `status` (PARTIAL, FAIL,
+  BLOCKED, or UNVERIFIED) in addition to candidate_slot, check, category,
+  severity, finding, and recommended_adjustment.
+- Each candidate's checks must include a delivery_safety record with
+  status PASS and a non-empty summary. The summary must truthfully evidence
+  source-grounded content, verified safe contact actions, and the absence of
+  upload/file-upload controls. Because the production normalizer checks
+  literal substrings case-insensitively, every candidate summary must contain
+  `truthful`, `safe contact`, and either `no upload` or `no file upload`.
+  Verify these exact phrases in each of the submitted candidate-local summaries;
+  top-level attestations do not substitute for them. Include
+  standalone_dependency_free_html with a summary explicitly stating there is
+  one embedded stylesheet and no external stylesheet or script.
+- Browser evidence must use the supported browser_matrix object with desktop,
+  tablet, and mobile entries when those checks were performed. Each entry
+  must record its actual status, exact viewport (1440x900, 768x900, or
+  390x844), explicit horizontal_overflow: false, h1_visible: true,
+  primary_cta_visible: true, numeric primary_cta_bottom_px, numeric
+  contact_width_px and form_width_px, and integer field_count. Values must
+  be measured, not invented. When the page intentionally has no form, record
+  form_width_px: 0 and field_count: 0; do not fabricate a form or positive
+  measurements. The current Actions normalizer requires positive form
+  geometry, so affected viewport checks must remain UNVERIFIED and have
+  matching improvement_log entries for each exact browser check name plus
+  browser_viewport_and_interaction_matrix. Never fill measurements to force a pass.
+- quality_dimensions must be an object with functional, visual, and
+  experience; each is an object with an allowed status and non-empty evidence
+  string. Plain strings are invalid.
+- improvement_log must be an array. Every non-PASS/non-NOT_REQUIRED check,
+  viewport shortcoming, and quality-dimension shortcoming must have an
+  actionable matching entry using the normalized candidate slot and exact
+  check name where applicable. PARTIAL with shortcomings cannot have an
+  empty log.
+
+The current adapter supports selected legacy aliases, but do not depend on
+aliases when the canonical representation above can be emitted directly.
+Normalization is in-memory only: never serialize adapter-mutated data back
+over the worker's original report.
+
+### Worker-side report audit; Actions-only executable validation
+
+Before publication, perform the documented worker-side audit in
+[the evidence contract](references/evidence-contracts.md). Strictly parse
+JSON with duplicate-key rejection and verify the documented schema and
+timestamp shape, exact live job/lock identity, approved runtime profile,
+source-host match, three unique canonical candidate slots and filenames,
+exact candidate byte counts and SHA-256 digests, delivery-safety attestations
+and required literal summary phrases, template attribution, standalone
+HTML/no-upload requirements, truthful QA statuses, structured quality
+dimensions, and complete actionable improvement_log coverage.
+
+Do not fetch, stage, transfer, import, execute, or reproduce the production
+Actions verifier locally. Do not run `_validate_qa`,
+`build_evidence_artifact.py`, or the Actions compatibility regression suite
+as a publication gate. Do not substitute a hand-written implementation of
+the production validator or claim its execution. These are not worker-side
+requirements.
+
+Once all documented worker-side checks pass, publication may proceed:
+publish all submitted candidate files and native-qa.json together in one checkpoint commit, verify committed
+readback including exact candidate bytes, QA blob identity, duplicate-key-safe
+semantic equality, schema, job/lock identity, candidate references/digests,
+delivery-safety summaries, and improvement_log completeness; revalidate live
+ownership; then send the normal nonce once. GitHub Actions is the sole
+executable authority for authoritative validation after nonce handoff. If
+Actions rejects the checkpoint, use its actual diagnostic to correct only
+the affected report or HTML, republish the complete candidate-and-QA checkpoint,
+verify readback, and send a fresh authorized nonce. Never weaken delivery
+safety, fabricate evidence, or regenerate sound candidates to address a
+report-only defect.
+
+### Explicit same-customer retry handling
+A deliberate requeue for a customer with a completed historical job must set both retry_of_job_id to the exact completed predecessor job ID and a nonempty requeue_reason describing the quality defect or requested regeneration. The dispatcher permits that queued record despite completed-customer suppression only when the referenced predecessor exists, is completed, and has the same normalized customer key. Ordinary duplicate intake records remain suppressed. Do not copy prior HTML or QA artifacts into the retry; it is a fresh Phase 1 generation assignment.
+
+
+## Mandatory image sourcing, allocation, and validator handoff
+
+The [image policy](references/image-policy.md), [source research](references/source-research.md), and [design system](references/design-system.md) define a required candidate-set image contract. This section takes precedence over any older paragraph in this skill that describes a three-image minimum, fixed-pool-only sourcing, unverified stock licensing as acceptable, or an image-free design as a complete image set.
+
+Before writing candidate HTML:
+1. Inventory business-owned source photographs and record their exact URLs, source pages, and stable media IDs.
+2. For every gap, perform targeted Pexels-first and Unsplash-second searches. Open the individual photo page and applicable commercial-use terms for every selected stock image. Do not rely on a fixed fallback pool, CDN URL, or search snippet as a substitute for this research.
+3. Allocate all selected images across Forty, Story, and optional Landed together. Each candidate receives at least six distinct photographs; every candidate has a different hero and at least three candidate-exclusive photos including its hero. Prefer fully distinct six-image sets.
+4. Add the machine-readable `IMAGE-ASSET-LEDGER` JSON comment and `data-image-id` / `data-image-role="hero"` attributes exactly as specified in the image policy. The ledger must match the rendered image elements and their exact URLs.
+5. Run the checked-in static candidate validator against the complete set immediately before publication:
+   `python website-poc-generator/validate_candidates.py candidate-forty.html candidate-story.html`
+   Include `candidate-landed.html` only for an assigned legacy three-candidate run. Do not invoke the validator one candidate at a time because hero uniqueness and exclusive-image counts are set-level checks.
+6. Correct any image-ledger or candidate-set validation failure before publication. If sourcing or rights evidence is incomplete, do not claim the six-image contract passed. Preserve safe work and report the exact missing image/rights evidence.
+
+The validator verifies ledger shape, rendered image-to-ledger mapping, canonical URL duplication, stable photo IDs, unique hero images, and the minimum exclusive-image count. It does not inspect remote pixels, guarantee image relevance, prove actual browser rendering, measure resolution, or provide legal advice. Record those observations separately and honestly. Known runtime image-fetch limitations may leave load/pixel/resolution evidence UNVERIFIED, but they do not waive the sourcing, rights-review, or candidate-set requirements.
+
