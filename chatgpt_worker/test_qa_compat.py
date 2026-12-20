@@ -160,6 +160,17 @@ class QACompatibilityTests(unittest.TestCase):
             self.assertEqual(candidate["delivery_status"], "VERIFIED")
             self.assertEqual(len(candidate["delivery_checks"]), 4)
 
+    def test_current_template_name_field_normalizes_for_candidate_assignment(self):
+        report = _report()
+        for candidate in report["candidate_results"]:
+            candidate["template_name"] = candidate["template"]["name"]
+            del candidate["template"]
+        normalize_current_report(report)
+        self.assertEqual(report["delivery_status"], "VERIFIED")
+        for candidate in report["candidate_results"]:
+            self.assertIn(candidate["template"], {"Forty", "Landed", "Story"})
+            _validate_candidate_assignment(candidate, candidate["slot_id"])
+
     def test_missing_top_level_safety_attestation_fails_closed(self):
         report = _report()
         report["delivery_safety"]["checks"] = [
