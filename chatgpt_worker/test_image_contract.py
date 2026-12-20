@@ -64,9 +64,18 @@ class CandidateImageContractTests(unittest.TestCase):
 
     def test_missing_terms_evidence_is_rejected(self):
         item = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
-        item["entries"][1]["terms_url"] = ""
+        entries = item["entries"]
+        entries[1]["terms_url"] = ""
+        tags = []
+        for entry in entries:
+            role = ' data-image-role="hero"' if entry["image_id"] == "a1" else ""
+            tags.append(
+                f'<img data-image-id="{entry["image_id"]}"{role} src="{entry["url"]}" alt="Relevant photograph">'
+            )
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
         with self.assertRaisesRegex(EvidenceError, "terms_url"):
-            _validate_candidate_image_set({"forty": item, "story": candidate("story", ["b1", "b2", "b3", "b4", "b5", "b6"], "b1")})
+            _inspect_candidate_image_contract(source, "forty")
 
     def test_fewer_than_six_images_is_rejected(self):
         with self.assertRaisesRegex(EvidenceError, "at least six"):
