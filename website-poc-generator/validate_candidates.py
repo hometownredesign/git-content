@@ -353,6 +353,10 @@ def inspect_image_ledger(path: Path) -> tuple[list[str], dict | None]:
         issues.append(f"{path}: every image-ledger entry needs a non-empty stable image_id")
     if len(set(ids)) != len(ids):
         issues.append(f"{path}: duplicate image_id values in image ledger")
+    canonical_urls = [canonical_photo_url(str(item.get("url", ""))) for item in entries if isinstance(item, dict)]
+    canonical_urls = [url for url in canonical_urls if url]
+    if len(set(canonical_urls)) != len(canonical_urls):
+        issues.append(f"{path}: duplicate underlying image URLs in this candidate; crops/query variants do not count as separate photos")
 
     element_by_id = {}
     for element in parser.image_elements:
@@ -391,7 +395,8 @@ def inspect_image_ledger(path: Path) -> tuple[list[str], dict | None]:
         issues.append(f"{path}: mark exactly one rendered hero <img> with data-image-role=\"hero\" and data-image-id")
     elif heroes[0] not in ids:
         issues.append(f"{path}: hero image must appear in the image ledger")
-    return issues, {"path": str(path), "entries": entries, "hero_id": heroes[0] if len(heroes) == 1 else ""}
+    hero_entry = next((item for item in entries if isinstance(item, dict) and str(item.get("image_id", "")).strip() == (heroes[0] if len(heroes) == 1 else "")), {})
+    return issues, {"path": str(path), "entries": entries, "hero_id": heroes[0] if len(heroes) == 1 else "", "hero_url": canonical_photo_url(str(hero_entry.get("url", "")))}
 
 
 def validate_candidate_image_set(paths: list[Path]) -> list[str]:
@@ -408,17 +413,26 @@ def validate_candidate_image_set(paths: list[Path]) -> list[str]:
     if len(ledgers) != len(paths):
         return issues
     heroes = [item["hero_id"] for item in ledgers]
-    if len(set(heroes)) != len(heroes):
+    hero_urls = [item["hero_url"] for item in ledgers]
+    if len(set(heroes)) != len(heroes) or len(set(hero_urls)) != len(hero_urls):
         issues.append("Every candidate must use a different hero photograph; duplicate hero image_id detected.")
     for candidate in ledgers:
-        own = {str(item.get("image_id", "")).strip() for item in candidate["entries"] if isinstance(item, dict)}
-        other = set()
-        for peer in ledgers:
-            if peer is not candidate:
-                other.update(str(item.get("image_id", "")).strip() for item in peer["entries"] if isinstance(item, dict))
-        exclusive = own - other
-        if len(exclusive) < 3:
-            issues.append(f"{candidate['path']}: needs at least 3 candidate-exclusive photographs (including its hero); found {len(exclusive)}")
+        peers = [peer for peer in ledgers if peer is not candidate]
+        exclusive = 0
+        for entry in candidate["entries"]:
+            if not isinstance(entry, dict):
+                continue
+            image_id = str(entry.get("image_id", "")).strip()
+            photo_url = canonical_photo_url(str(entry.get("url", "")))
+            shared = any(
+                image_id == str(other.get("image_id", "")).strip()
+                or photo_url == canonical_photo_url(str(other.get("url", "")))
+                for peer in peers for other in peer["entries"] if isinstance(other, dict)
+            )
+            if not shared:
+                exclusive += 1
+        if exclusive < 3:
+            issues.append(f"{candidate['path']}: needs at least 3 candidate-exclusive photographs (including its hero); found {exclusive}")
     return issues
 
 
