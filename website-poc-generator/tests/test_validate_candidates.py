@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from validate_candidates import check  # noqa: E402
+from validate_candidates import check, validate_candidate_image_set  # noqa: E402
 
 
 BASE = '''<!doctype html><html lang="en"><head><title>Demo</title>
@@ -118,6 +118,62 @@ class ContactSendButtonTests(unittest.TestCase):
         html = BASE.replace("<body>", f"<body>{unlabeled_bars}")
         issues = self.validate(html)
         self.assertFalse(any("Collapsed mobile navigation" in issue for issue in issues), issues)
+
+
+class CandidateImageSetTests(unittest.TestCase):
+    def make_candidate(self, directory: Path, filename: str, ids: list[str], hero: str) -> Path:
+        import json
+        entries = []
+        elements = []
+        for image_id in ids:
+            url = f"https://images.pexels.com/photos/{image_id}/photo.jpg?auto=compress&w=1400"
+            entries.append({
+                "image_id": image_id, "url": url, "section": "hero" if image_id == hero else "gallery",
+                "source_type": "pexels", "source_page": "https://www.pexels.com/",
+                "photo_page": f"https://www.pexels.com/photo/{image_id}/",
+                "creator": "Photographer credited on photo page", "terms_url": "https://www.pexels.com/license/",
+                "license_summary": "Commercial-use terms reviewed", "rights_basis": "Pexels license reviewed",
+                "attribution_required": False, "alt": "Relevant business-category photograph"
+            })
+            role = ' data-image-role="hero"' if image_id == hero else ""
+            elements.append(f'<img data-image-id="{image_id}"{role} src="{url}" alt="Relevant photograph">')
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        path = directory / filename
+        path.write_text(
+            f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><head></head><body>{"".join(elements)}</body></html>',
+            encoding="utf-8"
+        )
+        return path
+
+    def test_two_candidates_pass_with_three_exclusive_images_and_unique_heroes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = self.make_candidate(root, "candidate-forty.html", ["a1", "a2", "a3", "s1", "s2", "s3"], "a1")
+            second = self.make_candidate(root, "candidate-story.html", ["b1", "b2", "b3", "s1", "s2", "s3"], "b1")
+            self.assertEqual(validate_candidate_image_set([first, second]), [])
+
+    def test_duplicate_hero_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = self.make_candidate(root, "candidate-forty.html", ["a1", "a2", "a3", "s1", "s2", "s3"], "a1")
+            second = self.make_candidate(root, "candidate-story.html", ["a1", "b2", "b3", "s1", "s2", "s3"], "a1")
+            self.assertTrue(any("different hero" in issue for issue in validate_candidate_image_set([first, second])))
+
+    def test_fewer_than_three_exclusive_photos_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = self.make_candidate(root, "candidate-forty.html", ["a1", "a2", "a3", "s1", "s2", "s3"], "a1")
+            second = self.make_candidate(root, "candidate-story.html", ["a1", "a2", "a3", "s1", "s2", "b1"], "b1")
+            self.assertTrue(any("candidate-exclusive" in issue for issue in validate_candidate_image_set([first, second])))
+
+    def test_missing_image_ledger_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "candidate-forty.html"
+            second = root / "candidate-story.html"
+            first.write_text("<html><body></body></html>", encoding="utf-8")
+            second.write_text("<html><body></body></html>", encoding="utf-8")
+            self.assertTrue(any("missing valid" in issue for issue in validate_candidate_image_set([first, second])))
 
 
 if __name__ == "__main__":
