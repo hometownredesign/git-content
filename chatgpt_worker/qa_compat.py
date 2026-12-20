@@ -104,8 +104,19 @@ def _top_safety_checks(qa: dict[str, object]) -> dict[str, dict[str, object]]:
     raw = safety.get("checks")
     if not isinstance(raw, list):
         return {}
-    return {item["id"]: item for item in raw
-            if isinstance(item, dict) and isinstance(item.get("id"), str)}
+    # Worker reports have historically used both "id" and "name" for
+    # top-level delivery-safety check identifiers. Accept either field while
+    # retaining fail-closed behavior when neither is a non-empty string.
+    indexed: dict[str, dict[str, object]] = {}
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        identifier = item.get("id")
+        if not isinstance(identifier, str) or not identifier.strip():
+            identifier = item.get("name")
+        if isinstance(identifier, str) and identifier.strip():
+            indexed[identifier.strip()] = item
+    return indexed
 
 
 def _normalize_improvement_log(qa: dict[str, object]) -> None:
