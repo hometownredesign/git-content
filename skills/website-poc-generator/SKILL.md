@@ -610,7 +610,7 @@ and [QA requirements](references/qa-requirements.md).
 
 ### Candidate templates and structure
 
-Create exactly one candidate per fixed slot in order: Forty, Landed, Story. Read [template specifications](references/template-specifications.md) and [candidate design/generation guidance](references/design-system.md). Preserve each template's signature, use complete bundled assets as references, and do not carry demo filler into business output.
+Create exactly one candidate for each slot in the active assignment: Forty and Story for standard jobs, plus Landed only for an explicitly assigned legacy three-candidate job. Read [template specifications](references/template-specifications.md) and [candidate design/generation guidance](references/design-system.md). Preserve each assigned template's signature, use complete bundled assets as references, and do not carry demo filler into business output.
 
 ### Mobile navigation control
 
@@ -730,7 +730,7 @@ HTML byte mismatch or QA-report semantic mismatch prevents nonce authorization. 
 
 ### 6. Save and report
 
-Save the three standalone HTML candidates and local run checkpoint in the run
+Save every assigned standalone HTML candidate and the local run checkpoint in the run
 output directory. Preserve the live assignment's job ID and current lock ID.
 Never select or claim another job. For queue work, verify exact HTML read-back and semantic QA-report
 read-back for the candidate-and-QA commit before sending the nonce. After nonce
@@ -912,3 +912,43 @@ Before writing candidate HTML:
 
 The validator verifies ledger shape, rendered image-to-ledger mapping, canonical URL duplication, stable photo IDs, unique hero images, and the minimum exclusive-image count. It does not inspect remote pixels, guarantee image relevance, prove actual browser rendering, measure resolution, or provide legal advice. Record those observations separately and honestly. Known runtime image-fetch limitations may leave load/pixel/resolution evidence UNVERIFIED, but they do not waive the sourcing, rights-review, or candidate-set requirements.
 
+## Execution clarification — research must lead to production
+
+This section resolves how to apply the image policy during a live queued run. It does not weaken image counts, commercial-use review, candidate uniqueness, delivery safety, or validator requirements.
+
+### Continue after research; do not return a research-only checkpoint
+
+After the assigned business identity and at least one business activity are verified, source research is sufficient to begin candidate generation. Do not require every possible detail, every image pixel, or a perfect source-site form schema before proceeding. Use verified facts, omit unsupported claims, and record unknowns as PARTIAL.
+
+A successful lock, runtime preflight, and business research are progress checkpoints—not terminal outcomes. Unless a listed hard-stop condition is actually observed, continue in the same invocation through image sourcing, candidate generation, available QA, publication, exact read-back, and nonce handoff. Never return a routine status report that merely lists those phases as “remaining.” Do not invent a runtime interruption, quota error, tool failure, or image-access limitation.
+
+### Bounded image-sourcing procedure
+
+For each assigned candidate set:
+
+1. Inventory the business website and relevant first-party pages for usable photographs. Keep exact source-page and asset URLs; do not count logos, icons, graphics, or repeated crops as photographs.
+2. Calculate the real gap to six photographs per candidate. Search only for the missing subjects, using targeted category-and-section queries. Search Pexels first, then Unsplash. Avoid repeating broad searches that return the same results.
+3. For every selected stock photograph, open its individual photo page and the applicable current commercial-use license/terms page. Record the actual page URLs, creator as displayed (or “not credited on source page”), rights basis, license summary, and attribution requirement. A search result, CDN image URL, fixed pool entry, or generic platform license page that was not reviewed for the selected asset is not sufficient evidence.
+4. Use fixed category-pool assets only as a last-resort supplement and only if that individual asset's photo page and applicable terms can be located and reviewed. The fact that an asset is in the repository does not establish commercial-use rights.
+5. Build the complete candidate-set ledger before HTML generation. Confirm at least six distinct photographs per candidate, different heroes, and at least three candidate-exclusive photographs per candidate. Prefer fully distinct image sets. Do not duplicate one photograph under alternate URLs or crops.
+6. Keep image-pixel, remote-load, visual-subject, and resolution checks separate from source-page/rights review. If the runtime cannot inspect remote pixels, mark those observations UNVERIFIED and continue; this limitation does not invalidate source-page/rights evidence.
+
+Use bounded, purposeful search attempts: one targeted search pass per missing subject group on Pexels, then one on Unsplash; open and review promising individual photo pages and their terms. If a provider is unavailable, record the observed error and move to the other provider. Do not spend the run repeating failed image GETs, Chromium probes, or broad searches already known to be ineffective.
+
+### If the six-image/rights requirement cannot be satisfied
+
+Do not fabricate a ledger, claim unreviewed terms, or mark an incomplete image set as passing. Preserve all verified source research, selected assets, candidate drafts, and checkpoint data. Record per candidate: required count, verified count, missing count, missing subjects, providers/searches attempted, exact unavailable or unsuitable results, and any rights evidence still missing.
+
+An incomplete image set is a real delivery blocker under the current validator contract, not a reason to abandon all work at the research stage. Finish every safe independent task that remains possible, including drafting candidate HTML with clearly identified unresolved image slots, static checks that do not falsely certify the image set, and local QA where useful. Do not publish a candidate set that fails the mandatory image/rights contract and do not send the nonce. Return a precise BLOCKED status only after the bounded sourcing procedure and safe remaining work have actually been attempted. If the image contract is satisfied, do not delay publication for unverified remote pixel/load/resolution checks; record those as PARTIAL and proceed.
+
+### Terminal-status evidence
+
+Before returning PARTIAL, BLOCKED, or FAIL, explicitly report:
+- candidate_generation_status and whether each assigned candidate was drafted;
+- image sourcing status for each candidate, including verified/required counts;
+- the actual Pexels and Unsplash searches and photo/terms pages reviewed;
+- the exact hard-stop code and observed evidence, if a hard stop applies;
+- the last successful phase and all preserved artifacts;
+- whether publication and nonce handoff occurred, and the exact reason if not.
+
+“Image licensing research remains” is not a sufficient blocker description when the research has not yet been attempted. “Browser cannot load remote images” is not a reason to skip source-page and terms review. A valid terminal report must distinguish rights verification from pixel inspection and must never treat one as evidence for the other.
