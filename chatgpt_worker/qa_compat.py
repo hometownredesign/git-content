@@ -216,6 +216,12 @@ def normalize_current_report(qa: dict[str, object]) -> None:
         template = record.get("template")
         if isinstance(template, dict) and isinstance(template.get("name"), str) and template["name"].strip():
             record["template"] = template["name"]
+        elif not isinstance(template, str) or not template.strip():
+            # Current native-QA reports publish the semantic template as
+            # template_name; older reports may use a nested template object.
+            template_name = record.get("template_name")
+            if isinstance(template_name, str) and template_name.strip():
+                record["template"] = template_name.strip()
         if "byte_count" not in record and "bytes" in record:
             record["byte_count"] = record["bytes"]
 
