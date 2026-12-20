@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 import sys
+import json
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -270,11 +271,161 @@ def check(path: Path) -> list[str]:
     return issues
 
 
+
+IMAGE_LEDGER_MARKER = "IMAGE-ASSET-LEDGER:"
+RASTER_URL = re.compile(r"^https?://", re.IGNORECASE)
+
+
+class ImageLedgerParser(HTMLParser):
+    """Read the machine-readable image ledger and the image elements that use it."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.ledger = None
+        self.image_elements = []
+        self._header_depth = 0
+        self._hero_ids = []
+
+    def handle_comment(self, data):
+        if IMAGE_LEDGER_MARKER in data:
+            raw = data.split(IMAGE_LEDGER_MARKER, 1)[1].strip()
+            try:
+                self.ledger = json.loads(raw)
+            except (TypeError, ValueError):
+                self.ledger = {"_invalid": raw}
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "header":
+            self._header_depth += 1
+        if tag == "img":
+            image_id = (attrs.get("data-image-id") or "").strip()
+            src = (attrs.get("src") or "").strip()
+            role = (attrs.get("data-image-role") or "").strip().lower()
+            self.image_elements.append({"id": image_id, "src": src, "role": role})
+            if role == "hero":
+                self._hero_ids.append(image_id)
+
+    def handle_endtag(self, tag):
+        if tag == "header" and self._header_depth:
+            self._header_depth -= 1
+
+
+def canonical_photo_url(value: str) -> str:
+    """Normalize URL variants; provider photo IDs in the ledger catch cross-CDN duplicates."""
+    value = (value or "").strip()
+    if not value:
+        return ""
+    parsed = urlparse(value)
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        return ""
+    host = parsed.netloc.lower()
+    path = re.sub(r"/+", "/", parsed.path)
+    # Wix media URLs carry the stable media ID before rendition suffixes.
+    wix = re.search(r"/media/([^/]+)", path, re.IGNORECASE)
+    if wix:
+        return "wix-media:" + wix.group(1).split("/", 1)[0].split("#", 1)[0]
+    # Pexels/Unsplash page IDs are stored as image_id; URL query strings and
+    # crop/resize paths are intentionally not treated as separate photographs.
+    return f"{host}{path.rstrip('/')}"
+
+
+def inspect_image_ledger(path: Path) -> tuple[list[str], dict | None]:
+    issues = []
+    try:
+        source = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"{path}: cannot read image ledger: {exc}"], None
+    parser = ImageLedgerParser()
+    try:
+        parser.feed(source)
+        parser.close()
+    except Exception as exc:
+        return [f"{path}: image-ledger parse error: {exc}"], None
+
+    ledger = parser.ledger
+    if not isinstance(ledger, dict) or not isinstance(ledger.get("images"), list):
+        return [f"{path}: missing valid <!-- {IMAGE_LEDGER_MARKER} {{...}} --> comment"], None
+    entries = ledger["images"]
+    if len(entries) != 6:
+        issues.append(f"{path}: image ledger must contain exactly 6 selected photographs; found {len(entries)}")
+    ids = [str(item.get("image_id", "")).strip() for item in entries if isinstance(item, dict)]
+    if len(ids) != len(entries) or any(not item for item in ids):
+        issues.append(f"{path}: every image-ledger entry needs a non-empty stable image_id")
+    if len(set(ids)) != len(ids):
+        issues.append(f"{path}: duplicate image_id values in image ledger")
+
+    element_by_id = {}
+    for element in parser.image_elements:
+        if element["id"]:
+            element_by_id.setdefault(element["id"], []).append(element)
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        image_id = str(item.get("image_id", "")).strip()
+        url = str(item.get("url", "")).strip()
+        if not image_id:
+            continue
+        if not canonical_photo_url(url):
+            issues.append(f"{path}: {image_id} needs an absolute HTTP(S) image URL")
+        if image_id not in element_by_id:
+            issues.append(f"{path}: ledger image {image_id} is not used by an <img data-image-id=...> element")
+        elif url and not any(canonical_photo_url(el["src"]) == canonical_photo_url(url) for el in element_by_id[image_id]):
+            issues.append(f"{path}: rendered src for {image_id} does not match its ledger URL")
+
+        required = ("section", "source_type", "source_page", "creator", "terms_url", "alt")
+        for field in required:
+            if not str(item.get(field, "")).strip():
+                issues.append(f"{path}: {image_id} missing image provenance field '{field}'")
+        if item.get("source_type") in {"pexels", "unsplash"}:
+            if not str(item.get("photo_page", "")).strip():
+                issues.append(f"{path}: stock image {image_id} needs its individual photo_page URL")
+            if not str(item.get("license_summary", "")).strip():
+                issues.append(f"{path}: stock image {image_id} needs a verified license_summary")
+        if item.get("attribution_required") is True and not str(item.get("attribution_text", "")).strip():
+            issues.append(f"{path}: {image_id} requires attribution_text")
+
+    heroes = [el["id"] for el in parser.image_elements if el["role"] == "hero"]
+    if len(heroes) != 1 or not heroes[0]:
+        issues.append(f"{path}: mark exactly one rendered hero <img> with data-image-role=\"hero\" and data-image-id")
+    elif heroes[0] not in ids:
+        issues.append(f"{path}: hero image must appear in the image ledger")
+    return issues, {"path": str(path), "entries": entries, "hero_id": heroes[0] if len(heroes) == 1 else ""}
+
+
+def validate_candidate_image_set(paths: list[Path]) -> list[str]:
+    """Validate candidate-specific uniqueness and unique hero across the submitted set."""
+    if len(paths) < 2:
+        return ["Image-set validation needs the complete candidate set (Forty + Story, optionally Landed)."]
+    issues = []
+    ledgers = []
+    for path in paths:
+        item_issues, data = inspect_image_ledger(path)
+        issues.extend(item_issues)
+        if data:
+            ledgers.append(data)
+    if len(ledgers) != len(paths):
+        return issues
+    heroes = [item["hero_id"] for item in ledgers]
+    if len(set(heroes)) != len(heroes):
+        issues.append("Every candidate must use a different hero photograph; duplicate hero image_id detected.")
+    for candidate in ledgers:
+        own = {str(item.get("image_id", "")).strip() for item in candidate["entries"] if isinstance(item, dict)}
+        other = set()
+        for peer in ledgers:
+            if peer is not candidate:
+                other.update(str(item.get("image_id", "")).strip() for item in peer["entries"] if isinstance(item, dict))
+        exclusive = own - other
+        if len(exclusive) < 3:
+            issues.append(f"{candidate['path']}: needs at least 3 candidate-exclusive photographs (including its hero); found {len(exclusive)}")
+    return issues
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print("Usage: validate_candidates.py <candidate.html> [candidate.html ...]")
         return 2
     failed = False
+    candidate_paths = [Path(filename) for filename in argv]
     for filename in argv:
         path = Path(filename)
         issues = check(path)
@@ -285,6 +436,12 @@ def main(argv: list[str]) -> int:
                 print(f"  - {issue}")
         else:
             print(f"PASS {path} (structural heuristics only)")
+    image_issues = validate_candidate_image_set(candidate_paths)
+    if image_issues:
+        failed = True
+        print("FAIL candidate image set")
+        for issue in image_issues:
+            print(f"  - {issue}")
     return 1 if failed else 0
 
 
