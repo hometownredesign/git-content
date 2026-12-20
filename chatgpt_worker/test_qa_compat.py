@@ -148,6 +148,18 @@ class QACompatibilityTests(unittest.TestCase):
                 "standalone_dependency_free_html",
             }.issubset(names))
 
+    def test_top_level_safety_attestations_accept_name_field(self):
+        report = _report()
+        report["delivery_safety"]["checks"] = [
+            {"name": item["id"], "status": item["status"]}
+            for item in report["delivery_safety"]["checks"]
+        ]
+        normalize_current_report(report)
+        self.assertEqual(report["delivery_status"], "VERIFIED")
+        for candidate in report["candidate_results"]:
+            self.assertEqual(candidate["delivery_status"], "VERIFIED")
+            self.assertEqual(len(candidate["delivery_checks"]), 4)
+
     def test_missing_top_level_safety_attestation_fails_closed(self):
         report = _report()
         report["delivery_safety"]["checks"] = [
