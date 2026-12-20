@@ -1,4 +1,3 @@
-<!-- MIRROR: canonical source is skills/website-poc-generator/references/image-policy.md; keep synchronized. -->
 ### Mandatory six-image sourcing and candidate differentiation
 
 This is the current production rule and supersedes any older three-image minimum, fixed-pool-only fallback, or image-free design exception below.
