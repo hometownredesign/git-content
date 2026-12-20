@@ -112,3 +112,11 @@ Create three distinct complete documents from the same verified source brief. Ea
 - Meaningful layout and content differences that satisfy each template's defining structure—not merely different colors or typography.
 
 Never include fictional contact information or a placeholder that could be mistaken for real information. Avoid adding interactive controls that do not work. Each candidate uses six meaningful photographs selected before layout generation, including its unique hero and five supporting images. At least three images per candidate, including the hero, must be exclusive to that candidate. Use Pexels/Unsplash to fill gaps when the business source has fewer than six suitable images; never satisfy the count with unrelated images or duplicate crops. If suitable assets cannot be obtained, report the exact image shortfall rather than describing an image-free design as image-complete.
+
+### Image-led design requirements
+
+Before choosing the layout, allocate at least six distinct, relevant photographs to each candidate using the image ledger defined in [image policy](image-policy.md). Use a candidate-specific hero photograph and distribute the remaining five or more images across meaningful sections. Each candidate must have at least three photographs that are exclusive to that candidate within the submitted set. Build the Forty and Story image assignments together so their hero imagery and exclusive assets are intentionally different.
+
+Render ledger assets as real image elements with `data-image-id`; mark the hero image with `data-image-role="hero"`. The HTML image element must use the exact URL recorded in the ledger. Choose crop, focal point, aspect ratio, and section placement to fit the actual subject. Do not use a stock image as if it were a photograph of the business, its employees, customers, projects, or premises. A decorative background, logo, icon, gradient, texture, or duplicated crop does not satisfy the photographic count.
+
+If a suitable image cannot be found, do not fill the gap with generic imagery or an image-free visual substitute and call the requirement complete. Preserve safe progress, identify the missing assets, and report the candidate image-set shortfall.
