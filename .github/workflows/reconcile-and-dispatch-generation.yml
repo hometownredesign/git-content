@@ -57,3 +57,5 @@ jobs:
           export PRIVATE_GIT_AUTH_HEADER="$auth_header"
           unset auth_header
           python worker-code/chatgpt_worker/scripts/reconcile_and_dispatch.py
+
+# Queue refresh trigger for private image-policy requeue batch 4f0638aa-a239-53d8-b90e-67474e2a547c (2026-12-20).
