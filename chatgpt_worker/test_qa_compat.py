@@ -225,6 +225,40 @@ class QACompatibilityTests(unittest.TestCase):
         normalize_current_report(report)
         self.assertEqual(report["delivery_status"], "VERIFIED")
 
+    def test_structured_standalone_evidence_without_summary_builds_factual_finding(self):
+        report = _report()
+        for candidate in report["candidate_results"]:
+            standalone = next(
+                check for check in candidate["checks"]
+                if check["id"] == "standalone_html5_and_dependency_policy"
+            )
+            standalone.pop("summary", None)
+            standalone["evidence"] = {
+                "embedded_stylesheet": True,
+                "external_stylesheet": False,
+                "external_script": False,
+            }
+        normalize_current_report(report)
+        self.assertEqual(report["delivery_status"], "VERIFIED")
+        for candidate in report["candidate_results"]:
+            standalone = next(
+                check for check in candidate["checks"]
+                if check["name"] == "standalone_dependency_free_html"
+            )
+            self.assertEqual(standalone["status"], "PASS")
+            self.assertIn("Embedded CSS is present", standalone["summary"])
+            integrity = next(
+                check for check in candidate["delivery_checks"]
+                if check["name"] == "standalone_html_document_integrity"
+            )
+            self.assertEqual(integrity["status"], "PASS")
+            self.assertIn("no external stylesheets or scripts", integrity["finding"])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for candidate in report["candidate_results"]:
+                (root / candidate["filename"]).write_bytes(_html(candidate["template"]))
+            _validate_qa(report, JOB_ID, LOCK_ID, "https://example.com/", root)
+
     def test_positive_external_script_claim_does_not_pass_standalone_gate(self):
         report = _report()
         standalone = next(
