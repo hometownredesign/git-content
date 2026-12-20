@@ -859,3 +859,21 @@ report-only defect.
 
 ### Explicit same-customer retry handling
 A deliberate requeue for a customer with a completed historical job must set both retry_of_job_id to the exact completed predecessor job ID and a nonempty requeue_reason describing the quality defect or requested regeneration. The dispatcher permits that queued record despite completed-customer suppression only when the referenced predecessor exists, is completed, and has the same normalized customer key. Ordinary duplicate intake records remain suppressed. Do not copy prior HTML or QA artifacts into the retry; it is a fresh Phase 1 generation assignment.
+
+
+## Mandatory image sourcing, allocation, and validator handoff
+
+The [image policy](references/image-policy.md), [source research](references/source-research.md), and [design system](references/design-system.md) define a required candidate-set image contract. This section takes precedence over any older paragraph in this skill that describes a three-image minimum, fixed-pool-only sourcing, unverified stock licensing as acceptable, or an image-free design as a complete image set.
+
+Before writing candidate HTML:
+1. Inventory business-owned source photographs and record their exact URLs, source pages, and stable media IDs.
+2. For every gap, perform targeted Pexels-first and Unsplash-second searches. Open the individual photo page and applicable commercial-use terms for every selected stock image. Do not rely on a fixed fallback pool, CDN URL, or search snippet as a substitute for this research.
+3. Allocate all selected images across Forty, Story, and optional Landed together. Each candidate receives at least six distinct photographs; every candidate has a different hero and at least three candidate-exclusive photos including its hero. Prefer fully distinct six-image sets.
+4. Add the machine-readable `IMAGE-ASSET-LEDGER` JSON comment and `data-image-id` / `data-image-role="hero"` attributes exactly as specified in the image policy. The ledger must match the rendered image elements and their exact URLs.
+5. Run the checked-in static candidate validator against the complete set immediately before publication:
+   `python website-poc-generator/validate_candidates.py candidate-forty.html candidate-story.html`
+   Include `candidate-landed.html` only for an assigned legacy three-candidate run. Do not invoke the validator one candidate at a time because hero uniqueness and exclusive-image counts are set-level checks.
+6. Correct any image-ledger or candidate-set validation failure before publication. If sourcing or rights evidence is incomplete, do not claim the six-image contract passed. Preserve safe work and report the exact missing image/rights evidence.
+
+The validator verifies ledger shape, rendered image-to-ledger mapping, canonical URL duplication, stable photo IDs, unique hero images, and the minimum exclusive-image count. It does not inspect remote pixels, guarantee image relevance, prove actual browser rendering, measure resolution, or provide legal advice. Record those observations separately and honestly. Known runtime image-fetch limitations may leave load/pixel/resolution evidence UNVERIFIED, but they do not waive the sourcing, rights-review, or candidate-set requirements.
+
