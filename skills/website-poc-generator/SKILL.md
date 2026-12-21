@@ -690,6 +690,42 @@ actually performed. Screenshots and local checkpoints remain local-only.
 Publish the report with the submitted candidates in one commit; the existing
 post-nonce validator independently certifies the committed report and bytes.
 
+**Mandatory QA status reconciliation (candidate and overall grades):**
+Derive each candidate's grade from its complete recorded evidence only after
+all QA for that candidate is finished. A candidate may be marked `PASS` only
+when every required check actually performed for it is `PASS`, every required
+viewport record is `PASS` with an empty `errors` array, every corresponding
+`browser_matrix` result is `PASS`, and all three quality dimensions
+(functional, visual, experience) are `PASS`. Delivery-safety checks must also
+all pass. A single failed, blocked, interrupted, unverified, or otherwise
+non-PASS required check or viewport makes that candidate at least `PARTIAL`;
+non-empty viewport errors also make it at least `PARTIAL`, even if a nearby
+summary or aggregate check says PASS. Never let an aggregate PASS override a
+failed detail, and never infer a viewport PASS from a successful run or from
+other viewports passing.
+
+Apply the same consistency rule to the top-level `native_qa_status`: it may be
+`PASS` only if every submitted candidate is `PASS` and all required report
+checks and quality dimensions are passing. If any candidate is `PARTIAL`, the
+top-level status must be `PARTIAL`. Keep delivery safety separate: a
+non-safety viewport or quality limitation is a truthful `PARTIAL`, not a
+reason to fail safe delivery. If a viewport failure is a genuine, inexpensive
+candidate defect, make a targeted repair and rerun only the affected check
+against the final saved bytes. If it cannot be safely repaired or the failure
+is a harness/runtime limitation, preserve its actual non-PASS status and
+errors, set the candidate/top-level grades to `PARTIAL` as applicable, and
+add the exact required viewport and aggregate entries to `improvement_log`.
+Do not edit QA metadata merely to make the validator pass, erase errors, or
+claim a viewport passed without a successful rerun.
+
+Before serialization, calculate candidate and top-level grades from the
+underlying check, viewport, and dimension records; then validate that no
+higher-level PASS conflicts with any lower-level non-PASS evidence. Repeat
+this consistency check on the duplicate-key-safe parsed serialized report
+and on the committed read-back report before nonce handoff. Preserve the
+actual candidate HTML bytes; a report-grade correction alone must not trigger
+candidate regeneration or unrelated QA reruns.
+
 Run only the native static and Chromium checks in
 [QA requirements](references/qa-requirements.md), against the exact final
 candidate bytes. Do not retrieve or execute the official workflow runner or
