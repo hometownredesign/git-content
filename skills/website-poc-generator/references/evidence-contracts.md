@@ -158,6 +158,41 @@ Do not invent another upload mechanism or switch to Files merely because Base64 
 
 Use this only when direct tool-argument transport is genuinely unavailable or a payload-size limit is observed. Write the exact Base64 string to a local `.b64.txt` file without adding a newline, import it into a unique temporary Library folder, retrieve the exact file through Files, and require complete character-for-character equality before passing it to `create_blob`. Do not use Files' rendering of original HTML/JSON text as byte-integrity evidence. A Files upload throttle applies only to this fallback: honor the stated retry interval, make no more than two fresh retries after the initial attempt, and continue independent read-only preparation while waiting. A throttle is not evidence that GitHub publication is unavailable and must not block when the direct route has passed. Do not create repeated staging folders or loop retries. Temporary Library cleanup is best-effort housekeeping and never a delivery gate.
 
+### Mandatory cross-runtime transfer fallback and resumable publication
+
+A verified local file is not automatically transferable to the GitHub connector. Python/local-file access and connector tool arguments may be separate runtimes. Do not assume they share a filesystem or can exchange a large string intact.
+
+A direct transfer is considered unavailable when the exact Base64 or UTF-8 payload cannot be passed into the GitHub tool argument without manual copying, truncation, lossy reconstruction, or an unverified intermediary. This is a demonstrated local tool-argument/cross-runtime transport limitation and is sufficient to authorize the existing Files fallback. The worker does not need to make a deliberately unsafe or doomed manual-copy attempt first.
+
+When this condition occurs:
+
+1. Preserve the original local file and every previously verified Git blob. Record the exact file, original byte count, SHA-256, attempted direct route, and concrete transfer limitation.
+2. Generate the Base64 representation directly from the original file bytes. Write the exact Base64 ASCII string to a local `.b64.txt` file with no wrapping, whitespace, or terminal newline.
+3. Stage that file through the existing Files Library bridge in a unique temporary folder.
+4. Retrieve the staged file through Files and require exact character-for-character equality with the original Base64 string, including its length and terminal-newline state.
+5. Pass only that retrieved, verified string to `mcp__GitHub__create_blob` with `encoding: "base64"`.
+6. Fetch the resulting Git blob and verify its Git blob SHA, raw byte count, SHA-256, and exact original bytes. For JSON, also perform the required duplicate-key-safe parsing and semantic/schema checks.
+7. Continue the existing single-tree, single-commit publication only after every required file has a verified blob.
+
+Do not manually copy large payloads between runtimes. Do not repeatedly split and reconstruct a payload when the actual limitation is cross-runtime transfer. Deterministic chunking is appropriate only when the transfer interface explicitly supports chunked arguments and the complete reconstruction can be verified; it is not a substitute for the authorized Files bridge.
+
+If Files staging or retrieval is throttled or temporarily unavailable, follow the existing bounded retry policy. Continue independent read-only preparation while waiting. Do not create repeated staging folders or retry indefinitely. If the bounded fallback is exhausted, preserve all verified work and report the exact failed operation; do not create a partial commit or send a nonce.
+
+#### Per-file publication ledger and resume rule
+
+Track each submitted file independently through these states:
+
+- `LOCAL_VERIFIED`: original saved bytes, byte count, and SHA-256 are established.
+- `TRANSFER_VERIFIED`: the exact payload passed to the connector or retrieved from Files matches the source representation.
+- `BLOB_VERIFIED`: GitHub returned a blob and read-back proves the expected Git blob identity, byte count, SHA-256, and exact bytes.
+- `COMMIT_VERIFIED`: the file is present in the single candidate-and-QA commit and committed read-back passes the applicable exact-byte or JSON semantic checks.
+
+Record the state, source digest, transfer route, blob SHA, and any concrete error for each file in the local checkpoint. Advance a file only when its current state is proven; never infer success from a constructed argument or an attempted call.
+
+On interruption, resume each file from its last verified state. Reuse every `BLOB_VERIFIED` blob unchanged; do not recreate or re-upload it merely because another file failed. Reuse all `COMMIT_VERIFIED` files if recovering an existing committed checkpoint. Resume at the first missing or unverified operation, then complete the required single-tree, single-commit checkpoint. Candidate regeneration and QA reruns are not transfer-recovery actions and are prohibited unless the candidate itself is independently shown to be missing, corrupt, or invalid under the existing recovery contract.
+
+A locally reconstructed file that passes character-count, byte-count, and SHA-256 checks is only `LOCAL_VERIFIED`; it is not transferred or published. No tree, commit, ref update, or nonce is permitted until all required blobs are `BLOB_VERIFIED`, the complete commit is read-back verified, and live assignment/lock ownership is rechecked. Files cleanup remains best-effort and is not a publication or nonce gate.
+
 **Read-only preflight and production publication**
 
 The pre-lock check is deliberately small and read-only. Confirm the live repository/ref can be read, the connected GitHub integration exposes the complete schemas for blob creation, blob read-back, tree creation, commit creation, and non-forced ref update, and the local runtime can save files, calculate SHA-256, and parse JSON with duplicate-key rejection. Record the observed tools, schemas, branch head, runtime status, and any unavailable capability in the local checkpoint.
