@@ -135,6 +135,20 @@ rejection; classify only from the actual exception or returned API result.
 
 The GitHub blob tool accepts Base64 text directly. Python and the connector do not need a shared runtime: transfer the exact Base64 string produced by Python into the `create_blob` tool argument. This avoids making Files upload availability a prerequisite. Use Files only when direct tool-argument transport is demonstrably unavailable or a payload-size limit is observed.
 
+**Required first-attempt behavior (do not stop at a theoretical concern)**
+
+After the live assignment and lock are verified and the final candidate/report bytes are saved, make the first publication attempt with the actual first deliverable: call the connected GitHub `create_blob` tool with that file's exact Base64 string and `encoding: "base64"`. The tool's declared input accepts a string; do not infer that payload transfer is unsupported merely because Python and GitHub do not share a filesystem, because the string is long, or because a prior invocation stopped before calling the tool. Do not run a synthetic fixture or test blob.
+
+Classify the result from the observed boundary:
+- **GitHub call returned a blob SHA:** the direct route worked. Fetch and verify that blob, then use the same direct route for each remaining deliverable.
+- **GitHub returned an API error:** record the exact error and stage. Do not label it a transport/argument-size limitation unless the error explicitly establishes that.
+- **The tool call could not be issued because the connector/runtime rejected the argument before a GitHub request:** record the exact tool/runtime error, identify whether it is a correctable call-construction issue or a demonstrated payload/transport limit, and apply the bounded correction below. A local exception is not a GitHub API failure.
+- **No create_blob call was issued:** publication is `NOT ATTEMPTED`, not a GitHub failure. A statement that the bridge “may not” or “cannot safely” carry the payload, without an observed rejection or limit, is not evidence that the direct route is unavailable.
+
+A corrected call is permitted only when the observed error identifies a correctable argument/construction issue; change the identified defect and make one corrected attempt. Do not replay an unchanged call. If the connector/runtime explicitly rejects the exact payload due to a documented or observed size/transport limit, record the full limit/error and use the Files Base64 fallback. Do not use Files merely because it is familiar, because no shared filesystem exists, or because a worker prefers not to pass the Base64 string as a tool argument.
+
+If direct transport is demonstrated unavailable, attempt the documented Files fallback with its bounded retry policy. If that fallback is also unavailable, report `BLOCKED` only after recording the actual direct-route rejection and the actual fallback attempts/errors. Preserve the saved candidate files and every successful Git object; do not regenerate candidates or repeat completed QA to solve a transfer problem.
+
 **Default direct route**
 
 1. Python reads the exact saved artifact in binary mode, records raw byte count and SHA-256, and computes standard Base64 ASCII without line wrapping, whitespace, or a terminal newline.
