@@ -25,9 +25,12 @@ following complete instruction set pinned to that same commit:
 Use the explicit authenticated GitHub REST branch-resolution and
 recursive-tree procedure in
 `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md`: call the generic connector
-`fetch` operation for the `/branches/chatgpt-worker` endpoint, pin its
-`commit.sha`, then call `/git/trees/<sha>?recursive=1`. Require the tree SHA
-to match and `truncated: false`; compare all eight required paths and blob
+`fetch` operation for the `/branches/chatgpt-worker` endpoint and pin its
+`commit.sha`. Fetch that commit's metadata from
+`/git/commits/<commit.sha>`, read its root `tree.sha`, then request
+`/git/trees/<tree.sha>?recursive=1`. Require the recursive tree response's
+`sha` to equal the root-tree SHA from commit metadata—not the commit SHA—
+and require `truncated: false`. Compare all eight required paths and blob
 SHAs against that tree. A failed file-fetch or commit-search operation does
 not establish that branch/tree metadata is unavailable. The entrypoint
 contains the exact API URLs, fallback order, byte-verification method, and
