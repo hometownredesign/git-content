@@ -54,8 +54,17 @@ def _browser_matrix_result(name: str, item: dict[str, object]) -> dict[str, obje
     errors: list[str] = []
     if item.get("status") != "PASS":
         errors.append(f"browser matrix status was {item.get('status')!r}, not PASS")
-    if item.get("viewport") != viewport:
-        errors.append(f"viewport must be {viewport}")
+    recorded_viewport = item.get("viewport")
+    viewport_matches = recorded_viewport == viewport
+    if isinstance(recorded_viewport, dict):
+        viewport_matches = (
+            recorded_viewport.get("width") == width
+            and recorded_viewport.get("height") == height
+            and not isinstance(recorded_viewport.get("width"), bool)
+            and not isinstance(recorded_viewport.get("height"), bool)
+        )
+    if not viewport_matches:
+        errors.append(f"viewport must be {viewport} or an exact width/height object")
     if item.get("horizontal_overflow") is not False:
         errors.append("horizontal_overflow must be false")
     if item.get("h1_visible") is not True:
