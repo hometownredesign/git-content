@@ -769,11 +769,7 @@ HTML byte mismatch or QA-report semantic mismatch prevents nonce authorization. 
 Save every assigned standalone HTML candidate and the local run checkpoint in the run
 output directory. Preserve the live assignment's job ID and current lock ID.
 Never select or claim another job. For queue work, verify exact HTML read-back and semantic QA-report
-read-back for the candidate-and-QA commit before sending the nonce. After nonce
-publication, follow the bounded read-only validator observation and
-self-repair procedure in the evidence contract; do not dispatch or manipulate
-Actions or alter queue/finalizer state. The public verifier owns job
-completion and lock/inbox cleanup. Report the actual worker QA result,
+read-back for the candidate-and-QA commit before sending the nonce. After nonce publication, actively observe the exact matching GitHub Actions run until its validator and finalizer outcomes are known. Use the nonce signal commit, private checkpoint commit, job ID, and lock ID to identify the run; never accept an unrelated run. Poll read-only run/job status up to 12 times, waiting approximately 15 seconds between observations while the run is queued or in progress. Inspect validator job results and logs if it fails; inspect the separate finalizer job and authoritative private job record if validation succeeds. Confirm QA verification only when the validator's candidate/QA validation and evidence-artifact upload succeed. Confirm job completion only when the finalizer succeeds and the authoritative job record is completed with assignment/lock cleanup. Do not treat nonce publication, run creation, discovery success, or artifact upload alone as completed verification. If the run remains queued/in progress or cannot yet be located after the bounded observation window, preserve the checkpoint and report VALIDATION_PENDING with the exact run/nonce/checkpoint identifiers; a later authorized invocation must resume observing that same run before sending any new nonce. Never send another nonce merely because the existing run is slow. If validation fails, follow the bounded self-repair procedure in the evidence contract using actual diagnostics. Do not dispatch, rerun, cancel, or manipulate Actions or alter queue/finalizer state. The public verifier owns job completion and lock/inbox cleanup. Report the actual worker QA result,
 published paths, local-only deliverables, and exact blockers. Do not update
 queue completion state, promote, deploy, or perform the `content-post` handoff.
 
