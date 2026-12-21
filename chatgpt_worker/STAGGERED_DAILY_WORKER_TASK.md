@@ -36,24 +36,56 @@ recurring task.
    - `skills/website-poc-generator/references/recovery-procedures.md`
    - `skills/website-poc-generator/references/source-research.md`
 
-   Verify the resolved commit and each fetched file's exact repository path
-   and blob SHA against that commit's complete Git tree. If the connector
-   exposes the commit SHA, record it; otherwise record the resolved branch
-   head and each verified blob SHA, plus the precise metadata limitation.
-   Do not normalize file contents during integrity verification.
+   **Use the authenticated GitHub REST API explicitly for public branch/tree
+   integrity; file retrieval or commit search alone is not sufficient.** Use
+   the GitHub connector's generic authenticated `fetch` operation for these
+   API URLs (never Web Search, public web retrieval, or an unauthenticated
+   browser):
+   - Resolve the branch:
+     `https://api.github.com/repos/hometownredesignsites/git-content/branches/chatgpt-worker`
+     Read `commit.sha` and pin that exact SHA for the whole refresh.
+   - Retrieve the complete recursive tree:
+     `https://api.github.com/repos/hometownredesignsites/git-content/git/trees/<commit.sha>?recursive=1`
+     Require HTTP success, response `sha` equal to the pinned commit SHA,
+     and `truncated: false`. A partial tree is not complete.
+   - Build an index from each tree entry's exact `path` and `sha`. Confirm
+     all eight required paths below exist as blobs, then compare every fetched
+     file's blob SHA with its corresponding tree entry.
+   - Fetch every file pinned to that same commit SHA, never the moving branch.
+     Prefer the authenticated repository file-fetch operation. If it fails
+     or omits a verifiable blob SHA, use the authenticated generic `fetch`
+     operation on the GitHub Contents API URL
+     `https://api.github.com/repos/hometownredesignsites/git-content/contents/<URL-encoded-path>?ref=<commit.sha>`.
+     Verify the returned `path` and `sha`; decode Base64 content to exact
+     bytes before parsing. A raw-content fallback may be used only through
+     the authenticated connector, pinned to the same commit, and its Git blob
+     SHA must be calculated from exact bytes using
+     `SHA1("blob " + decimal_byte_length + NUL + bytes)`.
+   - Never normalize line endings, trim whitespace, reserialize JSON, or
+     otherwise transform bytes before integrity verification.
+
+   **Do not stop after a high-level connector operation fails.** A failed
+   `fetch_file`, commit-search result, unsupported metadata field, or one
+   failed URL is only a route failure. Continue with the explicit generic
+   authenticated REST calls above. If the branch endpoint itself fails,
+   try the authenticated Git reference endpoint
+   `https://api.github.com/repos/hometownredesignsites/git-content/git/ref/heads/chatgpt-worker`
+   and resolve its `object.sha` (dereference an annotated tag only when
+   required by the returned object type). If the recursive tree request fails,
+   retry that exact URL once; then report the actual endpoint error. Do not
+   claim the connector lacks branch/tree capability until these generic
+   authenticated API requests have actually been attempted.
 
    Treat this freshly fetched, single-commit instruction set as authoritative
    for the entire invocation. Re-read the fetched entrypoint, contract, skill,
    and applicable references; do not continue from cached/installed skill
    text, a prior invocation's local copy, or saved task instructions when
-   they differ. If any required path is absent from the complete tree, any
-   returned content fails its blob-SHA check, or any required file cannot be
-   retrieved through the supported authenticated GitHub read routes, stop
-   before reading or modifying private production state and report the exact
-   path, pinned commit, expected/actual SHA, and retrieval errors. A single
-   route failure is not proof of absence or permission failure; try the
-   supported authenticated connector routes against the same pinned commit.
-   Never silently fall back to stale instructions.
+   they differ. If the branch cannot be resolved, a complete non-truncated
+   tree cannot be retrieved, any required path is absent from that verified
+   tree, or fetched bytes fail their expected blob-SHA check, stop before
+   reading or modifying private production state and report the exact endpoint,
+   path, pinned commit, expected/actual SHA, and error. Never silently fall
+   back to stale instructions.
 
    This is an automatic per-invocation refresh, not a one-time setup. Every
    scheduled or manually invoked worker repeats it, so the next run
