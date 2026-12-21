@@ -802,7 +802,7 @@ removes the current lock after verified completion. Workers never clear or
 extend a lock.
 
 
-Four-file upload, per-file integrity verification, retry, and response handling are defined in [the evidence contract](references/evidence-contracts.md); runtime recovery is defined in [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). Workers must not pause, resume, disable, or reschedule the recurring automation; any automation change requires explicit user authorization.
+Assignment-driven candidate-and-QA upload, per-file integrity verification, retry, and response handling are defined in [the evidence contract](references/evidence-contracts.md); runtime recovery is defined in [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). If direct Base64 tool-argument transport truncates or cannot be passed intact, use the mandatory Files Base64 upload/read bridge; do not switch to a large UTF-8 argument, manually reconstruct payloads, or stop while this documented fallback remains. Workers must not pause, resume, disable, or reschedule the recurring automation; any automation change requires explicit user authorization.
 
 ## Mandatory verifier-compatibility gate before publication
 
