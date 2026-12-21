@@ -44,10 +44,16 @@ recurring task.
    - Resolve the branch:
      `https://api.github.com/repos/hometownredesignsites/git-content/branches/chatgpt-worker`
      Read `commit.sha` and pin that exact SHA for the whole refresh.
-   - Retrieve the complete recursive tree:
-     `https://api.github.com/repos/hometownredesignsites/git-content/git/trees/<commit.sha>?recursive=1`
-     Require HTTP success, response `sha` equal to the pinned commit SHA,
-     and `truncated: false`. A partial tree is not complete.
+   - Resolve the pinned commit's root tree before requesting the tree:
+     `https://api.github.com/repos/hometownredesignsites/git-content/git/commits/<commit.sha>`
+     Read `tree.sha` from the commit response as the expected root-tree SHA.
+     The commit SHA and tree SHA are different Git object identifiers; never
+     compare them to each other.
+   - Retrieve the complete recursive tree using that root-tree SHA:
+     `https://api.github.com/repos/hometownredesignsites/git-content/git/trees/<tree.sha>?recursive=1`
+     Require HTTP success, response `sha` equal to the expected root-tree SHA
+     from the commit metadata, and `truncated: false`. A partial tree is not
+     complete. The tree response SHA must not be compared with the commit SHA.
    - Build an index from each tree entry's exact `path` and `sha`. Confirm
      all eight required paths below exist as blobs, then compare every fetched
      file's blob SHA with its corresponding tree entry.
