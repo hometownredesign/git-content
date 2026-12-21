@@ -191,14 +191,20 @@ recurring task.
    generation worker contract: preflight, lock-safe generation and QA,
    candidate-and-QA publication, committed-file read-back, optional best-effort Files
    staging cleanup, final ownership revalidation, and one nonce handoff. Do not stop after candidates are generated or committed
-   while a required safe phase remains. Pause only for a genuine hard blocker
-   (such as lost ownership, an unsafe candidate, unavailable required storage,
-   or an unresolvable publication-integrity failure). A synthetic pre-lock
+   while a required safe phase remains. Stop only the current invocation for a
+   genuine hard blocker (such as lost ownership, unsafe candidate content,
+   unavailable required storage after bounded recovery, or an unresolved
+   publication-integrity failure after the mandatory Files Base64 bridge has
+   been attempted). A cross-runtime Base64 argument truncation alone is not a
+   terminal blocker: follow the evidence contract's mandatory Files Base64
+   upload/read bridge and exact-byte verification. A synthetic pre-lock
    publication test is not required; test writes using actual deliverables after
-   ownership is valid. Files cleanup errors are never hard blockers. Preserve verified work and
-   report the exact blocker and resumable phase. Never select another job,
-   alter queue completion state, clear another worker's lock, or perform
-   downstream verification, promotion, deployment, or content-post handoff.
+   ownership is valid. Files cleanup errors are never hard blockers. Preserve
+   verified work and report the exact blocker and resumable phase. Never pause,
+   disable, stop, cancel, or reschedule the recurring automation; stopping this
+   invocation is not schedule control. Never select another job, alter queue
+   completion state, clear another worker's lock, or perform downstream
+   verification, promotion, deployment, or content-post handoff.
 
 ## Authority and change control
 
