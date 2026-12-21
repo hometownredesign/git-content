@@ -22,23 +22,31 @@ following complete instruction set pinned to that same commit:
 - `skills/website-poc-generator/references/recovery-procedures.md`
 - `skills/website-poc-generator/references/source-research.md`
 
-Verify each exact path and blob SHA against the complete Git tree for the
-resolved commit. Follow the fetched files, not cached skill text, an installed
-older copy, a previous invocation's local copy, or saved task instructions
-that disagree. Re-read the fetched entrypoint, contract, skill, and applicable
-references as the authority for this invocation. Record the pinned branch and
-commit SHA plus each verified blob SHA in the run checkpoint. If the read
-route omits commit metadata, record that limitation and the verified blob
-SHAs; it does not block production when the same pinned commit and tree have
-been verified.
+Use the explicit authenticated GitHub REST branch-resolution and
+recursive-tree procedure in
+`chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md`: call the generic connector
+`fetch` operation for the `/branches/chatgpt-worker` endpoint, pin its
+`commit.sha`, then call `/git/trees/<sha>?recursive=1`. Require the tree SHA
+to match and `truncated: false`; compare all eight required paths and blob
+SHAs against that tree. A failed file-fetch or commit-search operation does
+not establish that branch/tree metadata is unavailable. The entrypoint
+contains the exact API URLs, fallback order, byte-verification method, and
+stop conditions; follow it rather than improvising a retrieval strategy.
 
-If any required file is absent from the complete tree, its content fails the
-blob-SHA check, or supported authenticated GitHub read routes cannot retrieve
-it, do not begin production or modify private queue state. Try remaining
-supported authenticated read routes against the same pinned commit; a single
-route failure is not proof of absence or permission failure. Report the exact
-path, pinned commit, expected/actual SHA, and retrieval errors. Never fall
-back silently to stale instructions.
+Follow the fetched files, not cached skill text, an installed older copy, a
+previous invocation's local copy, or saved task instructions that disagree.
+Re-read the fetched entrypoint, contract, skill, and applicable references as
+the authority for this invocation. Record the pinned branch and commit SHA,
+tree completeness, and each verified path/blob SHA in the run checkpoint.
+
+Do not begin production or modify private queue state unless the branch head,
+complete non-truncated tree, all required paths, and every fetched file's
+blob SHA have been verified. A single route failure requires the documented
+authenticated fallback, not an immediate stop. Stop only for a genuinely
+unresolved branch/tree retrieval, a required path absent from the complete
+verified tree, or a content/blob-SHA mismatch. Report the exact endpoint,
+path, pinned commit, expected/actual SHA, and error. Never fall back silently
+to stale instructions.
 
 This refresh runs automatically at the start of every scheduled or manually
 invoked worker run. Skill and validator-repair updates on `chatgpt-worker`
