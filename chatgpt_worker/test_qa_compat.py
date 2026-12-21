@@ -294,6 +294,32 @@ class QACompatibilityTests(unittest.TestCase):
             ):
                 _validate_qa(report, JOB_ID, LOCK_ID, "https://example.com/", root)
 
+    def test_accepts_exact_structured_viewport_dimensions(self):
+        report = _report()
+        for candidate in report["candidate_results"]:
+            for name, matrix in candidate["browser_matrix"].items():
+                width, height = matrix["viewport"].split("x")
+                matrix["viewport"] = {"width": int(width), "height": int(height)}
+        normalize_current_report(report)
+        for candidate in report["candidate_results"]:
+            self.assertTrue(all(
+                viewport["status"] == "PASS" and viewport["errors"] == []
+                for viewport in candidate["viewports"]
+            ))
+
+    def test_rejects_incorrect_structured_viewport_dimensions(self):
+        report = _report()
+        report["candidate_results"][0]["browser_matrix"]["mobile"]["viewport"] = {
+            "width": 391, "height": 844
+        }
+        normalize_current_report(report)
+        mobile = next(
+            viewport for viewport in report["candidate_results"][0]["viewports"]
+            if viewport["name"] == "mobile"
+        )
+        self.assertEqual(mobile["status"], "FAIL")
+        self.assertTrue(mobile["errors"])
+
     def test_bad_browser_geometry_does_not_become_pass(self):
         report = _report()
         report["candidate_results"][0]["browser_matrix"]["mobile"]["primary_cta_bottom_px"] = 900
