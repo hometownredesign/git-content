@@ -4,7 +4,7 @@
 
 The worker creates two standard independent website candidates (Forty and Story) for the one
 customer assigned in
-`git-content-private:chatgpt-worker/private_automation/queue/generation/current-todo/assignment.json`.
+`hometownredesign/git-content-private:chatgpt-worker/private_automation/queue/generation/current-todo/assignment.json`.
 The public dispatcher selects the customer. A worker processes only that live
 assignment; it does not search or claim from the full queue.
 
