@@ -1,6 +1,6 @@
 ---
 name: website-poc-generator
-description: Generate two standard source-grounded standalone HTML website proof-of-concept pages (with an optional legacy third candidate) for a small business and assess them with static checks and browser QA available in the active ChatGPT session.
+description: Generate exactly two source-grounded standalone HTML website proof-of-concept pages (Forty and Story) for a small business and assess them with static checks and browser QA available in the active ChatGPT session.
 ---
 
 # Website POC Generator
@@ -230,7 +230,7 @@ The worker creates exactly three publication files for a standard run in the sam
 
 Every run publishes exactly these three files in one checkpoint: `candidate-forty.html`, `candidate-story.html`, and `native-qa.json`.
 
-The worker generates native-qa.json from the exact final saved candidate bytes and QA actually performed. It includes the three byte counts and SHA-256 values for every submitted candidate, the job and current lock identity, QA status, actual check outcomes, and an actionable improvement_log for every failed, blocked, unverified, or unmet quality finding. A PARTIAL report must not have an empty improvement_log when shortcomings exist. Do not claim PASS for checks that did not run and pass. The report is a worker deliverable; no separate GitHub Action is needed to create it.
+The worker generates native-qa.json from the exact final saved candidate bytes and QA actually performed. It includes the byte counts and SHA-256 values for each submitted candidate, the job and current lock identity, QA status, actual check outcomes, and an actionable improvement_log for every failed, blocked, unverified, or unmet quality finding. A PARTIAL report must not have an empty improvement_log when shortcomings exist. Do not claim PASS for checks that did not run and pass. The report is a worker deliverable; no separate GitHub Action is needed to create it.
 
 **Exact template-attribution pre-publication gate (every submitted HTML file):**
 Before publication, inspect the actual saved HTML bytes for each candidate independently. The required HTML attribution comment must begin with the literal, template-specific prefix:
@@ -341,7 +341,7 @@ regenerate already verified candidates. Never write into a stale
 lock-scoped directory.
 
 The post-nonce GitHub Actions validation job independently retrieves and
-certifies the four committed files. It verifies byte counts, SHA-256 values,
+certifies the three committed files. It verifies byte counts, SHA-256 values,
 Git blob identities, report schema, job/lock identity, candidate digest
 references, delivery-safety attestations, and improvement-log completeness.
 It then generates the manifest and uploads the evidence package as a seven-day
@@ -473,6 +473,8 @@ persistence.
 
 ### Post-lock progress gate — mandatory forward execution
 
+**Mandatory phase progression:** Keep the local run-state ledger current for image sourcing and rights, candidate generation, native QA, QA-report validation, checkpoint publication, committed read-back, nonce handoff, and verifier observation. After each phase, proceed to the next required phase in the same invocation; do not return a progress-only report while a safe required phase remains. Once both candidates have complete six-image, rights-reviewed sets and pass delivery safety, finish QA and the report audit, then publish the three-file checkpoint immediately. Do not let optional visual polish, repeated broad research, or best-effort cleanup delay publication. Capture supported QA evidence within the QA phase, but do not wait for unavailable screenshot pixels. A safe PARTIAL quality result is publishable under the evidence contract; an incomplete image-rights set or other delivery-safety failure is not. Local HTML drafts are not a published checkpoint.
+
 **Lock acquisition is not a deliverable, a checkpoint at which to end the run,
 or permission to return a status-only response.** In queue mode, the worker
 must complete the current-invocation output/runtime/publication preflight
@@ -514,8 +516,8 @@ verified tree at the resolved head.
 
 Make the decision per candidate slot, not all-or-nothing. Preserve every
 verified local or remote candidate. If all remote candidates in the submitted set exist and
-only `native-qa.json` is absent, select `RECOVER_REMOTE`: recover the three
-existing candidates, run QA against those exact bytes, and create only the
+only `native-qa.json` is absent, select `RECOVER_REMOTE`: recover both
+existing candidate files, run QA against those exact bytes, and create only the
 missing report. Do not regenerate candidates merely because the prior
 runtime, local output directory, screenshots, or local checkpoint disappeared.
 Do not reacquire the same job merely to obtain a new run directory while the
@@ -595,8 +597,7 @@ delivery; silently stopping is not. Never claim a remote upload, evidence
 validation, or completion that did not occur. The evidence contract defines
 the exact conditions for nonce authorization.
 
-The skill lifecycle is 3 initial slot attempts plus at most 3 targeted retries,
-one per failed slot.
+The skill lifecycle is 2 initial slot attempts (Forty and Story) plus at most 2 targeted retries, one per failed slot. A quality-only PARTIAL result does not make an already delivery-safe slot eligible for regeneration.
 
 ### 1. Establish verified business inputs
 
@@ -938,7 +939,7 @@ A deliberate requeue for a customer with a completed historical job must set bot
 
 ## Mandatory image sourcing, allocation, and validator handoff
 
-The [image policy](references/image-policy.md), [source research](references/source-research.md), and [design system](references/design-system.md) define a required candidate-set image contract. This section takes precedence over any older paragraph in this skill that describes a three-image minimum, fixed-pool-only sourcing, unverified stock licensing as acceptable, or an image-free design as a complete image set.
+The [image policy](references/image-policy.md), [source research](references/source-research.md), and [design system](references/design-system.md) define the required candidate-set image contract. This section is authoritative: no lower three-image check, fixed-pool-only sourcing rule, unverified stock-license assumption, or image-free design substitutes for the six-image, rights-reviewed set.
 
 Before writing candidate HTML:
 1. Inventory business-owned source photographs and record their exact URLs, source pages, and stable media IDs.
