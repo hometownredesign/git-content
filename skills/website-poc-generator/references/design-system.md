@@ -48,12 +48,12 @@ defect.
   pixel access alone does not fail this indicator when the asset's provenance
   and intended section fit are defensible. When suitable imagery is
   unavailable, CSS, color, and typography must form an intentional visual
-  treatment. The three candidates retain recognizable template identities
+  treatment. The two supported candidates retain recognizable template identities
   and meaningful structural/content differences. PASS: a considered six-image set with defensible provenance, a unique hero,
   and at least three candidate-exclusive images supports the brand. FAIL:
   knowingly unrelated imagery, a stretched thumbnail, unsupported claims
-  about unseen pixels, missing image count/uniqueness, or three near-identical
-  layouts with their assigned palettes; two templates may intentionally share the same palette.
+  about unseen pixels, missing image count/uniqueness, or two near-identical
+  layouts; the two templates may intentionally share the same palette.
 
 ### Experience quality
 
@@ -99,7 +99,7 @@ fails, repair it and reassess the affected dimension. Do not claim PASS when
 a dimension was not meaningfully assessed.
 
 ### 5. Generate candidates
-Create three distinct complete documents from the same verified source brief. Each must include:
+Create two distinct complete documents (Forty and Story) from the same verified source brief. Each must include:
 - `<!doctype html>`, `<html>`, `<head>`, and `<body>`; useful title and meta description; semantic sections and logical heading hierarchy.
 - Exactly one embedded `<style>` element; no external CSS or build dependencies. Inline, dependency-free JavaScript is permitted only for the accessible mobile navigation, a clearly disclosed non-submitting form demonstration, or small progressive-enhancement motion. Keep content and core navigation usable without JavaScript, honor reduced-motion preferences, and do not add external scripts, analytics, storage, or network submission behavior.
 - A full-bleed, edge-to-edge photographic hero using that candidate's unique hero image from its six-image set. The hero image must not be used by another candidate in the same run. Prefer business-owned source imagery; use a relevant Pexels or Unsplash image when the source site does not provide a suitable hero. Use deliberate `cover` cropping and focal positioning, a readable contrast treatment, and a primary CTA visible in the first viewport on desktop and mobile. An observed source URL remains usable when the runtime cannot fetch it; report image-load status honestly. For Story, override the scaffold's `image-position-right` split-banner CSS: its unique hero photograph must cover the complete viewport-height banner, with headline, supporting copy, and primary CTA layered over the image. Do not put the image below a separate text-only hero or use an image-free color panel.
