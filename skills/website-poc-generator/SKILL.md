@@ -176,9 +176,7 @@ because it appears in the invocation prompt.
 In particular, before acting, resolve these commonly stale instructions
 against the live assignment and fetched branch-head contract:
 
-- Candidate set is assignment-driven: Forty + Story for new jobs; include
-  Landed only when the live assignment requires the legacy three-candidate
-  set. Never assume three candidates from an old prompt.
+- Candidate set is fixed: Forty (slot 1) and Story (slot 3) only. Never create, recover, QA, publish, or accept a third candidate.
 - The worker publishes all assigned candidate HTML files and the
   worker-authored `native-qa.json` together in one commit to the assigned
   private `chatgpt-worker` results path.
@@ -202,20 +200,20 @@ Given an existing business website URL, create two standard independent files:
 - `candidate-forty.html`
 - `candidate-story.html`
 
-`candidate-landed.html` is a legacy optional third candidate and may be omitted on new runs.
+Only `candidate-forty.html` and `candidate-story.html` are supported candidate files.
 
 Each file is a complete HTML5 document with all CSS in one embedded `<style>` element. Keep this standalone output format; do not emit HTML/CSS chunks, separate stylesheets, build steps, or shared runtime dependencies. Standalone candidate files must meet the source, design, asset, and ChatGPT-native QA requirements below.
 
-## Candidate-set transition: Landed is optional
+## Fixed candidate set
 
-Landed is being phased out. New runs default to exactly two candidates: Forty (slot 1) and Story (slot 3). Do not generate Landed unless the active assignment, an explicit user request, or a legacy three-candidate workflow requires it. Backward compatibility is mandatory: a complete Forty + Landed + Story submission remains valid. A submission must contain either Forty + Story or all three; never submit Landed by itself or an incomplete set. Apply generation, attribution, byte/hash, QA, improvement-log, evidence, and publication checks to every candidate actually submitted. Never require a Landed HTML file, QA record, or artifact for a valid two-candidate run.
+Every run creates exactly two candidates: Forty (slot 1) and Story (slot 3). Landed is retired and unsupported. Do not generate, accept, recover, validate, or publish a Landed candidate, even if stale assignment data or copied instructions mention it.
 
 ## Inputs
 Required: existing business website URL. If absent, ask only for the URL before proceeding.
 
 Optional: business name when unclear; additional source URLs or user facts; output directory or naming preference. Reuse facts already provided in the conversation; do not ask the user to repeat them.
 
-For queue work, follow the ordered worker lifecycle in [the generation worker contract](../../chatgpt_worker/GENERATION_WORKER_CONTRACT.md). The [single-lock protocol](references/worker-lock-protocol.md) is authoritative for assignment ownership, lock identity, lease, resume, reclaim, and fencing. The [evidence contract](references/evidence-contracts.md) is authoritative for candidate/QA-report publication, local QA artifacts, digests, retries, and nonce. The worker cannot create GitHub Actions artifacts and must not call the Actions artifact API. The worker publishes the submitted candidate HTML files (Forty and Story, plus Landed only when included) and worker-authored `native-qa.json` to the private `chatgpt-worker` results path. After the nonce, GitHub Actions independently validates every submitted candidate and the QA report, creates and uploads the evidence package as a seven-day Actions artifact, and passes it to a separate finalizer Actions job. The finalizer downloads the artifact and revalidates the live assignment and lock before completion. The private `temp` branch is not used by this protocol. A standalone skill run without queue context may omit queue identifiers.
+For queue work, follow the ordered worker lifecycle in [the generation worker contract](../../chatgpt_worker/GENERATION_WORKER_CONTRACT.md). The [single-lock protocol](references/worker-lock-protocol.md) is authoritative for assignment ownership, lock identity, lease, resume, reclaim, and fencing. The [evidence contract](references/evidence-contracts.md) is authoritative for candidate/QA-report publication, local QA artifacts, digests, retries, and nonce. The worker cannot create GitHub Actions artifacts and must not call the Actions artifact API. The worker publishes the submitted candidate HTML files (Forty and Story only) and worker-authored `native-qa.json` to the private `chatgpt-worker` results path. After the nonce, GitHub Actions independently validates every submitted candidate and the QA report, creates and uploads the evidence package as a seven-day Actions artifact, and passes it to a separate finalizer Actions job. The finalizer downloads the artifact and revalidates the live assignment and lock before completion. The private `temp` branch is not used by this protocol. A standalone skill run without queue context may omit queue identifiers.
 
 ## Workflow
 
@@ -223,21 +221,20 @@ Use the following compact sequence. Open linked references at the phase where th
 
 ### 0. Preflight, generation, QA, and publication
 
-The queue lifecycle is: **refresh instructions → confirm assignment → complete read-only runtime and GitHub tool/schema preflight → acquire/resume lock → generate and safety-check Forty and Story (and Landed only when required) → complete available native QA → generate and validate native-qa.json locally → publish every submitted candidate plus the QA report together in one checkpoint commit to private `git-content-private:chatgpt-worker` → verify candidate bytes and QA-report semantics → send nonce → existing GitHub validator and verifier**.
+The queue lifecycle is: **refresh instructions → confirm assignment → complete read-only runtime and GitHub tool/schema preflight → acquire/resume lock → generate and safety-check Forty and Story  → complete available native QA → generate and validate native-qa.json locally → publish every submitted candidate plus the QA report together in one checkpoint commit to private `git-content-private:chatgpt-worker` → verify candidate bytes and QA-report semantics → send nonce → existing GitHub validator and verifier**.
 
 The worker creates exactly three publication files for a standard run in the same lock-scoped results directory:
 - candidate-forty.html
 - candidate-story.html
 - native-qa.json
 
-A legacy three-candidate run additionally includes `candidate-landed.html`, for four files total. The candidate set is either Forty + Story or Forty + Landed + Story.
+Every run publishes exactly these three files in one checkpoint: `candidate-forty.html`, `candidate-story.html`, and `native-qa.json`.
 
 The worker generates native-qa.json from the exact final saved candidate bytes and QA actually performed. It includes the three byte counts and SHA-256 values for every submitted candidate, the job and current lock identity, QA status, actual check outcomes, and an actionable improvement_log for every failed, blocked, unverified, or unmet quality finding. A PARTIAL report must not have an empty improvement_log when shortcomings exist. Do not claim PASS for checks that did not run and pass. The report is a worker deliverable; no separate GitHub Action is needed to create it.
 
 **Exact template-attribution pre-publication gate (every submitted HTML file):**
 Before publication, inspect the actual saved HTML bytes for each candidate independently. The required HTML attribution comment must begin with the literal, template-specific prefix:
 - Forty: `<!-- Template attribution: HTML5 UP, Forty`
-- Landed: `<!-- Template attribution: HTML5 UP, Landed`
 - Story: `<!-- Template attribution: HTML5 UP, Story`
 
 The same HTML comment must also contain the exact strings `Creative Commons Attribution 3.0 Unported`, `https://creativecommons.org/licenses/by/3.0/`, and `No endorsement implied.`. A comment that merely mentions HTML5 UP or contains equivalent attribution in different wording is not compliant with the Actions check. A CSS comment does not substitute for the required HTML comment. Do not rely on visual review, a general attribution checklist, or a prior template/source note.
@@ -316,7 +313,7 @@ A source-fidelity limitation is not a delivery-safety failure. If contact detail
 
 A source URL or category fallback already allowed by the image policy remains usable when this runtime cannot fetch it; do not require `naturalWidth > 0` or pixel inspection before generating. Image bytes, pixels, relevance, and resolution may remain UNVERIFIED, but this does not waive the six-image sourcing requirement. A publicly reachable image URL is not proof of a stock-image license: use Pexels/Unsplash assets only after opening the photo page and confirming the applicable commercial-use terms. If a required image cannot be sourced with defensible relevance and usage rights, record the exact shortage; do not substitute CSS panels, unrelated photos, or template demo imagery and describe the candidate as image-complete. If remote images cannot be rendered in this runtime, classify screenshots as layout-only and continue other required checks.
 
-Distinguish **continue-work limitations** from **hard stops**. A failed optional source or image route means record the limitation and continue. A transient Python/tool-service error uses the bounded recovery in the runtime matrix; do not abandon completed work or rerun the same failed request unchanged. A changed assignment, competing unexpired lock, or unavailable output storage blocks production writes. If the minimum source-content threshold above is met, do not stop before candidate generation merely because primary-site content, branding, contact behavior, or image verification is unavailable. Forty and Story plus the worker-generated native-qa.json are the standard candidate delivery set; Landed is included only for a legacy three-candidate run. Visual, experience, browser, source-fidelity, and non-safety static QA findings must remain visible but must not block a safe PARTIAL delivery. Never send the nonce unless all submitted candidate files and native-qa.json are committed together and independently read-back verified under their applicable rules, the assignment/lock is current, all submitted candidates pass delivery safety, and the report metadata and candidate digests match the committed HTML bytes.
+Distinguish **continue-work limitations** from **hard stops**. A failed optional source or image route means record the limitation and continue. A transient Python/tool-service error uses the bounded recovery in the runtime matrix; do not abandon completed work or rerun the same failed request unchanged. A changed assignment, competing unexpired lock, or unavailable output storage blocks production writes. If the minimum source-content threshold above is met, do not stop before candidate generation merely because primary-site content, branding, contact behavior, or image verification is unavailable. Forty and Story plus the worker-generated native-qa.json are the standard candidate delivery set; Only Forty and Story are included in the candidate set. Visual, experience, browser, source-fidelity, and non-safety static QA findings must remain visible but must not block a safe PARTIAL delivery. Never send the nonce unless all submitted candidate files and native-qa.json are committed together and independently read-back verified under their applicable rules, the assignment/lock is current, all submitted candidates pass delivery safety, and the report metadata and candidate digests match the committed HTML bytes.
 
 ### Mandatory end-to-end completion and recovery
 
@@ -621,7 +618,7 @@ and [QA requirements](references/qa-requirements.md).
 
 ### Candidate templates and structure
 
-Create exactly one candidate for each slot in the active assignment: Forty and Story for standard jobs, plus Landed only for an explicitly assigned legacy three-candidate job. Read [template specifications](references/template-specifications.md) and [candidate design/generation guidance](references/design-system.md). Preserve each assigned template's signature, use complete bundled assets as references, and do not carry demo filler into business output.
+Create exactly one candidate for each supported slot: Forty (slot 1) and Story (slot 3). Reject any assignment that requests another template.
 
 ### Mobile navigation control
 
@@ -642,7 +639,7 @@ Mirror the source contact behavior from captured evidence. When a source form an
 Before full QA, save and reread all submitted candidate HTML files. The worker's
 hard gate is deliberately limited to safe, truthful delivery:
 
-- Exactly two required files exist: `candidate-forty.html` and `candidate-story.html`; `candidate-landed.html` is included only when the active assignment is a legacy three-candidate set. Every submitted file is a complete standalone UTF-8 HTML5 document with an HTML document root.
+- Exactly two required files exist: `candidate-forty.html` and `candidate-story.html`; No third candidate file is permitted. Every submitted file is a complete standalone UTF-8 HTML5 document with an HTML document root.
 - Each slot uses its assigned template's recognizable structural signature.
   The submitted files must be distinct and must not be generic copies with only changed titles or wording.
 - Business content is source-grounded. Do not invent contact details,
@@ -760,7 +757,7 @@ authority for candidate-and-QA publication, report integrity, and nonce authoriz
 The worker generates native-qa.json locally after QA and validates its schema,
 job/lock identity, candidate references, exact candidate byte counts and
 SHA-256 values, delivery-safety checks, and improvement_log. It publishes
-candidate-forty.html and candidate-story.html plus native-qa.json together; include candidate-landed.html only when assigned in one tree/commit in the assigned private results
+candidate-forty.html and candidate-story.html plus native-qa.json together in one tree/commit in the assigned private results
 directory on `hometownredesign/git-content-private:chatgpt-worker`.
 Never publish worker deliverables or verifier evidence to a private `temp` branch. The verifier keeps its evidence package in the Actions workspace and uploads it as a seven-day GitHub Actions artifact.
 Verify all returned blob IDs; require exact read-back bytes for every submitted
@@ -848,7 +845,7 @@ At minimum, ensure it contains:
   containing passing entries for all four canonical IDs:
   truthful_source_grounded_content, safe_core_contact_actions,
   no_unsafe_forms_or_file_uploads, and standalone_html_document_integrity.
-- Exactly two or three unique candidate_results: Forty and Story are required; Landed is optional. Each must identify its matching template and filename,
+- Exactly two unique candidate_results: Forty and Story only. Each must identify its matching template and filename,
   delivery_status VERIFIED, candidate status PASS or PARTIAL, exact final
   HTML byte_count and sha256, a checks array, structured quality_dimensions,
   a delivery_checks array, static_check_status, failures and static_errors
@@ -909,7 +906,7 @@ Before publication, perform the documented worker-side audit in
 [the evidence contract](references/evidence-contracts.md). Strictly parse
 JSON with duplicate-key rejection and verify the documented schema and
 timestamp shape, exact live job/lock identity, approved runtime profile,
-source-host match, three unique canonical candidate slots and filenames,
+source-host match, two unique canonical candidate slots and filenames,
 exact candidate byte counts and SHA-256 digests, delivery-safety attestations
 and required literal summary phrases, template attribution, standalone
 HTML/no-upload requirements, truthful QA statuses, structured quality
@@ -946,11 +943,11 @@ The [image policy](references/image-policy.md), [source research](references/sou
 Before writing candidate HTML:
 1. Inventory business-owned source photographs and record their exact URLs, source pages, and stable media IDs.
 2. For every gap, perform targeted Pexels-first and Unsplash-second searches. Open the individual photo page and applicable commercial-use terms for every selected stock image. Do not rely on a fixed fallback pool, CDN URL, or search snippet as a substitute for this research.
-3. Allocate all selected images across Forty, Story, and optional Landed together. Each candidate receives at least six distinct photographs; every candidate has a different hero and at least three candidate-exclusive photos including its hero. Prefer fully distinct six-image sets.
+3. Allocate the selected images across the Forty and Story candidates only. Each candidate receives at least six distinct photographs; every candidate has a different hero and at least three candidate-exclusive photos including its hero. Prefer fully distinct six-image sets.
 4. Add the machine-readable `IMAGE-ASSET-LEDGER` JSON comment and `data-image-id` / `data-image-role="hero"` attributes exactly as specified in the image policy. The ledger must match the rendered image elements and their exact URLs.
 5. Run the checked-in static candidate validator against the complete set immediately before publication:
    `python website-poc-generator/validate_candidates.py candidate-forty.html candidate-story.html`
-   Include `candidate-landed.html` only for an assigned legacy three-candidate run. Do not invoke the validator one candidate at a time because hero uniqueness and exclusive-image counts are set-level checks.
+Do not invoke the validator one candidate at a time because hero uniqueness and exclusive-image counts are set-level checks.
 6. Correct any image-ledger or candidate-set validation failure before publication. If sourcing or rights evidence is incomplete, do not claim the six-image contract passed. Preserve safe work and report the exact missing image/rights evidence.
 
 The validator verifies ledger shape, rendered image-to-ledger mapping, canonical URL duplication, stable photo IDs, unique hero images, and the minimum exclusive-image count. It does not inspect remote pixels, guarantee image relevance, prove actual browser rendering, measure resolution, or provide legal advice. Record those observations separately and honestly. Known runtime image-fetch limitations may leave load/pixel/resolution evidence UNVERIFIED, but they do not waive the sourcing, rights-review, or candidate-set requirements.

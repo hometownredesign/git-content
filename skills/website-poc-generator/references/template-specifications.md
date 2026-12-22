@@ -4,15 +4,15 @@ Use the complete HTML5 UP packages bundled with this skill and the workflow's sc
 
 **Reference sources**
 
-- Complete template packages: `assets/html5up/forty/`, `assets/html5up/landed/`, and `assets/html5up/story/`. Read the selected package's `index.html`, `assets/css/main.css`, `LICENSE.txt`, and `README.txt`; inspect its matching `assets/` resources when needed. The bundled four canonical files match the workflow source bundle at the time this skill package was synchronized. `assets/html5up/SOURCE.md` records bundle provenance and synchronization details.
+- Complete template packages: `assets/html5up/forty/` and `assets/html5up/story/`. Read the selected package's `index.html`, `assets/css/main.css`, `LICENSE.txt`, and `README.txt`; inspect its matching `assets/` resources when needed. The bundled four canonical files match the workflow source bundle at the time this skill package was synchronized. `assets/html5up/SOURCE.md` records bundle provenance and synchronization details.
 - Fixed fallback URLs and category mappings: `references/fallback-image-pools.json`; do not reconstruct these from memory.
 - When GitHub integration exposes `hometownredesign/git-content`, normally on ref `chatgpt-worker`, use it to compare the current `.github/workflows/chatgpt-website.yml`, `chatgpt_automation/scripts/template_scaffolds.py`, `palette.py`, `prepare_candidate_context.py`, `fetch_source_facts.py`, `website_chunks.py`, `site_quality.py`, `browser_qa.py`, repair scripts, `package_website_poc.py`, and `skills/website-poc-generator/evidence.schema.json`. Record the actual ref/commit. GitHub source access is for reading and comparison; it does not execute these scripts. Do not claim a script ran merely because its source was read. The slot signatures and palette table below are the self-contained fallback when repo access is unavailable.
-- The official reference/demo/license URLs in the workflow manifest are: Forty `https://html5up.net/forty`, Landed `https://html5up.net/landed`, Story `https://html5up.net/story`; demos are under `https://html5up.net/uploads/demos/<slug>/`, and the license reference is `https://html5up.net/license`.
+- The official reference/demo/license URLs in the workflow manifest are: Forty `https://html5up.net/forty` and Story `https://html5up.net/story`; demos are under `https://html5up.net/uploads/demos/<slug>/`, and the license reference is `https://html5up.net/license`.
 - The bundled template demo imagery and scripts are reference materials. Do not carry demo filler text, demo images, or template JavaScript into a generated business page unless its content and use are independently appropriate and validated. Generated pages must follow this skill's dependency and interaction limits.
 
 **Candidate-to-template assignment and selection**
 
-Create exactly one candidate for each supported scaffold, in this stable slot order: slot 1 = Forty, slot 2 = Landed, slot 3 = Story. If an upstream design plan is supplied, validate that it contains exactly these three supported template references (one each) using their `template_url` values. If the plan is absent, incomplete, duplicated, or contains an unsupported template, use the complete supported set in the stable order; do not silently replace a supported template. Choose the business-fit notes and section content from the verified source brief, but do not change the assigned template signature. Record the selected slot, template name/slug, official reference URL, demo URL, signature ID, and palette in the design/evidence report.
+Create exactly two candidates: slot 1 = Forty and slot 3 = Story. Reject any upstream design plan that requests Landed or another unsupported template. Record each selected slot, template name/slug, official reference URL, demo URL, signature ID, and palette in the design/evidence report.
 
 **Exact source-backed layout signatures**
 
@@ -24,12 +24,6 @@ Use these signatures as minimum structural and rendered-layout requirements. Pre
    - Preserve a two-column desktop grid of at least three article tiles, with copy overlaid on their visual regions; use the `.tiles`, `.tiles article`, `.tiles article header`, and `.tiles article .image` patterns. Use source or approved fallback photos when suitable images are available; otherwise make the visual regions intentional CSS/color panels without fake image elements. Follow the tile grid with a separate text/story section and a contact band. The shared hero must remain full-screen, but may use a CSS/color treatment when no suitable photo is available; it does not replace the tile-grid signature.
    - Source CSS selectors used by the scaffold: `.tiles`, `.tiles article`, `.tiles article header`, `.tiles article .image`.
 
-2. **Landed — slot 2; signature ID `landed-alternating-spotlights`.**
-   - Source marker tags: `id="one" class="spotlight style1 bottom"`, `id="two" class="spotlight style2 right"`, `id="three" class="spotlight style3 left"`, and `id="four" class="wrapper style1 special fade-up"`.
-   - Source sequence: `<section id="banner">` → spotlight `#one` (`style1 bottom`) → spotlight `#two` (`style2 right`) → spotlight `#three` (`style3 left`) → `#four.wrapper.style1.special.fade-up` → `#five.wrapper.style2.special.fade` → footer.
-   - Preserve at least three substantial, wide split feature bands with image and copy columns, alternating image sides left/right/left (or the reverse), followed by a compact feature grid and a distinct contact band. Keep the `.spotlight`, `.spotlight .content`, `.spotlight .image`, `.style1/.style2/.style3`, `.left/.right`, and `.wrapper` patterns. A stack of generic cards is not equivalent.
-   - The `#five.wrapper.style2.special.fade` is the contact band. Avoid nesting a second horizontally padded `.section-pad` section inside it: that applies the template wrapper gutters twice and can squeeze the contact form. Keep one horizontal gutter per viewport edge while preserving the `#five` signature.
-   - Source CSS selectors used by the scaffold: `.spotlight`, `.spotlight .content`, `.spotlight .image`, `.wrapper`.
 
 3. **Story — slot 3; signature ID `story-fullbleed-divided-panels-gallery`.**
    - Source marker tags: `id="wrapper" class="divided"`, a `banner style1 orient-left content-align-left image-position-right fullscreen`, a `spotlight style1 orient-right`, a `gallery style2 medium`, and an `items style1 medium` component.
@@ -41,17 +35,17 @@ Use these signatures as minimum structural and rendered-layout requirements. Pre
 
 Apply the palette assigned to the candidate slot, not a palette chosen ad hoc for the business. Define these nine CSS custom properties in `:root` and use them throughout the page:
 
-| Token | Forty · slot 1 | Landed · slot 2 | Story · slot 3 |
+| Token | Forty · slot 1 | Story · slot 3 |
 |---|---|---|---|
-| `--ink` | `#202b29` | `#202b29` | `#242628` |
-| `--ink-soft` | `#52615c` | `#52615c` | `#5d6062` |
-| `--paper` | `#f4f6f1` | `#f4f6f1` | `#f3f4f3` |
-| `--surface` | `#ffffff` | `#ffffff` | `#ffffff` |
-| `--accent` | `#285144` | `#285144` | `#45484b` |
-| `--accent-dark` | `#1a352d` | `#1a352d` | `#252729` |
-| `--accent-soft` | `#adc0a7` | `#adc0a7` | `#d6d8d8` |
-| `--accent-warm` | `#795f25` | `#795f25` | `#86543f` |
-| `--line` | `#d3ddd4` | `#d3ddd4` | `#d3d5d5` |
+| `--ink` | `#202b29` | `#242628` |
+| `--ink-soft` | `#52615c` | `#5d6062` |
+| `--paper` | `#f4f6f1` | `#f3f4f3` |
+| `--surface` | `#ffffff` | `#ffffff` |
+| `--accent` | `#285144` | `#45484b` |
+| `--accent-dark` | `#1a352d` | `#252729` |
+| `--accent-soft` | `#adc0a7` | `#d6d8d8` |
+| `--accent-warm` | `#795f25` | `#86543f` |
+| `--line` | `#d3ddd4` | `#d3d5d5` |
 
 Normalize recognized template color-variable aliases to these tokens rather than allowing the original template's color names to bypass the assigned palette. The workflow's `palette.py` aliases include text/foreground → `ink`; muted/text-muted → `ink-soft`; background/bg → `paper`; cream → `surface`; olive/forest/brand/primary → `accent`; olive-dark/forest-dark/brand-dark/primary-dark → `accent-dark`; sage/sand/tint → `accent-soft`; copper/rust/brass → `accent-warm`; and border → `line` (including the corresponding `color-*` aliases defined in that script).
 

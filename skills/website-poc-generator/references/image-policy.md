@@ -61,7 +61,7 @@ Every ledger photograph must be rendered by an `<img>` with matching `data-image
 
 Run the validator once with the entire candidate set, not one file at a time:
 `python website-poc-generator/validate_candidates.py candidate-forty.html candidate-story.html`
-Add `candidate-landed.html` only for an assigned legacy three-candidate set. The validator checks six or more ledger assets per candidate, unique IDs and canonical URLs within each candidate, rendered use and URL-to-ledger matching, exactly one marked hero, different heroes across candidates, and at least three exclusive photos per candidate. It also checks stock photo-page/terms/creator/rights fields. A validator PASS is structural and provenance-metadata validation; it does not claim remote pixels loaded, image relevance was visually confirmed, resolution was measured, or legal advice was provided.
+The validator checks six or more ledger assets per candidate, unique IDs and canonical URLs within each candidate, rendered use and URL-to-ledger matching, exactly one marked hero, different heroes across candidates, and at least three exclusive photos per candidate. It also checks stock photo-page/terms/creator/rights fields. A validator PASS is structural and provenance-metadata validation; it does not claim remote pixels loaded, image relevance was visually confirmed, resolution was measured, or legal advice was provided.
 
 For cross-host duplicate photographs, retain the same stable `image_id` from the source photo page even if the CDN URL differs. When the source provides no stable ID, use the canonical asset URL and do not claim cross-host visual deduplication was verified. If duplicate identity cannot be resolved, mark it unverified and do not count it toward the three-exclusive minimum.
 

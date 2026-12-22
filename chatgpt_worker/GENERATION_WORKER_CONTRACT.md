@@ -15,7 +15,7 @@ logic, or interruption-recovery steps.
 
 ## Candidate-set transition
 
-Landed is being phased out. New jobs contain Forty and Story only. Landed remains an optional third candidate for legacy assignments. The only valid sets are Forty + Story and Forty + Landed + Story. Generate, recover, QA, publish, and validate exactly the candidates present in the live assignment; do not require or synthesize Landed when absent.
+Every job contains exactly two candidates: Forty (slot 1) and Story (slot 3). Landed is retired and unsupported. Generate, recover, QA, publish, and validate only Forty and Story; reject stale assignments that request Landed or any third candidate.
 
 ## Document authority
 
@@ -45,7 +45,7 @@ pointers or high-level sequence elsewhere.
    Missing local files are not proof of missing remote candidates. Generate only
    slots proven absent from both verified local storage and the complete remote
    tree; preserve every existing candidate blob identity.
-6. Generate only genuinely missing Forty or Story slots, plus Landed only when it is present in the assignment using the
+6. Generate only genuinely missing Forty or Story slots, using the
    generator skill, then QA all final candidate bytes (including recovered
    candidates).
 7. Run available native QA against the exact final candidate bytes and make
