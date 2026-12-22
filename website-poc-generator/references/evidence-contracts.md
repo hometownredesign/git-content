@@ -19,7 +19,7 @@ publication input and is never uploaded.
 
 ### Four-file checkpoint publication
 
-For queue work, publish the complete delivery set together to the assigned private results path in repository `hometownredesignsites/git-content-private`, branch `chatgpt-worker`:
+For queue work, publish the complete delivery set together to the assigned private results path in repository `hometownredesign/git-content-private`, branch `chatgpt-worker`:
 
 `results/<result_slug>/run-<job-id>-lock-<lock-id>/`
 

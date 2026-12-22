@@ -10,7 +10,7 @@ description: Generate two standard source-grounded standalone HTML website proof
 At the start of every queued production invocation, before reading the inbox,
 checking or acquiring a lock, creating a run directory, researching, or
 generating anything, resolve the current commit at
-`hometownredesignsites/git-content:chatgpt-worker` exactly once. Fetch the
+`hometownredesign/git-content:chatgpt-worker` exactly once. Fetch the
 following complete instruction set pinned to that same commit:
 
 - `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md` (scheduled entrypoint)
@@ -382,7 +382,7 @@ blocked, or remain unverified.
 For a terminal `BLOCKED` or `FAIL` outcome caused by a delivery blocker,
 make one bounded, best-effort attempt to write a failure-event JSON record to
 the private
-`hometownredesignsites/git-content-private` repository on branch
+`hometownredesign/git-content-private` repository on branch
 `chatgpt-worker`:
 
 `private_automation/queue/generation/failure-events/<job-id>/<occurred-at>-<event-id>.json`
@@ -419,7 +419,7 @@ Each event should be valid UTF-8 JSON with at least this schema:
     "result_path": "<private result path or null>"
   },
   "source": {
-    "repository": "hometownredesignsites/git-content",
+    "repository": "hometownredesign/git-content",
     "branch": "chatgpt-worker",
     "commit": "<worker instruction/source commit when known>"
   }
@@ -761,7 +761,7 @@ The worker generates native-qa.json locally after QA and validates its schema,
 job/lock identity, candidate references, exact candidate byte counts and
 SHA-256 values, delivery-safety checks, and improvement_log. It publishes
 candidate-forty.html and candidate-story.html plus native-qa.json together; include candidate-landed.html only when assigned in one tree/commit in the assigned private results
-directory on `hometownredesignsites/git-content-private:chatgpt-worker`.
+directory on `hometownredesign/git-content-private:chatgpt-worker`.
 Never publish worker deliverables or verifier evidence to a private `temp` branch. The verifier keeps its evidence package in the Actions workspace and uploads it as a seven-day GitHub Actions artifact.
 Verify all returned blob IDs; require exact read-back bytes for every submitted
 HTML file and semantic JSON read-back for `native-qa.json` before sending the nonce.
@@ -814,7 +814,7 @@ customer report, or worker-authored approximation is not a substitute.
 ### Refresh the executable contract
 
 Using the authenticated GitHub connector, fetch these exact files from the
-same current chatgpt-worker branch head in hometownredesignsites/git-content:
+same current chatgpt-worker branch head in hometownredesign/git-content:
 
 - chatgpt_worker/qa_compat.py
 - chatgpt_worker/scripts/build_evidence_artifact.py

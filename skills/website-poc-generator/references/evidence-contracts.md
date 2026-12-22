@@ -85,7 +85,7 @@ existing blob; preserve the checkpoint and report the exact failed operation.
 
 ### Candidate-and-QA checkpoint publication
 
-For queue work, publish the complete delivery set together to the assigned private results path in repository `hometownredesignsites/git-content-private`, branch `chatgpt-worker`:
+For queue work, publish the complete delivery set together to the assigned private results path in repository `hometownredesign/git-content-private`, branch `chatgpt-worker`:
 
 `results/<result_slug>/run-<job-id>-lock-<lock-id>/`
 
@@ -346,7 +346,7 @@ candidates or change unrelated QA findings.
 ### Pin and stage the current verifier
 
 Fetch the four verifier source files from one current chatgpt-worker branch head in
-hometownredesignsites/git-content using the authenticated GitHub connector:
+hometownredesign/git-content using the authenticated GitHub connector:
 
 - chatgpt_worker/qa_compat.py
 - chatgpt_worker/scripts/build_evidence_artifact.py
