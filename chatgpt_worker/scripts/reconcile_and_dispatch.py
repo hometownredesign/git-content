@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 
 from chatgpt_worker.git_store import GitJobStore  # noqa: E402
 
-PRIVATE_REPOSITORY = "https://github.com/hometownredesignsites/git-content-private.git"
+PRIVATE_REPOSITORY = "https://github.com/hometownredesign/git-content-private.git"
 PRIVATE_BRANCH = "chatgpt-worker"
 
 

@@ -32,7 +32,7 @@ jobs:
       - name: Check out private generation queue
         uses: actions/checkout@v5
         with:
-          repository: hometownredesignsites/git-content-private
+          repository: hometownredesign/git-content-private
           ref: chatgpt-worker
           path: private-worker
           token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}

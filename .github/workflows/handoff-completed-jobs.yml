@@ -35,7 +35,7 @@ jobs:
       - name: Check out the private generation queue
         uses: actions/checkout@v5
         with:
-          repository: hometownredesignsites/git-content-private
+          repository: hometownredesign/git-content-private
           ref: chatgpt-worker
           path: private-worker
           token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
@@ -44,7 +44,7 @@ jobs:
       - name: Check out the content-post batch inbox
         uses: actions/checkout@v5
         with:
-          repository: hometownredesignsites/content-post
+          repository: hometownredesign/content-post
           ref: main
           path: content-post
           token: ${{ secrets.CONTENT_POST_DISPATCH_TOKEN }}

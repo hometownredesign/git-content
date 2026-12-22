@@ -71,7 +71,7 @@ def main() -> int:
     parser.add_argument("--artifact-url", required=True)
     parser.add_argument("--artifact-created-at", required=True)
     parser.add_argument("--artifact-expires-at", required=True)
-    parser.add_argument("--repository-url", default="https://github.com/hometownredesignsites/git-content-private.git")
+    parser.add_argument("--repository-url", default="https://github.com/hometownredesign/git-content-private.git")
     parser.add_argument("--branch", default="chatgpt-worker")
     args = parser.parse_args()
     try:
