@@ -649,10 +649,12 @@
                 "type": "string"
               },
               "slot": {
-                "type": "integer"
+                "type": "integer",
+                "enum": [1, 3]
               },
               "template": {
-                "type": "string"
+                "type": "string",
+                "enum": ["Forty", "Story"]
               },
               "signature_id": {
                 "type": "string"
@@ -740,10 +742,12 @@
           "type": "string"
         },
         "slot": {
-          "type": "integer"
+          "type": "integer",
+          "enum": [1, 3]
         },
         "template": {
-          "type": "string"
+          "type": "string",
+          "enum": ["Forty", "Story"]
         },
         "template_signature_id": {
           "type": "string"
@@ -2172,7 +2176,6 @@
                 "type": "integer",
                 "enum": [
                   1,
-                  2,
                   3
                 ]
               },
@@ -2320,7 +2323,6 @@
             "type": "integer",
             "enum": [
               1,
-              2,
               3
             ]
           },
