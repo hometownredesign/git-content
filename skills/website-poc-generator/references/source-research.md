@@ -60,15 +60,15 @@ truthfulness standard.
    This uncertainty is a source-fidelity limitation, not a generation blocker.
 7. **Handle imagery independently.** Prefer business-owned imagery when its
    provenance is clear. If the source site does not provide six suitable images
-   for each candidate, search Pexels and Unsplash for relevant commercial-use
-   photographs; open the photo page and the applicable license/terms, and record
-   the evidence before use. A publicly reachable image URL is not proof of a
-   license. Give each candidate a unique hero and at least three
-   candidate-exclusive images; do not reuse one stock selection across
-   candidates to meet the exclusive-image minimum. If licensing or relevance
-   cannot be established, do not use that asset or silently substitute an
-   image-free CSS treatment; record the exact image shortfall and continue only
-   under the image-policy exception procedure.
+   for each candidate, use relevant photographs from Pexels or Unsplash for
+   missing subjects. The project accepts the providers' standard free-use
+   license at the platform level; do not perform per-photo license research or
+   make license-page review a delivery gate. Record the photo page, asset URL,
+   provider, and displayed creator when available. Give each candidate a unique
+   hero and at least three candidate-exclusive images; do not reuse one stock
+   selection across candidates to meet the exclusive-image minimum. If no
+   suitable image is available after trying both providers, record the actual
+   image shortfall; licensing research is never the reason to stop.
 8. **Report the limitation accurately.** Set source coverage and any
    unavailable contact/form/image checks to UNVERIFIED or PARTIAL as the
    schema permits. Explain the inaccessible primary site, secondary sources
@@ -93,7 +93,7 @@ Image sourcing is a separate, explicit research pass; the fixed category-pool pr
 
 1. Extract and record business-site image URLs, source page/section, alt text, and stable media identity. Prefer original project, product, service, staff, facility, and gallery photography that is genuinely relevant.
 2. For every remaining slot, search Pexels first and Unsplash second. Search for the exact subject needed by the section, not merely a broad business category. Use separate queries for hero and supporting imagery where possible. Example query pattern: `<business category> <specific service or subject> editorial photography`; `<equipment/material/process> commercial photography`; `<product or environment> wide horizontal photo`.
-3. Open the individual photo page for every selected stock image. Confirm the creator, actual subject, image page ID, available download/asset URL, and applicable commercial-use terms. Do not rely on search snippets, image-CDN URLs, or a platform homepage as license evidence. Do not invent creators or infer that a search result is licensed.
-4. Record the search query, individual photo page, exact asset URL, stable photo ID, creator, terms URL, license summary, attribution requirement, alt text, and intended section in the HTML image ledger. If a term or creator cannot be verified, do not mark the asset rights-cleared or count it toward a complete six-image set.
+3. Open the individual photo page for each selected stock image only to capture its identity, creator when displayed, and exact asset URL. Use the provider's standard free-use license under the project workflow assumption; do not open or review license/terms pages, and do not make this research a blocker. Do not invent creators or image IDs.
+4. Record the search query, individual photo page, exact asset URL, stable photo ID, creator when displayed (otherwise `not credited on source page`), provider-level rights basis, alt text, and intended section in the HTML image ledger. A missing creator name or unreviewed terms page does not disqualify the image.
 5. Allocate assets to all candidates together before writing HTML. Give every candidate a different hero and at least three exclusive images, including that hero. Compare stable photo IDs and canonical URLs across the full set. Reuse a source image only when it is genuinely appropriate in each design; prefer fully distinct sets where enough suitable images exist.
-6. Do not use a fixed fallback pool to avoid the dynamic search. It is a last resort only when an individual photo page and commercial-use terms can still be verified. If no six suitable rights-supported images can be found, report the exact shortfall instead of fabricating or silently waiving the requirement.
+6. Use the fixed category pool only as a supplement when dynamic results are unavailable or unsuitable. If no six relevant photographs can be found after bounded attempts across Pexels and Unsplash, report the actual image-count shortfall. Do not report licensing research as the blocker.
