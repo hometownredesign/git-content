@@ -44,7 +44,7 @@ def png_bytes(width: int, height: int) -> bytes:
     )
 
 
-def make_package(root: Path, slots: tuple[int, ...] = (1, 2, 3)) -> None:
+def make_package(root: Path, slots: tuple[int, ...] = (1, 3)) -> None:
     evidence = root / "evidence"
     evidence.mkdir(parents=True)
     base = {"schema_version": "1.0", "run_id": "fixture-run", "created_at": NOW}
@@ -54,7 +54,7 @@ def make_package(root: Path, slots: tuple[int, ...] = (1, 2, 3)) -> None:
     attempts = []
     assignments = []
 
-    slot_map = {1: ("forty", "Forty"), 2: ("landed", "Landed"), 3: ("story", "Story")}
+    slot_map = {1: ("forty", "Forty"), 3: ("story", "Story")}
     for slot in slots:
         slug, template = slot_map[slot]
         candidate_id = f"{slug}-attempt-1"
@@ -335,7 +335,7 @@ class ValidateEvidenceTests(unittest.TestCase):
             ledger["terminal_status"] = "PARTIAL"
             ledger["continuation"] = {
                 "eligible": False,
-                "reason": "All three delivery slots are verified; quality improvements deferred.",
+                "reason": "Both delivery slots are verified; quality improvements deferred.",
             }
             ledger["attempts"][2].update({
                 "status": "PARTIAL",
@@ -625,14 +625,14 @@ class ValidateEvidenceTests(unittest.TestCase):
             "schema_version": "1.0", "record_type": "run", "run_id": "workflow-fixture",
             "execution_mode": "workflow", "runtime_profile": "workflow",
             "created_at": NOW, "output_root": "results/run", "source_url": "https://example.test",
-            "candidate_ids": ["forty", "landed", "story"],
+            "candidate_ids": ["forty", "story"],
             "deliverables": {
                 f"candidate-{slug}.html": {
                     "path": f"candidate-{slug}.html", "bytes": 1, "sha256": digest,
                     "qa_html_sha256": digest, "package_status": "PASS", "delivery_status": "VERIFIED",
                     "candidate_id": f"{slug}-attempt-1",
                 }
-                for slug in ("forty", "landed", "story")
+                for slug in ("forty", "story")
             },
             "evidence_index": "evidence/run.json", "tool_availability": {},
             "failure_summary": "", "status": "PASS",
@@ -640,10 +640,10 @@ class ValidateEvidenceTests(unittest.TestCase):
         ledger = {
             "schema_version": "1.0", "record_type": "candidate_ledger",
             "run_id": "workflow-fixture", "created_at": NOW, "candidate_id": None,
-            "execution_mode": "workflow", "target_passing_slots": 3,
+            "execution_mode": "workflow", "target_passing_slots": 2,
             "initial_attempt_limit": 12, "continuation_attempt_limit": 12,
             "max_total_attempts": 24, "attempts_used": 24, "batch_attempts": [12, 12],
-            "passing_count": 3, "passing_slots": [], "missing_slots": [],
+            "passing_count": 2, "passing_slots": [], "missing_slots": [],
             "continuation": {"eligible": False, "reason": "Complete."},
             "terminal_status": "PASS", "attempts": [],
         }

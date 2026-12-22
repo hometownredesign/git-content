@@ -19,7 +19,7 @@ SAFETY_IDS = (
     "truthful_source_grounded_content", "safe_core_contact_actions",
     "no_unsupported_forms_or_file_uploads", "standalone_html_document_integrity",
 )
-SLOTS = (("forty", "Forty"), ("landed", "Landed"), ("story", "Story"))
+SLOTS = (("forty", "Forty"), ("story", "Story"))
 VIEWPORTS = {
     "desktop": ("1440x900", 1440, 900, 700.0),
     "tablet": ("768x900", 768, 900, 650.0),
@@ -168,7 +168,7 @@ class QACompatibilityTests(unittest.TestCase):
         normalize_current_report(report)
         self.assertEqual(report["delivery_status"], "VERIFIED")
         for candidate in report["candidate_results"]:
-            self.assertIn(candidate["template"], {"Forty", "Landed", "Story"})
+            self.assertIn(candidate["template"], {"Forty", "Story"})
             _validate_candidate_assignment(candidate, candidate["slot_id"])
 
     def test_missing_top_level_safety_attestation_fails_closed(self):
@@ -354,11 +354,8 @@ class QACompatibilityTests(unittest.TestCase):
                 (root / candidate["filename"]).write_bytes(_html(template))
             _validate_qa(report, JOB_ID, LOCK_ID, "https://example.com/", root)
 
-    def test_builder_accepts_forty_and_story_without_landed(self):
+    def test_builder_accepts_exact_forty_and_story_set(self):
         report = _report()
-        report["candidate_results"] = [
-            item for item in report["candidate_results"] if item["slot_id"] != "Landed"
-        ]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for candidate in report["candidate_results"]:
@@ -366,9 +363,9 @@ class QACompatibilityTests(unittest.TestCase):
                 (root / candidate["filename"]).write_bytes(_html(template))
             _validate_qa(report, JOB_ID, LOCK_ID, "https://example.com/", root)
 
-    def test_queue_completion_accepts_two_or_three_candidates(self):
+    def test_queue_completion_accepts_exact_two_candidates(self):
         now = datetime.now(timezone.utc)
-        for slots in (("forty", "story"), ("forty", "landed", "story")):
+        for slots in (("forty", "story"),):
             candidates = {
                 slot: {"filename": f"candidate-{slot}.html", "delivery_status": "VERIFIED",
                        "qa_status": "PASS", "bytes": 10, "sha256": "a" * 64}
@@ -393,8 +390,8 @@ class QACompatibilityTests(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "Forty and Story"):
             complete(job, lock, now, result)
 
-    def test_handoff_assignment_accepts_two_or_three_candidate_artifacts(self):
-        for slots in (("forty", "story"), ("forty", "landed", "story")):
+    def test_handoff_assignment_accepts_only_forty_and_story(self):
+        for slots in (("forty", "story"),):
             artifacts = {}
             candidate_records = {}
             for slot in slots:
@@ -414,12 +411,11 @@ class QACompatibilityTests(unittest.TestCase):
                            "candidates": candidate_records},
             }
             assignment, files = build_assignment(job, artifacts, "123456-123456789012345678")
-            expected = {"1", "2"} if len(slots) == 2 else {"1", "2", "3"}
+            expected = {"1", "2"}
             self.assertEqual(set(assignment["candidates"]), expected)
             self.assertEqual(set(files), {f"concept-{number}.html" for number in expected})
             templates = {number: item["template_id"] for number, item in assignment["candidates"].items()}
-            self.assertEqual(templates, {"1": "forty", "2": "story"} if len(slots) == 2
-                             else {"1": "forty", "2": "landed", "3": "story"})
+            self.assertEqual(templates, {"1": "forty", "2": "story"})
 
     def test_runtime_profile_allowlist_and_template_assignment(self):
         for profile in ("chatgpt_native", "browser_github_limited"):
@@ -436,8 +432,8 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class OptionalLandedCompatibilityTests(unittest.TestCase):
-    def test_two_candidate_report_is_retained_without_synthetic_landed(self) -> None:
+class FixedCandidateSetTests(unittest.TestCase):
+    def test_two_candidate_report_is_retained_without_third_candidate(self) -> None:
         qa = {"candidate_results": [
             {"slot_id": "forty", "delivery_status": "UNVERIFIED", "checks": []},
             {"slot_id": "story", "delivery_status": "UNVERIFIED", "checks": []},
