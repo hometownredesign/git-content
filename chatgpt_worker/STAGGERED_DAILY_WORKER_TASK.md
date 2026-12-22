@@ -101,7 +101,14 @@ recurring task.
    **Retrieve private queue documentation resiliently before reading the
    assignment or lock.** Use only
    `hometownredesign/git-content-private`, branch
-   `chatgpt-worker`. First resolve that branch's current head SHA, then
+   `chatgpt-worker`. Never use the obsolete owner
+   `hometownredesignsites`; it is not the production repository and must not
+   be treated as an access target or a reason to request permission changes.
+   The three schema files are only valid at the exact `schemas/` paths listed
+   below; do not try root-level `job.schema.json`, `assignment.schema.json`,
+   or `in-progress.schema.json` paths. A failed fetch at an incorrect owner
+   or path is a configuration/path error, not evidence of missing access.
+   First resolve that branch's current head SHA, then
    inspect its recursive Git tree (or equivalent branch-pinned directory
    listing) to establish the exact required paths and blob SHAs. The required
    files are:
