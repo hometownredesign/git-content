@@ -109,7 +109,7 @@ jobs:
 
   finalize:
     needs: [discover_evidence, verify-upload]
-    if: github.event_name == 'workflow_dispatch' && inputs.finalize == true && needs.discover_evidence.outputs.has_work == 'true' && needs.verify-upload.result == 'success'
+    if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.finalize == true)) && needs.discover_evidence.outputs.has_work == 'true' && needs.verify-upload.result == 'success'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
