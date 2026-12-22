@@ -24,7 +24,7 @@ recurring task.
 1. **Refresh and verify the complete public instruction set first.** Before
    reading the private assignment, lock, or any production state—and before
    creating a run directory, researching, generating, or writing—resolve the
-   current `hometownredesignsites/git-content` branch head for
+   current `hometownredesign/git-content` branch head for
    `chatgpt-worker` exactly once. Fetch every file below from that same
    resolved commit, not from a moving branch between requests:
    - `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md` (this entrypoint)
@@ -42,15 +42,15 @@ recurring task.
    API URLs (never Web Search, public web retrieval, or an unauthenticated
    browser):
    - Resolve the branch:
-     `https://api.github.com/repos/hometownredesignsites/git-content/branches/chatgpt-worker`
+     `https://api.github.com/repos/hometownredesign/git-content/branches/chatgpt-worker`
      Read `commit.sha` and pin that exact SHA for the whole refresh.
    - Resolve the pinned commit's root tree before requesting the tree:
-     `https://api.github.com/repos/hometownredesignsites/git-content/git/commits/<commit.sha>`
+     `https://api.github.com/repos/hometownredesign/git-content/git/commits/<commit.sha>`
      Read `tree.sha` from the commit response as the expected root-tree SHA.
      The commit SHA and tree SHA are different Git object identifiers; never
      compare them to each other.
    - Retrieve the complete recursive tree using that root-tree SHA:
-     `https://api.github.com/repos/hometownredesignsites/git-content/git/trees/<tree.sha>?recursive=1`
+     `https://api.github.com/repos/hometownredesign/git-content/git/trees/<tree.sha>?recursive=1`
      Require HTTP success, response `sha` equal to the expected root-tree SHA
      from the commit metadata, and `truncated: false`. A partial tree is not
      complete. The tree response SHA must not be compared with the commit SHA.
@@ -61,7 +61,7 @@ recurring task.
      Prefer the authenticated repository file-fetch operation. If it fails
      or omits a verifiable blob SHA, use the authenticated generic `fetch`
      operation on the GitHub Contents API URL
-     `https://api.github.com/repos/hometownredesignsites/git-content/contents/<URL-encoded-path>?ref=<commit.sha>`.
+     `https://api.github.com/repos/hometownredesign/git-content/contents/<URL-encoded-path>?ref=<commit.sha>`.
      Verify the returned `path` and `sha`; decode Base64 content to exact
      bytes before parsing. A raw-content fallback may be used only through
      the authenticated connector, pinned to the same commit, and its Git blob
@@ -75,7 +75,7 @@ recurring task.
    failed URL is only a route failure. Continue with the explicit generic
    authenticated REST calls above. If the branch endpoint itself fails,
    try the authenticated Git reference endpoint
-   `https://api.github.com/repos/hometownredesignsites/git-content/git/ref/heads/chatgpt-worker`
+   `https://api.github.com/repos/hometownredesign/git-content/git/ref/heads/chatgpt-worker`
    and resolve its `object.sha` (dereference an annotated tag only when
    required by the returned object type). If the recursive tree request fails,
    retry that exact URL once; then report the actual endpoint error. Do not
@@ -100,7 +100,7 @@ recurring task.
 
    **Retrieve private queue documentation resiliently before reading the
    assignment or lock.** Use only
-   `hometownredesignsites/git-content-private`, branch
+   `hometownredesign/git-content-private`, branch
    `chatgpt-worker`. First resolve that branch's current head SHA, then
    inspect its recursive Git tree (or equivalent branch-pinned directory
    listing) to establish the exact required paths and blob SHAs. The required
@@ -116,9 +116,9 @@ recurring task.
    connector's generic fetch operation (not Web Search, public web retrieval,
    or an unauthenticated browser):
    1. GitHub Contents API:
-      `https://api.github.com/repos/hometownredesignsites/git-content-private/contents/<URL-encoded-path>?ref=<resolved-head-sha>`
+      `https://api.github.com/repos/hometownredesign/git-content-private/contents/<URL-encoded-path>?ref=<resolved-head-sha>`
    2. Raw content:
-      `https://raw.githubusercontent.com/hometownredesignsites/git-content-private/<head-sha>/<path>`
+      `https://raw.githubusercontent.com/hometownredesign/git-content-private/<head-sha>/<path>`
 
    Pin every route to the exact same resolved private branch head. Do not use
    `web.run` or a public search/retrieval route for these private files. A 404
