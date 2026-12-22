@@ -12,8 +12,8 @@ from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 LOCK_TTL = timedelta(minutes=90)
 # Stable UUIDv5 identity namespace. Keep the legacy value so restored jobs keep the same IDs.
 JOB_NAMESPACE = "https://github.com/hometownredesignsites/git-content-private/chatgpt-worker/"
-FINAL_FILES = {"forty": "candidate-forty.html", "landed": "candidate-landed.html", "story": "candidate-story.html"}
-VALID_CANDIDATE_SETS = {frozenset({"forty", "story"}), frozenset(FINAL_FILES)}
+FINAL_FILES = {"forty": "candidate-forty.html", "story": "candidate-story.html"}
+VALID_CANDIDATE_SETS = {frozenset({"forty", "story"})}
 
 
 def valid_candidate_slots(candidates: Any) -> bool:
@@ -120,7 +120,7 @@ def complete(job: dict[str, Any], lock: dict[str, Any], now: datetime,
     qa_status = result_record["qa_status"]
     candidates = result_record.get("candidates")
     if not valid_candidate_slots(candidates):
-        raise QueueConflict("Result must contain Forty and Story, with Landed optional")
+        raise QueueConflict("Result must contain exactly Forty and Story")
     for slot, candidate in candidates.items():
         filename = FINAL_FILES[slot]
         if (not isinstance(candidate, dict) or candidate.get("filename") != filename

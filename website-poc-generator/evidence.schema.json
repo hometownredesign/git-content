@@ -202,15 +202,15 @@
             "type": "string"
           },
           "minItems": 2,
-          "maxItems": 3,
+          "maxItems": 2,
           "uniqueItems": true
         },
         "deliverables": {
           "type": "object",
           "minProperties": 2,
-          "maxProperties": 3,
+          "maxProperties": 2,
           "propertyNames": {
-            "pattern": "^candidate-(forty|landed|story)\\.html$"
+            "pattern": "^candidate-(forty|story)\\.html$"
           },
           "additionalProperties": {
             "type": "object",
@@ -2013,11 +2013,8 @@
         },
         "target_passing_slots": {
           "type": "integer",
-          "description": "Target number of quality-passing slots: Forty and Story, with Landed optional.",
-          "enum": [
-            2,
-            3
-          ]
+          "description": "Exactly two quality-passing slots: Forty and Story.",
+          "const": 2
         },
         "initial_attempt_limit": {
           "type": "integer",
@@ -2064,7 +2061,6 @@
                 "type": "integer",
                 "enum": [
                   1,
-                  2,
                   3
                 ]
               },
@@ -2112,7 +2108,6 @@
             "type": "integer",
             "enum": [
               1,
-              2,
               3
             ]
           },
@@ -2185,7 +2180,6 @@
                 "type": "string",
                 "enum": [
                   "Forty",
-                  "Landed",
                   "Story"
                 ]
               },
@@ -2335,11 +2329,8 @@
         },
         "target_delivery_slots": {
           "type": "integer",
-          "description": "Required number of delivery-safe candidate slots: Forty and Story, with Landed optional.",
-          "enum": [
-            2,
-            3
-          ]
+          "description": "Exactly two delivery-safe candidate slots: Forty and Story.",
+          "const": 2
         }
       },
       "required": [

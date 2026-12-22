@@ -7,7 +7,7 @@ DELIVERY_SAFETY_CHECKS = {
     "truthful_source_grounded_content", "safe_core_contact_actions",
     "no_unsafe_forms_or_file_uploads", "standalone_html_document_integrity",
 }
-SLOT_NAMES = {"Forty": "forty", "Landed": "landed", "Story": "story"}
+SLOT_NAMES = {"Forty": "forty", "Story": "story"}
 VIEWPORT_SPECS = {
     "desktop": ("1440x900", 1440, 900, "browser_desktop_1440x900"),
     "tablet": ("768x900", 768, 900, "browser_tablet_contact_768x900"),

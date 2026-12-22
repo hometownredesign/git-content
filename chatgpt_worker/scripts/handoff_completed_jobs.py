@@ -24,17 +24,14 @@ from chatgpt_worker.queue import QueueConflict  # noqa: E402
 
 PRIVATE_REPOSITORY = "https://github.com/hometownredesign/git-content-private.git"
 PRIVATE_BRANCH = "chatgpt-worker"
-SLOTS = (("forty", "1"), ("landed", "2"), ("story", "3"))
+SLOTS = (("forty", "1"), ("story", "2"))
 
 
 def assignment_slots(artifacts: dict[str, bytes]) -> tuple[tuple[str, str], ...]:
-    """Compact new Forty/Story batches; preserve the numbered legacy trio."""
-    names = frozenset(artifacts)
-    if names == frozenset({"forty", "story"}):
-        return (("forty", "1"), ("story", "2"))
-    if names == frozenset({"forty", "landed", "story"}):
+    """Map the only supported Phase 1 candidates into content-post concepts."""
+    if frozenset(artifacts) == frozenset({"forty", "story"}):
         return SLOTS
-    raise QueueConflict("The completed job must contain Forty and Story; Landed is optional.")
+    raise QueueConflict("The completed job must contain exactly Forty and Story.")
 SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 BATCH_RE = re.compile(r"[0-9]+-[0-9]+")
 
@@ -128,7 +125,7 @@ def build_assignment(job: dict[str, Any], artifacts: dict[str, bytes], batch_id:
         if not isinstance(record, dict):
             raise ValueError("A candidate verification record is missing.")
         filename = str(record.get("filename", ""))
-        expected_filename = {"forty": "candidate-forty.html", "landed": "candidate-landed.html", "story": "candidate-story.html"}[slot]
+        expected_filename = {"forty": "candidate-forty.html", "story": "candidate-story.html"}[slot]
         payload = artifacts[slot]
         digest = hashlib.sha256(payload).hexdigest()
         if (filename != expected_filename or record.get("delivery_status") != "VERIFIED"

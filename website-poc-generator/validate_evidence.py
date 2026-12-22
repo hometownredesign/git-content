@@ -640,10 +640,10 @@ class Audit:
                     input_path, inputs_record = inputs[0]
                     slot = inputs_record.get("slot")
                     template = inputs_record.get("template")
-                    expected = {1: ("Forty", "candidate-forty.html"), 2: ("Landed", "candidate-landed.html"), 3: ("Story", "candidate-story.html")}
+                    expected = {1: ("Forty", "candidate-forty.html"), 3: ("Story", "candidate-story.html")}
                     if run.get("execution_mode") == "skill":
                         if slot not in expected:
-                            self.error(f"{self.rel(input_path)}: skill slot must be 1, 2, or 3")
+                            self.error(f"{self.rel(input_path)}: skill slot must be 1 or 3")
                         else:
                             expected_template, expected_file = expected[slot]
                             if template != expected_template:
@@ -781,8 +781,8 @@ class Audit:
                 for required_field in ("delivery_status", "delivered_count", "delivered_slots", "quality_incomplete_slots"):
                     if required_field not in ledger:
                         self.error(f"{self.rel(ledger_path)}: skill ledger is missing {required_field}")
-                if ledger.get("target_delivery_slots") not in {2, 3}:
-                    self.error(f"{self.rel(ledger_path)}: skill target_delivery_slots must be 2 or 3")
+                if ledger.get("target_delivery_slots") != 2:
+                    self.error(f"{self.rel(ledger_path)}: skill target_delivery_slots must be exactly 2")
                 expected = (3, 3, 6)
                 observed = (ledger.get("initial_attempt_limit"), ledger.get("continuation_attempt_limit"), ledger.get("max_total_attempts"))
                 if observed != expected:
@@ -840,10 +840,10 @@ class Audit:
                 self.error(f"{self.rel(ledger_path)}: duplicate quality-incomplete slots")
             expected_slots = set(delivered_slot_nums)
             if ledger.get("terminal_status") in {"PASS", "PARTIAL"} and (
-                len(expected_slots) not in {2, 3} or expected_slots not in ({1, 3}, {1, 2, 3})
+                len(expected_slots) != 2 or expected_slots != {1, 3}
                 or len(delivered_slots) != len(expected_slots)
             ):
-                self.error(f"{self.rel(ledger_path)}: terminal {ledger.get('terminal_status')} requires verified Forty and Story slots, with Landed optional")
+                self.error(f"{self.rel(ledger_path)}: terminal {ledger.get('terminal_status')} requires exactly the verified Forty and Story slots")
             if ledger.get("terminal_status") == "PASS" and (
                 set(passing_slot_nums) != expected_slots or len(passing_slots) != len(expected_slots)
             ):
@@ -870,15 +870,15 @@ class Audit:
             if run.get("execution_mode") == "skill" and run.get("runtime_profile") != "full_parity":
                 self.error("run PASS in skill mode requires runtime_profile=full_parity")
             expected_count = len(deliverables)
-            if expected_count not in {2, 3} or len(final_passes) != expected_count:
-                self.error(f"run PASS requires all submitted candidates (2 or 3); found {len(final_passes)} passing records and {expected_count} deliverables")
+            if expected_count != 2 or len(final_passes) != expected_count:
+                self.error(f"run PASS requires both submitted candidates; found {len(final_passes)} passing records and {expected_count} deliverables")
             if len(digest_by_candidate) != expected_count:
                 self.error(f"run PASS candidate digest count must match submitted deliverables; found {len(digest_by_candidate)} vs {expected_count}")
         if run.get("status") == "PARTIAL":
             if run.get("delivery_status") != "VERIFIED":
                 self.error("run PARTIAL requires delivery_status VERIFIED")
-            if len(deliverables) not in {2, 3} or len(final_deliveries) != len(deliverables):
-                self.error("run PARTIAL requires verified delivery records for every submitted candidate (Forty and Story, with Landed optional)")
+            if len(deliverables) != 2 or len(final_deliveries) != 2:
+                self.error("run PARTIAL requires verified delivery records for both submitted candidates (Forty and Story)")
             if len(ledger_records) == 1 and ledger_records[0][1].get("terminal_status") != "PARTIAL":
                 self.error("run PARTIAL requires candidate ledger terminal_status PARTIAL")
 

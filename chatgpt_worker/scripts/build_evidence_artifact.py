@@ -19,10 +19,9 @@ from chatgpt_worker.qa_compat import normalize_current_report, validate_worker_r
 
 FINAL_FILES = {
     "forty": "candidate-forty.html",
-    "landed": "candidate-landed.html",
     "story": "candidate-story.html",
 }
-TEMPLATES = {"forty": "Forty", "landed": "Landed", "story": "Story"}
+TEMPLATES = {"forty": "Forty", "story": "Story"}
 VIEWPORTS = {"desktop", "tablet", "mobile"}
 REQUIRED_CHECKS = {
     "exact_saved_bytes_and_static_requirements",
@@ -258,8 +257,8 @@ def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, 
 
 
 def _validate_candidate_image_set(image_sets: dict[str, dict[str, object]]) -> None:
-    if len(image_sets) not in (2, 3):
-        raise EvidenceError("image contract requires the complete Forty + Story candidate set, optionally Landed")
+    if set(image_sets) != {"forty", "story"}:
+        raise EvidenceError("image contract requires exactly the Forty + Story candidate set")
     values = list(image_sets.values())
     hero_ids = [str(item["hero_id"]) for item in values]
     hero_urls = [str(item["hero_url"]) for item in values]
@@ -346,8 +345,8 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
     if qa_status == "PARTIAL" and not improvement_log:
         raise EvidenceError("PARTIAL requires a non-empty improvement_log")
     records = qa.get("candidate_results")
-    if not isinstance(records, list) or len(records) not in (2, 3):
-        raise EvidenceError("candidate_results must contain Forty and Story, with Landed optional")
+    if not isinstance(records, list) or len(records) != 2:
+        raise EvidenceError("candidate_results must contain exactly Forty and Story")
     seen: set[str] = set()
     image_sets: dict[str, dict[str, object]] = {}
     for record in records:
@@ -565,9 +564,9 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                 raise EvidenceError(
                     f"{slot} has a failed viewport without a browser QA improvement_log entry"
                 )
-    allowed_sets = {frozenset({"forty", "story"}), frozenset(FINAL_FILES)}
+    allowed_sets = {frozenset({"forty", "story"})}
     if frozenset(seen) not in allowed_sets:
-        raise EvidenceError("candidate_results must contain Forty and Story, optionally Landed, exactly once")
+        raise EvidenceError("candidate_results must contain exactly Forty and Story, once each")
     if qa_status == "PASS" and any(record.get("status") != "PASS" for record in records):
         raise EvidenceError("overall PASS requires every submitted candidate result to pass")
 

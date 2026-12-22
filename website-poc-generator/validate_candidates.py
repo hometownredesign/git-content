@@ -2,7 +2,7 @@
 """Validate standalone HTML candidates for the Website POC Generator.
 
 Usage:
-  python validate_candidates.py candidate-forty.html candidate-story.html [candidate-landed.html]
+  python validate_candidates.py candidate-forty.html candidate-story.html
 
 Uses only the Python standard library. These checks are structural heuristics,
 not a substitute for browser rendering, accessibility testing, or visual QA.
@@ -404,8 +404,8 @@ def inspect_image_ledger(path: Path) -> tuple[list[str], dict | None]:
 
 def validate_candidate_image_set(paths: list[Path]) -> list[str]:
     """Validate candidate-specific uniqueness and unique hero across the submitted set."""
-    if len(paths) < 2:
-        return ["Image-set validation needs the complete candidate set (Forty + Story, optionally Landed)."]
+    if len(paths) != 2 or {path.name for path in paths} != {"candidate-forty.html", "candidate-story.html"}:
+        return ["Image-set validation requires exactly candidate-forty.html and candidate-story.html."]
     issues = []
     ledgers = []
     for path in paths:
@@ -440,8 +440,8 @@ def validate_candidate_image_set(paths: list[Path]) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    if not argv:
-        print("Usage: validate_candidates.py <candidate.html> [candidate.html ...]")
+    if len(argv) != 2 or {Path(filename).name for filename in argv} != {"candidate-forty.html", "candidate-story.html"}:
+        print("Usage: validate_candidates.py candidate-forty.html candidate-story.html")
         return 2
     failed = False
     candidate_paths = [Path(filename) for filename in argv]
