@@ -10,7 +10,8 @@ from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 
 
 LOCK_TTL = timedelta(minutes=90)
-# Stable UUIDv5 identity namespace. Keep the legacy value so restored jobs keep the same IDs.
+# Stable UUIDv5 identity namespace, not a repository URL or access target.
+# Keep this historical owner string unchanged so restored jobs retain their IDs.
 JOB_NAMESPACE = "https://github.com/hometownredesignsites/git-content-private/chatgpt-worker/"
 FINAL_FILES = {"forty": "candidate-forty.html", "story": "candidate-story.html"}
 VALID_CANDIDATE_SETS = {frozenset({"forty", "story"})}
