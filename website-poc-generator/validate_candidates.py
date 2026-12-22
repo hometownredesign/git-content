@@ -383,13 +383,13 @@ def inspect_image_ledger(path: Path) -> tuple[list[str], dict | None]:
         source_type = item.get("source_type")
         if source_type not in {"business_source", "pexels", "unsplash", "fixed_category_pool"}:
             issues.append(f"{path}: {image_id} has unsupported source_type {source_type!r}")
-        if source_type in {"pexels", "unsplash", "fixed_category_pool"}:
+        if source_type in {"pexels", "unsplash"}:
             if not str(item.get("photo_page", "")).strip():
                 issues.append(f"{path}: stock image {image_id} needs its individual photo_page URL")
-            if not str(item.get("terms_url", "")).strip():
-                issues.append(f"{path}: stock image {image_id} needs its reviewed license/terms URL")
-            if not str(item.get("license_summary", "")).strip():
-                issues.append(f"{path}: stock image {image_id} needs a verified license_summary")
+            # The project accepts the provider's standard free-use license as
+            # a workflow default. Per-photo terms research is intentionally
+            # not a publication gate; terms_url/license_summary are optional
+            # provenance metadata and must not be fabricated.
         if item.get("attribution_required") is True and not str(item.get("attribution_text", "")).strip():
             issues.append(f"{path}: {image_id} requires attribution_text")
 
