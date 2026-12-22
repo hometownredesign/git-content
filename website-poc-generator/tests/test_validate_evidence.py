@@ -287,7 +287,7 @@ class ValidateEvidenceTests(unittest.TestCase):
             make_package(root, slots=(1, 3))
             self.assertEqual([], self.run_audit(root).errors)
 
-    def test_complete_three_slot_package_passes(self) -> None:
+    def test_complete_fixed_candidate_set_passes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             make_package(root)
@@ -329,15 +329,15 @@ class ValidateEvidenceTests(unittest.TestCase):
 
             ledger_path = evidence / "candidate-ledger.json"
             ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
-            ledger["passing_slots"] = ledger["passing_slots"][:2]
-            ledger["passing_count"] = 2
+            ledger["passing_slots"] = ledger["passing_slots"][:1]
+            ledger["passing_count"] = 1
             ledger["quality_incomplete_slots"] = [3]
             ledger["terminal_status"] = "PARTIAL"
             ledger["continuation"] = {
                 "eligible": False,
                 "reason": "Both delivery slots are verified; quality improvements deferred.",
             }
-            ledger["attempts"][2].update({
+            ledger["attempts"][1].update({
                 "status": "PARTIAL",
                 "qualifies_as_pass": False,
                 "failure_summary": "Visual quality review incomplete.",
@@ -640,10 +640,10 @@ class ValidateEvidenceTests(unittest.TestCase):
         ledger = {
             "schema_version": "1.0", "record_type": "candidate_ledger",
             "run_id": "workflow-fixture", "created_at": NOW, "candidate_id": None,
-            "execution_mode": "workflow", "target_passing_slots": 2,
+            "execution_mode": "workflow", "target_passing_slots": 2, "target_delivery_slots": 2,
             "initial_attempt_limit": 12, "continuation_attempt_limit": 12,
             "max_total_attempts": 24, "attempts_used": 24, "batch_attempts": [12, 12],
-            "passing_count": 2, "passing_slots": [], "missing_slots": [],
+            "passing_count": 2, "passing_slots": [], "missing_slots": [], "quality_incomplete_slots": [],
             "continuation": {"eligible": False, "reason": "Complete."},
             "terminal_status": "PASS", "attempts": [],
         }
