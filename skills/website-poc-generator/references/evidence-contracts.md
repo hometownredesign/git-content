@@ -379,7 +379,7 @@ verifier contract requires:
   `no_unsafe_forms_or_file_uploads`, and
   `standalone_html_document_integrity`. Each object has `id` equal to
   that ID, `status: "PASS"`, and non-empty string `evidence`.
-- `candidate_results` contains exactly two or three unique records with normalized
+- `candidate_results` contains exactly two unique records with normalized
   `slot_id` values forty and story only; matching template and filename;
   `delivery_status: "VERIFIED"`; candidate `status` PASS or PARTIAL; exact
   `byte_count` and `sha256`; candidate checks; structured `quality_dimensions`;
