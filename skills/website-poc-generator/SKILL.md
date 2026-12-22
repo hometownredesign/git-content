@@ -953,6 +953,112 @@ Do not invoke the validator one candidate at a time because hero uniqueness and 
 
 The validator verifies ledger shape, rendered image-to-ledger mapping, canonical URL duplication, stable photo IDs, unique hero images, and the minimum exclusive-image count. It does not inspect remote pixels, guarantee image relevance, prove actual browser rendering, measure resolution, or provide legal advice. Record those observations separately and honestly. Known runtime image-fetch limitations may leave load/pixel/resolution evidence UNVERIFIED, but they do not waive the six-image sourcing and candidate-set requirements.
 
+## Mandatory execution-to-completion rule — no premature handoff
+
+This section is an execution requirement, not a suggestion or reporting preference.
+It applies to every authorized queued production invocation and takes
+precedence over any generic instruction to summarize progress.
+
+### Progress is not completion
+
+A successful preflight, valid lock, completed research, completed image
+ledger, saved HTML drafts, successful browser checks, or a locally generated
+QA report is an intermediate checkpoint. None authorizes the worker to end
+the invocation while a safe required phase remains. In particular, do not
+return a progress-only response saying that validation, publication,
+read-back, nonce submission, or verifier observation is still outstanding.
+
+Once the two candidates and the worker QA report are ready, the worker must
+actively execute the remaining workflow in this same invocation:
+
+1. Run the checked-in candidate-set validator once against both final
+   candidates together. Do not skip it, merely describe it, or run it one
+   candidate at a time.
+2. Complete the worker-side native-qa.json validation and all documented
+   pre-publication reconciliations. Do not run or recreate the production
+   GitHub Actions verifier locally; Actions remains the authoritative
+   executable validator.
+3. If a correctable check fails, repair the narrow affected item, rerun the
+   relevant check, and repeat the complete candidate-set validation when
+   candidate HTML or its image ledger changes. Do not abandon the run after
+   the first correctable failure.
+4. When all hard publication gates pass, publish the exact three required
+   files together in the assigned lock-scoped results directory and one
+   checkpoint commit: candidate-forty.html, candidate-story.html, and
+   native-qa.json.
+5. Read back the committed files and verify exact candidate bytes/digests,
+   QA JSON integrity and semantics, job/lock identity, and all required
+   report/evidence relationships. A successful write response alone is not
+   read-back verification.
+6. Revalidate current assignment and lock ownership/expiry immediately
+   before nonce handoff. If still authorized, submit the normal nonce once.
+7. Observe the resulting existing GitHub Actions validator/verifier and
+   finalizer outcome using the documented bounded polling/recovery procedure.
+   Report the actual terminal result; do not infer approval from nonce
+   submission or a queued/running workflow.
+
+### Retry and recovery before stopping
+
+For transient connector/API errors, timeouts, rate limits, transport
+truncation, or a failed supported retrieval route, follow the documented
+fallback and recovery procedure. Retry with bounded backoff and verify the
+resulting repository state before repeating a write. A single failed tool
+call is not proof that the phase is impossible. Never repeat a non-idempotent
+write blindly; first inspect branch/commit state and determine whether the
+write already succeeded. If one route fails, try the documented alternate
+route. If the local validator or report parser fails, inspect the actual
+error, correct the input or use the documented runtime recovery, and rerun.
+Do not invent errors, claim an attempt was made when it was not, or silently
+skip a required phase.
+
+### Hard-stop criteria are narrow and evidence-based
+
+Stop production writes only when a current contract hard gate genuinely
+prevents safe continuation, such as:
+- the assignment no longer matches the requested job;
+- the live lock is absent, belongs to another worker/job, or is expired;
+- the required repository/authentication capability remains unavailable
+  after documented recovery;
+- a required safety/integrity gate cannot be made to pass without
+  fabricating evidence or weakening the contract; or
+- the complete required image set cannot be sourced after the bounded
+  Pexels/Unsplash process.
+
+An expired or invalid lock is not permission to create or replace a lock
+unless the current invocation's explicit authorization and live contract
+allow that action. Never change assignment, schedule, queue state, or lock
+ownership merely to force completion. If authorization is lost, stop writes,
+preserve local work, and report the exact observed condition.
+
+A PARTIAL visual, functional, or experience quality result is not by itself
+a publication blocker when delivery-safety and all mandatory publication
+gates pass. Record the shortcoming accurately in native-qa.json and its
+improvement_log, then publish. UNVERIFIED remote image pixels, image loading,
+or resolution are not blockers when the required image sourcing and
+candidate-set validator pass. Do not turn optional quality observations into
+new hard gates.
+
+### Required terminal accounting
+
+Before ending any authorized queued invocation, compare the actual run state
+against this phase ledger and explicitly account for every phase:
+- assignment and live lock verified;
+- Forty and Story generated;
+- six-image set and image ledger validated;
+- candidate-set validator executed and result recorded;
+- native-qa.json worker-side validation and reconciliation passed;
+- three-file checkpoint committed, or exact hard-stop reason;
+- committed read-back verified, or exact hard-stop reason;
+- nonce submitted, or exact authorization/validation blocker;
+- Actions validator and finalizer/verifier observed, or exact still-running
+  state and documented next observation.
+
+Never describe the task as complete until the verifier confirms final
+completion. Never describe it as merely “in progress” without identifying
+the last completed phase, the next concrete operation, and the specific
+observed blocker preventing that operation. Preserve all safe work and
+continue every independent required phase that remains possible.
+
 ## Execution clarification — research must lead to production
 
 This section resolves how to apply the image policy during a live queued run. It does not weaken image counts, candidate uniqueness, delivery safety, or validator requirements.
