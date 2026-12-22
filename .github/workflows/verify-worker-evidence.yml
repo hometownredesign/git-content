@@ -7,8 +7,13 @@ on:
       - worker-evidence-ready
     paths:
       - signal.json
-      - .github/workflows/verify-worker-evidence.yml
   workflow_dispatch:
+    inputs:
+      finalize:
+        description: "Finalize the verified job and permit Phase 2 handoff after validation succeeds"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -34,7 +39,7 @@ jobs:
       - name: Check out the private generation job branch
         uses: actions/checkout@v5
         with:
-          repository: hometownredesignsites/git-content-private
+          repository: hometownredesign/git-content-private
           ref: chatgpt-worker
           path: private-worker
           token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
@@ -66,7 +71,7 @@ jobs:
       - name: Check out the discovered private generation snapshot
         uses: actions/checkout@v5
         with:
-          repository: hometownredesignsites/git-content-private
+          repository: hometownredesign/git-content-private
           ref: ${{ matrix.private_commit }}
           path: private-worker
           token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
@@ -104,7 +109,7 @@ jobs:
 
   finalize:
     needs: [discover_evidence, verify-upload]
-    if: needs.discover_evidence.outputs.has_work == 'true' && needs.verify-upload.result == 'success'
+    if: github.event_name == 'workflow_dispatch' && inputs.finalize == true && needs.discover_evidence.outputs.has_work == 'true' && needs.verify-upload.result == 'success'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -126,7 +131,7 @@ jobs:
       - name: Check out the private generation branch for fresh finalization checks
         uses: actions/checkout@v5
         with:
-          repository: hometownredesignsites/git-content-private
+          repository: hometownredesign/git-content-private
           ref: chatgpt-worker
           path: private-worker
           token: ${{ secrets.PRIVATE_RESULTS_TOKEN }}
