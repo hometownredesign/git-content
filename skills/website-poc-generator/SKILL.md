@@ -799,32 +799,50 @@ assignment with a fresh UUID through the atomic lock update; the verifier
 removes the current lock after verified completion. Workers never clear or
 extend a lock.
 
+### Mandatory expired-lock recovery
+
+An expired lock for the still-current assigned job is a recoverable ownership
+state, not an automatic terminal blocker. During an authorized scheduled
+production invocation or explicit run/resume request:
+
+1. Re-read the live assignment and job record and verify that both still
+   identify the same job as `assigned`.
+2. Re-read and verify the current lock from the same private branch head.
+   Confirm that it is expired; do not infer expiry from a stale checkpoint.
+3. Follow `references/worker-lock-protocol.md` exactly: create fresh,
+   separate UUIDs for `worker_id` and `lock_id`, set the fixed 90-minute
+   lease, preserve the complete repository tree, and use the non-forced
+   compare-and-swap update against the observed lock.
+4. Re-read the branch and lock after the update. Continue only after
+   confirming the new lock commit is current and owned by this invocation.
+5. If the assignment changed, another unexpired lock won, the compare-and-swap
+   cannot safely complete, or tree preservation cannot be verified, stop
+   writes and report the exact observed blocker. Never force the update,
+   extend/delete the old lock, or alter the assignment or schedule.
+
+A worker that merely looks up queue state, edits task instructions, or has
+not been authorized to run must not reclaim a lock. An expired lock does not
+authorize work by itself; the invocation must also be a scheduled production
+run or an explicit user-authorized run/resume.
+
 
 Assignment-driven candidate-and-QA upload, per-file integrity verification, retry, and response handling are defined in [the evidence contract](references/evidence-contracts.md); runtime recovery is defined in [the runtime matrix](references/chatgpt-runtime-capability-matrix.md). If direct Base64 tool-argument transport truncates or cannot be passed intact, use the mandatory Files Base64 upload/read bridge; do not switch to a large UTF-8 argument, manually reconstruct payloads, or stop while this documented fallback remains. Workers must not pause, resume, disable, or reschedule the recurring automation; any automation change requires explicit user authorization.
 
-## Mandatory verifier-compatibility gate before publication
+## Verifier compatibility and report contract
 
-This is a hard pre-publication gate for every queued run. It must pass against
-the **actual current verifier implementation** before creating any candidate
-Git blob, tree, commit, or nonce. A prose checklist, cached schema, prior
-customer report, or worker-authored approximation is not a substitute.
+The production GitHub Actions validator is the sole executable authority
+for candidate/QA validation after nonce handoff. The worker must prepare a
+report that conforms to the canonical evidence contract and the documented
+accepted report shape below, but must not retrieve or stage production
+verifier implementation files as a pre-publication gate.
 
-### Refresh the executable contract
-
-Using the authenticated GitHub connector, fetch these exact files from the
-same current chatgpt-worker branch head in hometownredesign/git-content:
-
-- chatgpt_worker/qa_compat.py
-- chatgpt_worker/scripts/build_evidence_artifact.py
-- chatgpt_worker/run_paths.py
-- chatgpt_worker/test_qa_compat.py
-
-Record the branch head and each fetched blob SHA in the local checkpoint.
-Stage these files in a temporary local working directory at their exact
-repository-relative paths. Do not edit them. If any file cannot be fetched,
-the files do not share one branch head, or Python cannot import the staged
-modules, do not publish; use the documented bounded read/runtime recovery and
-report the exact blocker. Never substitute an older installed copy.
+Do not fetch, download, stage, import, execute, test, or reproduce
+`qa_compat.py`, `build_evidence_artifact.py`, `run_paths.py`, or the
+production Actions compatibility test suite. Do not create a local
+approximation of the production validator. Use the canonical skill,
+evidence-contract reference, and runtime reference for worker-side report
+auditing. After nonce handoff, observe the matching Actions validator and
+finalizer and use their actual diagnostics for any authorized repair.
 
 ### Build the report to the verifier's accepted input shape
 
@@ -1016,7 +1034,9 @@ skip a required phase.
 Stop production writes only when a current contract hard gate genuinely
 prevents safe continuation, such as:
 - the assignment no longer matches the requested job;
-- the live lock is absent, belongs to another worker/job, or is expired;
+- the live lock is absent and cannot be safely acquired, belongs to
+  another worker/job with an unexpired lease, or an expired same-assignment
+  lock cannot be safely reclaimed under the single-lock protocol;
 - the required repository/authentication capability remains unavailable
   after documented recovery;
 - a required safety/integrity gate cannot be made to pass without
