@@ -1007,12 +1007,10 @@ Before writing candidate HTML:
 2. For every gap, perform targeted Pexels-first and Unsplash-second searches. Open the individual photo page to capture its identity and exact asset URL. Do not open license/terms pages or investigate individual licensing; the provider's standard free-use license is accepted by this workflow. A fixed fallback pool may supplement when useful.
 3. Allocate the selected images across the Forty and Story candidates only. Each candidate receives at least six distinct photographs; every candidate has a different hero and at least three candidate-exclusive photos including its hero. Prefer fully distinct six-image sets.
 4. Add the machine-readable `IMAGE-ASSET-LEDGER` JSON comment and `data-image-id` / `data-image-role="hero"` attributes exactly as specified in the image policy. The ledger must match the rendered image elements and their exact URLs.
-5. Run the checked-in local static candidate-set validator against both final candidates immediately before publication:
-   `python website-poc-generator/validate_candidates.py candidate-forty.html candidate-story.html`
-This is a local worker-side image-ledger/set-consistency check, not the production GitHub Actions verifier. Do not invoke it one candidate at a time because hero uniqueness and exclusive-image counts are set-level checks. A run prompt that says not to run repository/Actions validators means do not execute or recreate the production Actions verifier; it does not cancel this explicitly required checked-in local validator.
-6. Correct any image-ledger or candidate-set validation failure before publication. If the six-image count or candidate differentiation is incomplete, preserve safe work and report the exact missing image count and subjects. Missing per-image licensing research is never a failure.
+5. Include the image-ledger and candidate-set integrity checks in the worker's local native QA. Inspect both final saved HTML files and their embedded IMAGE-ASSET-LEDGER records together. Verify ledger shape, exact rendered-image-to-ledger mapping, canonical URL uniqueness, stable photo IDs, at least six distinct photographs per candidate, different hero images, and at least three candidate-exclusive photographs per candidate including each candidate's hero. These are worker-side native QA checks; perform them directly as part of the existing local QA workflow.
+6. Correct any image-ledger or candidate-set finding before publication. If the six-image count or candidate differentiation is incomplete, preserve safe work and report the exact missing image count and subjects. Missing per-image licensing research is never a failure.
 
-The validator verifies ledger shape, rendered image-to-ledger mapping, canonical URL duplication, stable photo IDs, unique hero images, and the minimum exclusive-image count. It does not inspect remote pixels, guarantee image relevance, prove actual browser rendering, measure resolution, or provide legal advice. Record those observations separately and honestly. Known runtime image-fetch limitations may leave load/pixel/resolution evidence UNVERIFIED, but they do not waive the six-image sourcing and candidate-set requirements.
+Do not retrieve, stage, transfer, import, or execute `website-poc-generator/validate_candidates.py` as a separate publication prerequisite. Do not retrieve or execute the GitHub Actions validator locally. The authoritative post-submission validator runs in GitHub Actions after the evidence-ready nonce. Local native QA must still perform and record the image-ledger and candidate-set checks listed above; removing the script-execution prerequisite does not waive those checks. Local QA does not inspect remote pixels, guarantee image relevance, prove actual browser rendering beyond the checks actually run, measure resolution, or provide legal advice. Record those observations separately and honestly. Known runtime image-fetch limitations may leave load/pixel/resolution evidence UNVERIFIED, but they do not waive the six-image sourcing and candidate-set requirements.
 
 ## Mandatory execution-to-completion rule — no premature handoff
 
@@ -1032,17 +1030,18 @@ read-back, nonce submission, or verifier observation is still outstanding.
 Once the two candidates and the worker QA report are ready, the worker must
 actively execute the remaining workflow in this same invocation:
 
-1. Run the checked-in candidate-set validator once against both final
-   candidates together. Do not skip it, merely describe it, or run it one
-   candidate at a time.
-2. Complete the worker-side native-qa.json validation and all documented
-   pre-publication reconciliations. Do not run or recreate the production
-   GitHub Actions verifier locally; Actions remains the authoritative
-   executable validator.
-3. If a correctable check fails, repair the narrow affected item, rerun the
-   relevant check, and repeat the complete candidate-set validation when
-   candidate HTML or its image ledger changes. Do not abandon the run after
-   the first correctable failure.
+1. Complete local native QA against both final candidates, including the
+   documented browser, interaction, image-ledger, candidate-set, and saved-
+   byte checks. Do not retrieve or execute the GitHub Actions validator
+   locally, and do not make execution of a checked-in validator script a
+   separate publication gate.
+2. Complete worker-side native-qa.json validation and all documented
+   pre-publication reconciliations. The worker owns local QA and report
+   integrity; GitHub Actions owns authoritative post-submission validation.
+3. If a correctable local QA or report check fails, repair only the affected
+   HTML or QA item, rerun the relevant local checks, and refresh candidate
+   digests whenever HTML changes. Do not abandon the run after the first
+   correctable failure.
 4. When all hard publication gates pass, publish the exact three required
    files together in the assigned lock-scoped results directory and one
    checkpoint commit: candidate-forty.html, candidate-story.html, and
@@ -1052,11 +1051,18 @@ actively execute the remaining workflow in this same invocation:
    report/evidence relationships. A successful write response alone is not
    read-back verification.
 6. Revalidate current assignment and lock ownership/expiry immediately
-   before nonce handoff. If still authorized, submit the normal nonce once.
-7. Observe the resulting existing GitHub Actions validator/verifier and
-   finalizer outcome using the documented bounded polling/recovery procedure.
-   Report the actual terminal result; do not infer approval from nonce
-   submission or a queued/running workflow.
+   before nonce handoff. If still authorized, submit the evidence-ready
+   nonce. This is the trigger for the GitHub Actions validator; do not wait
+   for a separate local execution of that validator.
+7. Observe the GitHub Actions validator and finalizer outcome using the
+   documented bounded polling/recovery procedure. If Actions passes and the
+   finalizer confirms completion, the worker job is complete. If Actions
+   fails, inspect its actual logs and artifacts, identify the specific
+   defect, correct only the affected HTML or QA report, republish the
+   complete three-file checkpoint, verify read-back, send a fresh nonce,
+   and monitor the next run. Repeat the bounded repair cycle until success
+   or a genuine hard stop. Report actual terminal results; never infer
+   approval from nonce submission or a queued/running workflow.
 
 ### Retry and recovery before stopping
 
@@ -1097,9 +1103,9 @@ A PARTIAL visual, functional, or experience quality result is not by itself
 a publication blocker when delivery-safety and all mandatory publication
 gates pass. Record the shortcoming accurately in native-qa.json and its
 improvement_log, then publish. UNVERIFIED remote image pixels, image loading,
-or resolution are not blockers when the required image sourcing and
-candidate-set validator pass. Do not turn optional quality observations into
-new hard gates.
+or resolution are not blockers when the required image sourcing and local
+native-QA image-ledger/candidate-set checks pass. Do not turn optional
+quality observations into new hard gates.
 
 ### Required terminal accounting
 
@@ -1107,8 +1113,8 @@ Before ending any authorized queued invocation, compare the actual run state
 against this phase ledger and explicitly account for every phase:
 - assignment and live lock verified;
 - Forty and Story generated;
-- six-image set and image ledger validated;
-- candidate-set validator executed and result recorded;
+- six-image set and image ledger checked as part of local native QA;
+- local browser/interaction/native QA results recorded truthfully;
 - native-qa.json worker-side validation and reconciliation passed;
 - three-file checkpoint committed, or exact hard-stop reason;
 - committed read-back verified, or exact hard-stop reason;
