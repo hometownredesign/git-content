@@ -864,17 +864,28 @@ At minimum, ensure it contains:
   containing passing entries for all four canonical IDs:
   truthful_source_grounded_content, safe_core_contact_actions,
   no_unsafe_forms_or_file_uploads, and standalone_html_document_integrity.
-- Exactly two unique candidate_results: Forty and Story only. Each must identify its matching template and filename,
-  delivery_status VERIFIED, candidate status PASS or PARTIAL, exact final
-  HTML byte_count and sha256, a checks array, structured quality_dimensions,
-  a delivery_checks array, static_check_status, failures and static_errors
-  arrays, and viewports evidence. Each delivery_checks entry has a canonical
-  delivery-safety name, status PASS, and a non-empty finding. The four names
-  are truthful_source_grounded_content, safe_core_contact_actions,
-  no_unsafe_forms_or_file_uploads, and standalone_html_document_integrity.
-  Preserve actual candidate QA grade as PASS or PARTIAL; do not substitute
-  native_qa_status for candidate status. Record actual viewport names,
-  statuses, and error arrays; retain measured browser_matrix geometry.
+- Exactly two unique candidate_results: Forty and Story only. Each must
+  carry the explicit canonical `slot_id` string and matching identity:
+  - Forty: `slot_id: "forty"`, `template: "Forty"`, and
+    `filename: "candidate-forty.html"`.
+  - Story: `slot_id: "story"`, `template: "Story"`, and
+    `filename: "candidate-story.html"`.
+  Reject missing, null, empty, unexpected, or duplicate slot IDs. Do not use
+  numeric queue slot values (1 or 3), display labels, filenames, or legacy
+  aliases as substitutes for the literal normalized `slot_id`. Validate
+  both records together and require the exact two-element slot set
+  `{"forty", "story"}` before publication.
+  Each record must also have delivery_status VERIFIED, candidate status PASS
+  or PARTIAL, exact final HTML byte_count and sha256, a checks array,
+  structured quality_dimensions, a delivery_checks array, static_check_status,
+  failures and static_errors arrays, and viewports evidence. Each
+  delivery_checks entry has a canonical delivery-safety name, status PASS,
+  and a non-empty finding. The four names are truthful_source_grounded_content,
+  safe_core_contact_actions, no_unsafe_forms_or_file_uploads, and
+  standalone_html_document_integrity. Preserve actual candidate QA grade as
+  PASS or PARTIAL; do not substitute native_qa_status for candidate status.
+  Record actual viewport names, statuses, and error arrays; retain measured
+  browser_matrix geometry.
 - When static requirements actually pass, include the named
   `exact_saved_bytes_and_static_requirements` check as PASS. Include
   `failures` and `static_errors` arrays even when empty, and a valid
@@ -925,11 +936,30 @@ Before publication, perform the documented worker-side audit in
 [the evidence contract](references/evidence-contracts.md). Strictly parse
 JSON with duplicate-key rejection and verify the documented schema and
 timestamp shape, exact live job/lock identity, approved runtime profile,
-source-host match, two unique canonical candidate slots and filenames,
-exact candidate byte counts and SHA-256 digests, delivery-safety attestations
-and required literal summary phrases, template attribution, standalone
+source-host match, exactly two candidate_results with the literal
+canonical slot_id mapping (`forty` -> Forty / `candidate-forty.html`;
+`story` -> Story / `candidate-story.html`), no missing/null/empty/duplicate
+or unexpected slot IDs, exact candidate byte counts and SHA-256 digests,
+delivery-safety attestations and required literal summary phrases, exact
+template-attribution comments in the final saved HTML bytes, standalone
 HTML/no-upload requirements, truthful QA statuses, structured quality
 dimensions, and complete actionable improvement_log coverage.
+
+Also audit every final candidate's machine-readable image ledger before
+publication. For every Pexels or Unsplash record, require the exact
+`photo_page` and a non-empty `rights_basis` describing the provider-level
+workflow license assumption; retain the exact asset URL, source page, and
+creator value (or `not credited on source page`) as specified by the image
+policy. Do not require a terms URL, license-page review, or individual legal
+assessment. Reject missing required provenance fields rather than silently
+omitting them or inventing values.
+
+Run these deterministic report-field and saved-byte checks against the final
+serialized `native-qa.json` and final HTML files before the three-file
+checkpoint commit, then repeat the same checks against committed read-back.
+This is a narrow schema/contract audit, not an implementation of the
+production Actions validator. Keep Actions as the independent authority and
+do not weaken its rejection criteria to accept malformed reports.
 
 Do not fetch, stage, transfer, import, execute, or reproduce the production
 Actions verifier locally. Do not run `_validate_qa`,
@@ -947,9 +977,18 @@ ownership; then send the normal nonce once. GitHub Actions is the sole
 executable authority for authoritative validation after nonce handoff. If
 Actions rejects the checkpoint, use its actual diagnostic to correct only
 the affected report or HTML, republish the complete candidate-and-QA checkpoint,
-verify readback, and send a fresh authorized nonce. Never weaken delivery
-safety, fabricate evidence, or regenerate sound candidates to address a
-report-only defect.
+verify readback, and send a fresh authorized nonce. Treat missing or malformed
+canonical slot IDs as a worker report-contract defect: repair the report to
+the exact Forty/Story mapping above, rerun the complete local report audit,
+and preserve already verified candidate HTML when the finding is report-only.
+Treat template-attribution and required image-provenance omissions as
+pre-publication contract failures: correct the exact saved HTML comment or
+affected ledger records, then rerun the relevant deterministic checks and
+recalculate candidate digests if HTML changed. Do not resend the original
+nonce; send a fresh authorized nonce only after the repaired complete
+checkpoint has been committed and read back. Never weaken delivery safety,
+fabricate evidence, or regenerate sound candidates to address a report-only
+defect.
 
 ### Explicit same-customer retry handling
 A deliberate requeue for a customer with a completed historical job must set both retry_of_job_id to the exact completed predecessor job ID and a nonempty requeue_reason describing the quality defect or requested regeneration. The dispatcher permits that queued record despite completed-customer suppression only when the referenced predecessor exists, is completed, and has the same normalized customer key. Ordinary duplicate intake records remain suppressed. Do not copy prior HTML or QA artifacts into the retry; it is a fresh Phase 1 generation assignment.
