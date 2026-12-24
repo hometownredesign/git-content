@@ -286,6 +286,30 @@ class CandidateImageContractTests(unittest.TestCase):
         inspected = inspect_entries(entries, "pexels0", "https://example.test/")
         self.assertEqual(inspected["entries"][0]["source_type"], "pexels")
 
+    def test_stock_image_proxied_through_business_domain_keeps_third_party_credit(self):
+        entries = []
+        for index in range(6):
+            image_id = f"proxied{index}"
+            entries.append({
+                "image_id": image_id,
+                "url": f"https://www.example.test/cdn/{image_id}.jpg",
+                "source_type": "pexels",
+                "section": "hero" if index == 0 else "gallery",
+                "source_page": "https://www.example.test/gallery/",
+                "creator": "Photographer Name",
+                "attribution_text": "Photo by Photographer Name on Pexels",
+                "alt": "Stock photograph proxied by the business",
+            })
+        inspected = inspect_entries(entries, "proxied0", "https://example.test/")
+        self.assertEqual(inspected["entries"][0]["source_type"], "pexels")
+
+    def test_third_party_attribution_must_name_creator_and_provider(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = [dict(item) for item in original["entries"]]
+        entries[0]["attribution_text"] = "Pexels stock image"
+        with self.assertRaisesRegex(EvidenceError, "both"):
+            inspect_entries(entries, "a1")
+
 
 if __name__ == "__main__":
     unittest.main()
