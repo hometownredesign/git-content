@@ -27,7 +27,8 @@ def candidate(slot: str, ids: list[str], hero: str) -> dict[str, object]:
             "terms_url": "https://www.pexels.com/license/",
             "license_summary": "Commercial-use terms reviewed",
             "rights_basis": "Pexels license reviewed",
-            "attribution_required": False,
+            "attribution_required": True,
+            "attribution_text": "Photo by Photographer credited on photo page on Pexels",
             "alt": "Relevant business-category photograph",
         })
         role = ' data-image-role="hero"' if image_id == hero else ""
@@ -42,7 +43,7 @@ def candidate(slot: str, ids: list[str], hero: str) -> dict[str, object]:
     return _inspect_candidate_image_contract(source, slot)
 
 
-def inspect_entries(entries: list[dict[str, object]], hero: str):
+def inspect_entries(entries: list[dict[str, object]], hero: str, website_url: str | None = None):
     tags = []
     for entry in entries:
         role = ' data-image-role="hero"' if entry["image_id"] == hero else ""
@@ -51,7 +52,7 @@ def inspect_entries(entries: list[dict[str, object]], hero: str):
         )
     ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
     source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
-    return _inspect_candidate_image_contract(source, "forty")
+    return _inspect_candidate_image_contract(source, "forty", website_url)
 
 
 class CandidateImageContractTests(unittest.TestCase):
@@ -79,6 +80,7 @@ class CandidateImageContractTests(unittest.TestCase):
         item = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
         entries = item["entries"]
         entries[1]["terms_url"] = ""
+        entries[1]["attribution_text"] = "Photo by photographer on Pexels"
         tags = []
         for entry in entries:
             role = ' data-image-role="hero"' if entry["image_id"] == "a1" else ""
@@ -87,8 +89,9 @@ class CandidateImageContractTests(unittest.TestCase):
             )
         ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
         source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
-        with self.assertRaisesRegex(EvidenceError, "terms_url"):
-            _inspect_candidate_image_contract(source, "forty")
+        # Third-party stock needs provider credit, not separate license paperwork.
+        inspected = _inspect_candidate_image_contract(source, "forty")
+        self.assertEqual(inspected["entries"][1]["source_type"], "pexels")
 
 
     def test_missing_source_type_is_inferred_from_provider_asset_host_and_warned(self):
@@ -136,12 +139,12 @@ class CandidateImageContractTests(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, "conflicts with provider-owned URL evidence"):
             inspect_entries(entries, "a1")
 
-    def test_missing_rights_basis_remains_a_hard_failure(self):
+    def test_stock_image_does_not_require_separate_rights_basis(self):
         original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
         entries = [dict(item) for item in original["entries"]]
-        entries[0]["rights_basis"] = ""
-        with self.assertRaisesRegex(EvidenceError, "rights_basis"):
-            inspect_entries(entries, "a1")
+        entries[0].pop("rights_basis", None)
+        inspected = inspect_entries(entries, "a1")
+        self.assertEqual(inspected["entries"][0]["source_type"], "pexels")
 
     def test_fewer_than_six_images_is_rejected(self):
         with self.assertRaisesRegex(EvidenceError, "at least six"):
@@ -221,6 +224,69 @@ class CandidateImageContractTests(unittest.TestCase):
         self.assertEqual(first["alt"], "")
         self.assertTrue(first["decorative"])
         self.assertRegex(repaired, r'data-image-id="a1"[^>]*alt=""')
+
+    def test_first_party_business_domain_images_need_no_stock_rights_or_attribution(self):
+        entries = []
+        for index in range(6):
+            image_id = f"owned{index}"
+            entries.append({
+                "image_id": image_id,
+                "url": f"https://www.example.test/images/{image_id}.jpg",
+                "section": "hero" if index == 0 else "gallery",
+                "source_type": "business_source",
+                "source_page": "https://www.example.test/",
+                "alt": "Business-owned photograph",
+            })
+        inspected = inspect_entries(entries, "owned0", "https://example.test/")
+        self.assertTrue(all(item["source_type"] == "business_source" for item in inspected["entries"]))
+        self.assertTrue(all(not item["warnings"] for item in inspected["entries"]))
+
+    def test_stock_image_on_business_source_page_requires_provider_credit_only(self):
+        entries = []
+        for index in range(6):
+            image_id = f"stock{index}"
+            entries.append({
+                "image_id": image_id,
+                "url": f"https://images.pexels.com/photos/{image_id}/photo.jpg",
+                "section": "hero" if index == 0 else "gallery",
+                "source_page": "https://www.example.test/gallery/",
+                "creator": "Photographer Name",
+                "attribution_text": "Photo by Photographer Name on Pexels",
+                "alt": "Stock photograph used on business source page",
+            })
+        inspected = inspect_entries(entries, "stock0", "https://example.test/")
+        self.assertTrue(all(item["source_type"] == "pexels" for item in inspected["entries"]))
+
+    def test_stock_image_without_provider_credit_is_rejected(self):
+        entries = []
+        for index in range(6):
+            image_id = f"nocredit{index}"
+            entries.append({
+                "image_id": image_id,
+                "url": f"https://images.pexels.com/photos/{image_id}/photo.jpg",
+                "section": "hero" if index == 0 else "gallery",
+                "source_page": "https://www.example.test/gallery/",
+                "creator": "Photographer Name",
+                "alt": "Stock photograph",
+            })
+        with self.assertRaisesRegex(EvidenceError, "attribution_text"):
+            inspect_entries(entries, "nocredit0", "https://example.test/")
+
+    def test_first_party_business_domain_cannot_override_stock_asset_host(self):
+        entries = []
+        for index in range(6):
+            image_id = f"pexels{index}"
+            entries.append({
+                "image_id": image_id,
+                "url": f"https://images.pexels.com/photos/{image_id}/photo.jpg",
+                "section": "hero" if index == 0 else "gallery",
+                "source_page": "https://www.example.test/",
+                "creator": "Photographer Name",
+                "attribution_text": "Photo by Photographer Name on Pexels",
+                "alt": "Stock photograph",
+            })
+        inspected = inspect_entries(entries, "pexels0", "https://example.test/")
+        self.assertEqual(inspected["entries"][0]["source_type"], "pexels")
 
 
 if __name__ == "__main__":
