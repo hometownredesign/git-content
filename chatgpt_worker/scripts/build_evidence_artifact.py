@@ -422,6 +422,10 @@ def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: 
                 if not isinstance(item.get(field), str) or not item[field].strip():
                     raise EvidenceError(f"{slot} fixed-category image {image_id} is missing reviewed {field}")
         else:
+            # Unknown hosts are never presumed business-owned. Require an
+            # explicit rights basis until the source can be classified.
+            if not isinstance(item.get("rights_basis"), str) or not item["rights_basis"].strip():
+                raise EvidenceError(f"{slot} image {image_id} has unknown source and is missing rights_basis")
             image_warnings.append("rights_source_unclassified")
         if source_type != "business_source":
             for field in ("source_page", "creator"):
