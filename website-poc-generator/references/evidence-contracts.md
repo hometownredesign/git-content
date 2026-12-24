@@ -61,6 +61,10 @@ Before enforcing the image ledger's required-alt contract, the Actions validator
 
 The validator first verifies the original committed candidate byte count and SHA-256 against the worker report. It then stores the repaired HTML as Actions-owned `candidate-forty.html` and `candidate-story.html` artifact files; it does not rewrite the private repository or worker QA report. `candidate-remediation.json` records the source and repaired digests and each per-image repair. The manifest covers the unchanged QA report, normalized provenance, both repaired candidate copies, and remediation report. The separate finalizer verifies every manifest entry as usual.
 
+### Validator-side third-party image attribution remediation
+
+For Pexels and Unsplash assets, the Actions validator may generate a deterministic attribution string in its evidence-package copy when the provider is established from the asset host (or explicitly declared for a proxied asset) and the creator is already present in the image ledger. The generated credit is exactly "Photo by <creator> on <provider>". The validator must not invent a creator or infer a provider from a filename, image ID, or source-page domain. If creator information is missing, validation fails with a clear error. Existing attribution text must identify both the recorded creator and provider. The remediation is recorded in candidate-remediation.json and normalized image-provenance.json; committed worker candidate HTML and native-qa.json remain unchanged.
+
 ### Candidate publication failure classification
 
 For candidate publication, distinguish:
