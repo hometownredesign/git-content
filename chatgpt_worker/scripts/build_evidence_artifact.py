@@ -177,7 +177,8 @@ IMAGE_SOURCE_TYPES = {"business_source", "pexels", "unsplash", "fixed_category_p
 
 
 def _canonical_photo_url(value: str) -> str:
-    value = (value or "").strip()    parsed = urlsplit(value)
+    value = (value or "").strip()
+    parsed = urlsplit(value)
     if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
         return ""
     path = re.sub(r"/+", "/", parsed.path)
