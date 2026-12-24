@@ -6,6 +6,7 @@ import unittest
 from chatgpt_worker.scripts.build_evidence_artifact import (
     EvidenceError,
     _inspect_candidate_image_contract,
+    _repair_candidate_image_alt_text,
     _validate_candidate_image_set,
 )
 
@@ -145,6 +146,81 @@ class CandidateImageContractTests(unittest.TestCase):
     def test_fewer_than_six_images_is_rejected(self):
         with self.assertRaisesRegex(EvidenceError, "at least six"):
             candidate("forty", ["a1", "a2", "a3", "a4", "a5"], "a1")
+
+
+    def test_missing_ledger_alt_is_repaired_from_existing_rendered_alt(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = [dict(item) for item in original["entries"]]
+        entries[0].pop("alt")
+        tags = []
+        for entry in entries:
+            role = ' data-image-role="hero"' if entry["image_id"] == "a1" else ""
+            tags.append(
+                f'<img data-image-id="{entry["image_id"]}"{role} src="{entry["url"]}" alt="Existing descriptive text">'
+            )
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
+        repaired, changes = _repair_candidate_image_alt_text(source, "forty")
+        self.assertEqual(len(changes), 1)
+        self.assertIn('"alt":"Existing descriptive text"', repaired)
+        inspected = _inspect_candidate_image_contract(repaired, "forty")
+        first = next(item for item in inspected["entries"] if item["image_id"] == "a1")
+        self.assertEqual(first["alt"], "Existing descriptive text")
+
+    def test_missing_rendered_alt_is_repaired_from_existing_ledger_alt(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = [dict(item) for item in original["entries"]]
+        tags = []
+        for entry in entries:
+            role = ' data-image-role="hero"' if entry["image_id"] == "a1" else ""
+            alt = "" if entry["image_id"] == "a1" else ' alt="Relevant photograph"'
+            tags.append(
+                f'<img data-image-id="{entry["image_id"]}"{role} src="{entry["url"]}"{alt}>'
+            )
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
+        repaired, changes = _repair_candidate_image_alt_text(source, "forty")
+        self.assertEqual(len(changes), 1)
+        self.assertRegex(repaired, r'data-image-id="a1"[^>]*alt="Relevant business-category photograph"')
+        _inspect_candidate_image_contract(repaired, "forty")
+
+    def test_missing_alt_without_trustworthy_source_is_not_fabricated(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = [dict(item) for item in original["entries"]]
+        entries[0].pop("alt")
+        tags = []
+        for entry in entries:
+            role = ' data-image-role="hero"' if entry["image_id"] == "a1" else ""
+            alt = "" if entry["image_id"] == "a1" else ' alt="Relevant photograph"'
+            tags.append(
+                f'<img data-image-id="{entry["image_id"]}"{role} src="{entry["url"]}"{alt}>'
+            )
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
+        with self.assertRaisesRegex(EvidenceError, "no trustworthy alt source"):
+            _repair_candidate_image_alt_text(source, "forty")
+
+    def test_explicitly_decorative_image_gets_empty_alt(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = [dict(item) for item in original["entries"]]
+        entries[0].pop("alt")
+        tags = []
+        for entry in entries:
+            role = ' data-image-role="hero"' if entry["image_id"] == "a1" else ""
+            decorative = ' data-decorative="true"' if entry["image_id"] == "a1" else ""
+            alt = "" if entry["image_id"] == "a1" else ' alt="Relevant photograph"'
+            tags.append(
+                f'<img data-image-id="{entry["image_id"]}"{role}{decorative} src="{entry["url"]}"{alt}>'
+            )
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
+        repaired, changes = _repair_candidate_image_alt_text(source, "forty")
+        self.assertEqual(changes[0]["action"], "decorative_empty_alt")
+        inspected = _inspect_candidate_image_contract(repaired, "forty")
+        first = next(item for item in inspected["entries"] if item["image_id"] == "a1")
+        self.assertEqual(first["alt"], "")
+        self.assertTrue(first["decorative"])
+        self.assertRegex(repaired, r'data-image-id="a1"[^>]*alt=""')
 
 
 if __name__ == "__main__":
