@@ -342,7 +342,7 @@ def _repair_candidate_image_attribution(html_source: str, slot: str) -> tuple[st
     creator or infers a provider from a filename, ID, or source-page domain.
     """
     comments = re.findall(
-        r"<!--\\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\\s*(\\{[\\s\\S]*?\\})\\s*-->",
+        r"<!--\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\s*(\{[\s\S]*?\})\s*-->",
         html_source, re.IGNORECASE
     )
     if len(comments) != 1:
@@ -393,7 +393,7 @@ def _repair_candidate_image_attribution(html_source: str, slot: str) -> tuple[st
         return html_source, changes
     serialized = json.dumps(ledger, separators=(",", ":"), ensure_ascii=False)
     repaired, count = re.subn(
-        r"(<!--\\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\\s*)\\{[\\s\\S]*?\\}(\\s*-->)",
+        r"(<!--\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\s*)\{[\s\S]*?\}(\s*-->)",
         lambda match: match.group(1) + serialized + match.group(2),
         html_source,
         count=1,
