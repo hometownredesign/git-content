@@ -561,7 +561,7 @@ def _validate_candidate_image_set(image_sets: dict[str, dict[str, object]]) -> N
 
 
 def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
-                 website_url: str, run_path: Path) -> None:
+                 website_url: str, run_path: Path) -> tuple[dict[str, bytes], dict[str, dict[str, object]]]:
     normalize_current_report(qa)
     if qa.get("schema_version") != 1:
         raise EvidenceError("native-qa.json schema_version must be 1")
@@ -862,6 +862,8 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
         raise EvidenceError("candidate_results must contain exactly Forty and Story, once each")
     if qa_status == "PASS" and any(record.get("status") != "PASS" for record in records):
         raise EvidenceError("overall PASS requires every submitted candidate result to pass")
+    return repaired_candidates, image_sets
+
 
 def _iso_utc(value: datetime) -> str:
     return value.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -885,7 +887,9 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
     qa_sha256 = hashlib.sha256(qa_bytes).hexdigest()
     if qa_sha256 != expected_qa_sha256:
         raise EvidenceError("native-qa.json SHA-256 differs from the discovered private commit")
-    _validate_qa(qa, job_id, lock_id, website_url, run_path)
+    repaired_candidates, validated_image_sets = _validate_qa(
+        qa, job_id, lock_id, website_url, run_path
+    )
 
     # Keep the worker-authored QA report immutable. Emit validator-normalized
     # image provenance as a separate Actions-owned artifact file.
@@ -894,7 +898,7 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
         slot = record["slot_id"]
         filename = FINAL_FILES[slot]
         html_source = repaired_candidates[filename].decode("utf-8")
-        image_set = _inspect_candidate_image_contract(html_source, slot, website_url)
+        image_set = validated_image_sets[slot]
         image_provenance_candidates.append({
             "slot": slot, "images": image_set["entries"], "warnings": image_set["warnings"],
         })
