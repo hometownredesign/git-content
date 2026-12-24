@@ -665,7 +665,7 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
         "warning_count": len(provenance_warnings), "warnings": provenance_warnings,
         "candidates": image_provenance_candidates,
     }
-    provenance_bytes = (json.dumps(image_provenance, indent=2, ensure_ascii=False) + "\\n").encode("utf-8")
+    provenance_bytes = (json.dumps(image_provenance, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
     evidence_base = evidence_root / "evidence" / job_id / f"lock-{lock_id}"
     for directory in (evidence_root / "evidence", evidence_root / "evidence" / job_id, evidence_base):
