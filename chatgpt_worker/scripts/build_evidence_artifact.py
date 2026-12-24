@@ -367,7 +367,7 @@ def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, 
             raise EvidenceError(f"{slot} ledger image {image_id!r} is not rendered by a matching <img data-image-id> and src")
 
         # Structural/accessibility and rights declarations remain hard gates.
-        for field in ("section", "rights_basis", "alt"):
+        for field in ("section", "rights_basis"):
             if not isinstance(item.get(field), str) or not item[field].strip():
                 raise EvidenceError(f"{slot} image {image_id} is missing required {field}")
         if not isinstance(item.get("alt"), str) or (not item["alt"].strip() and item.get("decorative") is not True):
