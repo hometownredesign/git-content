@@ -487,7 +487,8 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                 f"normalizer findings: {concise}{suffix}"
             )
         raise EvidenceError("delivery_status must be VERIFIED before evidence publication; see normalized delivery-safety checks")
-    source_url = qa.get("source_url")    if not isinstance(source_url, str) or urlsplit(source_url).hostname != urlsplit(website_url).hostname:
+    source_url = qa.get("source_url")
+    if not isinstance(source_url, str) or urlsplit(source_url).hostname != urlsplit(website_url).hostname:
         raise EvidenceError("native-qa.json source_url host does not match the queued website")
     improvement_log = qa.get("improvement_log")
     if not isinstance(improvement_log, list):
