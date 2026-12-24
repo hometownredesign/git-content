@@ -198,9 +198,26 @@ def _tag_attribute(tag: str, name: str) -> str:
     return html.unescape(next((value for value in match.groups() if value is not None), "")).strip()
 
 
+def _infer_image_source_type(item: dict[str, object]) -> str | None:
+    """Infer only from provider-owned asset/page hosts; never guess from an ID."""
+    candidates = [item.get("url"), item.get("photo_page"), item.get("source_page")]
+    hosts = []
+    for value in candidates:
+        if isinstance(value, str) and value.strip():
+            host = (urlsplit(value.strip()).hostname or "").lower().rstrip(".")
+            if host:
+                hosts.append(host)
+    for host in hosts:
+        if host == "images.pexels.com" or host == "pexels.com" or host.endswith(".pexels.com"):
+            return "pexels"
+        if host == "images.unsplash.com" or host == "unsplash.com" or host.endswith(".unsplash.com"):
+            return "unsplash"
+    return None
+
+
 def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, object]:
     comments = re.findall(
-        r"<!--\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\s*(\{[\s\S]*?\})\s*-->",
+        r"<!--\\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\\s*(\\{[\\s\\S]*?\\})\\s*-->",
         html_source, re.IGNORECASE
     )
     if len(comments) != 1:
@@ -219,7 +236,7 @@ def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, 
     if len(urls) != len(entries) or any(not value for value in urls) or len(set(urls)) != len(urls):
         raise EvidenceError(f"{slot} image ledger contains invalid or duplicate canonical photo URLs")
 
-    image_tags = re.findall(r"<img\b[^>]*>", html_source, re.IGNORECASE)
+    image_tags = re.findall(r"<img\\b[^>]*>", html_source, re.IGNORECASE)
     elements: dict[str, list[dict[str, str]]] = {}
     heroes = []
     for tag in image_tags:
@@ -230,6 +247,9 @@ def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, 
             elements.setdefault(image_id, []).append({"src": src, "role": role})
         if role == "hero":
             heroes.append(image_id)
+
+    normalized_entries: list[dict[str, object]] = []
+    warnings: list[dict[str, str]] = []
     for item in entries:
         if not isinstance(item, dict):
             continue
@@ -237,23 +257,53 @@ def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, 
         url = _canonical_photo_url(str(item.get("url", "")))
         if not image_id or image_id not in elements or not any(el["src"] == url for el in elements[image_id]):
             raise EvidenceError(f"{slot} ledger image {image_id!r} is not rendered by a matching <img data-image-id> and src")
-        for field in ("section", "source_type", "source_page", "creator", "rights_basis", "alt"):
+
+        # Structural/accessibility and rights declarations remain hard gates.
+        for field in ("section", "rights_basis", "alt"):
             if not isinstance(item.get(field), str) or not item[field].strip():
-                raise EvidenceError(f"{slot} image {image_id} is missing required provenance field {field}")
-        source_type = item.get("source_type")
-        if source_type not in IMAGE_SOURCE_TYPES:
-            raise EvidenceError(f"{slot} image {image_id} has unsupported source_type {source_type!r}")
+                raise EvidenceError(f"{slot} image {image_id} is missing required {field}")
+        image_warnings: list[str] = []
+        for field in ("source_page", "creator"):
+            if not isinstance(item.get(field), str) or not item[field].strip():
+                image_warnings.append(f"missing_{field}")
+        declared_source_type = item.get("source_type")
+        source_type_status = "reported"
+        if isinstance(declared_source_type, str) and declared_source_type in IMAGE_SOURCE_TYPES:
+            source_type = declared_source_type
+        else:
+            inferred = _infer_image_source_type(item)
+            if inferred:
+                source_type = inferred
+                source_type_status = "inferred"
+                image_warnings.append("source_type_inferred_from_provider_url")
+            else:
+                source_type = "unknown"
+                source_type_status = "unknown"
+                image_warnings.append("source_type_unverified")
         if source_type in {"pexels", "unsplash", "fixed_category_pool"}:
             for field in ("photo_page", "terms_url", "license_summary"):
                 if not isinstance(item.get(field), str) or not item[field].strip():
                     raise EvidenceError(f"{slot} stock image {image_id} is missing reviewed {field}")
         if item.get("attribution_required") is True and not str(item.get("attribution_text", "")).strip():
             raise EvidenceError(f"{slot} image {image_id} requires attribution_text")
+
+        normalized = dict(item)
+        normalized["source_type"] = source_type
+        normalized_entries.append({
+            **normalized,
+            "source_type_status": source_type_status,
+            "warnings": image_warnings,
+        })
+        for warning in image_warnings:
+            warnings.append({"image_id": image_id, "code": warning})
+
     if len(heroes) != 1 or not heroes[0] or heroes[0] not in ids:
         raise EvidenceError(f"{slot} must mark exactly one rendered ledger image with data-image-role=hero")
-    hero_entry = next(item for item in entries if item["image_id"] == heroes[0])
-    return {"slot": slot, "entries": entries, "hero_id": heroes[0],
-            "hero_url": _canonical_photo_url(str(hero_entry["url"]))}
+    hero_entry = next(item for item in normalized_entries if item["image_id"] == heroes[0])
+    return {
+        "slot": slot, "entries": normalized_entries, "hero_id": heroes[0],
+        "hero_url": _canonical_photo_url(str(hero_entry["url"])), "warnings": warnings,
+    }
 
 
 def _validate_candidate_image_set(image_sets: dict[str, dict[str, object]]) -> None:
@@ -594,30 +644,63 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
         raise EvidenceError("native-qa.json SHA-256 differs from the discovered private commit")
     _validate_qa(qa, job_id, lock_id, website_url, run_path)
 
+    # Keep the worker-authored QA report immutable. Emit validator-normalized
+    # image provenance as a separate Actions-owned artifact file.
+    image_provenance_candidates = []
+    for record in qa["candidate_results"]:
+        slot = record["slot_id"]
+        html_source = (run_path / FINAL_FILES[slot]).read_bytes().decode("utf-8")
+        image_set = _inspect_candidate_image_contract(html_source, slot)
+        image_provenance_candidates.append({
+            "slot": slot, "images": image_set["entries"], "warnings": image_set["warnings"],
+        })
+    provenance_warnings = [
+        {"slot": candidate["slot"], **warning}
+        for candidate in image_provenance_candidates
+        for warning in candidate["warnings"]
+    ]
+    image_provenance = {
+        "schema_version": 1, "job_id": job_id, "lock_id": lock_id,
+        "status": "WARN" if provenance_warnings else "PASS",
+        "warning_count": len(provenance_warnings), "warnings": provenance_warnings,
+        "candidates": image_provenance_candidates,
+    }
+    provenance_bytes = (json.dumps(image_provenance, indent=2, ensure_ascii=False) + "\\n").encode("utf-8")
+
     evidence_base = evidence_root / "evidence" / job_id / f"lock-{lock_id}"
     for directory in (evidence_root / "evidence", evidence_root / "evidence" / job_id, evidence_base):
         if directory.is_symlink():
             raise EvidenceError(f"evidence directory is a symlink: {directory}")
     evidence_base.mkdir(parents=True, exist_ok=True)
     target_qa = evidence_base / "native-qa.json"
+    target_provenance = evidence_base / "image-provenance.json"
     manifest_path = evidence_base / "manifest.json"
-    if target_qa.is_symlink() or manifest_path.is_symlink():
+    if any(path.is_symlink() for path in (target_qa, target_provenance, manifest_path)):
         raise EvidenceError("existing evidence artifact path is a symlink")
-    if target_qa.exists():
-        if target_qa.is_symlink() or target_qa.read_bytes() != qa_bytes:
-            raise EvidenceError("existing temp native-qa.json differs; refusing to overwrite")
-    else:
-        target_qa.write_bytes(qa_bytes)
+    for target, payload, label in (
+        (target_qa, qa_bytes, "native-qa.json"),
+        (target_provenance, provenance_bytes, "image-provenance.json"),
+    ):
+        if target.exists():
+            if target.is_symlink() or target.read_bytes() != payload:
+                raise EvidenceError(f"existing temp {label} differs; refusing to overwrite")
+        else:
+            target.write_bytes(payload)
 
+    provenance_sha256 = hashlib.sha256(provenance_bytes).hexdigest()
+    expected_files = [
+        {"path": f"evidence/{job_id}/lock-{lock_id}/native-qa.json",
+         "byte_count": len(qa_bytes), "sha256": qa_sha256},
+        {"path": f"evidence/{job_id}/lock-{lock_id}/image-provenance.json",
+         "byte_count": len(provenance_bytes), "sha256": provenance_sha256},
+    ]
     refresh_manifest = not manifest_path.exists()
     if manifest_path.exists():
         _, manifest = _read_json(manifest_path, "existing manifest")
         entries = manifest.get("files")
         if (manifest.get("job_id") != job_id or manifest.get("lock_id") != lock_id
-                or not isinstance(entries, list) or len(entries) != 1
-                or entries[0] != {"path": f"evidence/{job_id}/lock-{lock_id}/native-qa.json",
-                                  "byte_count": len(qa_bytes), "sha256": qa_sha256}):
-            raise EvidenceError("existing manifest does not describe the exact QA report")
+                or entries != expected_files):
+            raise EvidenceError("existing manifest does not describe the exact QA and normalized image-provenance files")
         created = datetime.fromisoformat(str(manifest.get("created_at_utc", "")).replace("Z", "+00:00"))
         expires = datetime.fromisoformat(str(manifest.get("expires_at_utc", "")).replace("Z", "+00:00"))
         if expires - created != timedelta(days=7):
@@ -633,8 +716,7 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
             "lock_id": lock_id,
             "created_at_utc": _iso_utc(created),
             "expires_at_utc": _iso_utc(expires),
-            "files": [{"path": f"evidence/{job_id}/lock-{lock_id}/native-qa.json",
-                       "byte_count": len(qa_bytes), "sha256": qa_sha256}],
+            "files": expected_files,
         }
         manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
                                  encoding="utf-8", newline="\n")

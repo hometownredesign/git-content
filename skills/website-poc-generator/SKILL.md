@@ -351,7 +351,7 @@ references, delivery-safety attestations, and improvement-log completeness.
 It then generates the manifest and uploads the evidence package as a seven-day
 GitHub Actions artifact. A distinct finalizer job downloads the artifact,
 rechecks the private commit and live assignment/lock, and completes the fenced
-job. The validator does not generate or repair native-qa.json.
+job. The validator does not modify the committed native-qa.json. It may create a separate Actions-owned image-provenance.json containing normalized source-type findings and warning-level provenance gaps; see the evidence contract.
 
 While ownership is valid, keep working through safe, required phases. If the
 invocation is interrupted, preserve the checkpoint and let the next authorized
@@ -953,10 +953,13 @@ Also audit every final candidate's machine-readable image ledger before
 publication. For every Pexels or Unsplash record, require the exact
 `photo_page` and a non-empty `rights_basis` describing the provider-level
 workflow license assumption; retain the exact asset URL, source page, and
-creator value (or `not credited on source page`) as specified by the image
-policy. Do not require a terms URL, license-page review, or individual legal
-assessment. Reject missing required provenance fields rather than silently
-omitting them or inventing values.
+creator value (or `not credited on source page`) when available. Do not
+require a terms URL, license-page review, or individual legal assessment.
+Do not fabricate missing creator/source-page values. Missing creator or
+source_page is recorded as a warning; missing source_type may be inferred
+only from an allowlisted provider-owned asset/page hostname, otherwise it is
+recorded as unknown with a warning. Required stock-photo page and rights
+evidence remain hard requirements.
 
 Run these deterministic report-field and saved-byte checks against the final
 serialized `native-qa.json` and final HTML files before the three-file
@@ -985,10 +988,11 @@ verify readback, and send a fresh authorized nonce. Treat missing or malformed
 canonical slot IDs as a worker report-contract defect: repair the report to
 the exact Forty/Story mapping above, rerun the complete local report audit,
 and preserve already verified candidate HTML when the finding is report-only.
-Treat template-attribution and required image-provenance omissions as
-pre-publication contract failures: correct the exact saved HTML comment or
-affected ledger records, then rerun the relevant deterministic checks and
-recalculate candidate digests if HTML changed. Do not resend the original
+Treat template-attribution omissions and missing rights/licensing evidence
+as pre-publication contract failures. Image-provenance completeness gaps
+(source_type, creator, or source_page) are warnings handled by the Actions
+validator's separate normalized image-provenance artifact; do not block an
+otherwise safe checkpoint or fabricate metadata to satisfy the warning. Do not resend the original
 nonce; send a fresh authorized nonce only after the repaired complete
 checkpoint has been committed and read back. Never weaken delivery safety,
 fabricate evidence, or regenerate sound candidates to address a report-only

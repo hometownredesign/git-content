@@ -41,6 +41,18 @@ def candidate(slot: str, ids: list[str], hero: str) -> dict[str, object]:
     return _inspect_candidate_image_contract(source, slot)
 
 
+def inspect_entries(entries: list[dict[str, object]], hero: str):
+    tags = []
+    for entry in entries:
+        role = ' data-image-role="hero"' if entry["image_id"] == hero else ""
+        tags.append(
+            f'<img data-image-id="{entry["image_id"]}"{role} src="{entry["url"]}" alt="Relevant photograph">'
+        )
+    ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+    source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
+    return _inspect_candidate_image_contract(source, "forty")
+
+
 class CandidateImageContractTests(unittest.TestCase):
     def test_two_candidates_pass_with_unique_heroes_and_three_exclusive_photos(self):
         _validate_candidate_image_set({
@@ -76,6 +88,52 @@ class CandidateImageContractTests(unittest.TestCase):
         source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
         with self.assertRaisesRegex(EvidenceError, "terms_url"):
             _inspect_candidate_image_contract(source, "forty")
+
+
+    def test_missing_source_type_is_inferred_from_provider_asset_host_and_warned(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = [dict(item) for item in original["entries"]]
+        entries[0].pop("source_type")
+        inspected = inspect_entries(entries, "a1")
+        first = next(item for item in inspected["entries"] if item["image_id"] == "a1")
+        self.assertEqual(first["source_type"], "pexels")
+        self.assertEqual(first["source_type_status"], "inferred")
+        self.assertIn("source_type_inferred_from_provider_url", first["warnings"])
+
+    def test_unidentifiable_source_type_is_unknown_warning_not_failure(self):
+        entries = []
+        for index in range(6):
+            image_id = f"u{index}"
+            url = f"https://cdn.example.test/photos/{image_id}.jpg"
+            entries.append({
+                "image_id": image_id, "url": url, "section": "gallery",
+                "source_page": "https://example.test/gallery", "creator": "Unknown",
+                "rights_basis": "Rights reviewed by operator", "alt": "Relevant photograph",
+                "photo_page": "https://example.test/photo", "terms_url": "https://example.test/terms",
+                "license_summary": "Terms reviewed",
+            })
+        inspected = inspect_entries(entries, "u0")
+        first = next(item for item in inspected["entries"] if item["image_id"] == "u0")
+        self.assertEqual(first["source_type"], "unknown")
+        self.assertEqual(first["source_type_status"], "unknown")
+        self.assertIn("source_type_unverified", first["warnings"])
+
+    def test_missing_creator_and_source_page_are_warnings(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = [dict(item) for item in original["entries"]]
+        entries[0]["creator"] = ""
+        entries[0]["source_page"] = ""
+        inspected = inspect_entries(entries, "a1")
+        first = next(item for item in inspected["entries"] if item["image_id"] == "a1")
+        self.assertIn("missing_creator", first["warnings"])
+        self.assertIn("missing_source_page", first["warnings"])
+
+    def test_missing_rights_basis_remains_a_hard_failure(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = [dict(item) for item in original["entries"]]
+        entries[0]["rights_basis"] = ""
+        with self.assertRaisesRegex(EvidenceError, "rights_basis"):
+            inspect_entries(entries, "a1")
 
     def test_fewer_than_six_images_is_rejected(self):
         with self.assertRaisesRegex(EvidenceError, "at least six"):
