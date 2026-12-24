@@ -741,7 +741,8 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                        for item in improvement_log):
                 raise EvidenceError(
                     f"{slot} has a failed viewport without a browser QA improvement_log entry"
-                )    allowed_sets = {frozenset({"forty", "story"})}
+                )
+    allowed_sets = {frozenset({"forty", "story"})}
     if frozenset(seen) not in allowed_sets:
         raise EvidenceError("candidate_results must contain exactly Forty and Story, once each")
     if qa_status == "PASS" and any(record.get("status") != "PASS" for record in records):
