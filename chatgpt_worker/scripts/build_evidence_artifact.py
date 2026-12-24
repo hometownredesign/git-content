@@ -335,6 +335,75 @@ def _repair_candidate_image_alt_text(html_source: str, slot: str) -> tuple[str, 
     return repaired, changes
 
 
+def _repair_candidate_image_attribution(html_source: str, slot: str) -> tuple[str, list[dict[str, str]]]:
+    """Create deterministic provider credits when provider and creator are known.
+
+    This changes only the Actions-owned evidence copy. It never invents a
+    creator or infers a provider from a filename, ID, or source-page domain.
+    """
+    comments = re.findall(
+        r"<!--\\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\\s*(\\{[\\s\\S]*?\\})\\s*-->",
+        html_source, re.IGNORECASE
+    )
+    if len(comments) != 1:
+        raise EvidenceError(f"{slot} must contain exactly one machine-readable IMAGE-ASSET-LEDGER comment")
+    try:
+        ledger = json.loads(comments[0])
+    except (TypeError, ValueError) as error:
+        raise EvidenceError(f"{slot} IMAGE-ASSET-LEDGER is not valid JSON") from error
+    entries = ledger.get("images") if isinstance(ledger, dict) else None
+    if not isinstance(entries, list):
+        raise EvidenceError(f"{slot} IMAGE-ASSET-LEDGER images must be an array")
+
+    changes: list[dict[str, str]] = []
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        source_type = item.get("source_type")
+        if source_type not in {"pexels", "unsplash"}:
+            source_type = _infer_image_source_type(item)
+        if source_type not in {"pexels", "unsplash"}:
+            continue
+        creator = item.get("creator")
+        if not isinstance(creator, str) or not creator.strip():
+            raise EvidenceError(
+                f"{slot} third-party image {item.get('image_id', '')} cannot be credited without creator"
+            )
+        provider = "Pexels" if source_type == "pexels" else "Unsplash"
+        expected = f"Photo by {creator.strip()} on {provider}"
+        existing = item.get("attribution_text")
+        if isinstance(existing, str) and existing.strip():
+            attribution = existing.strip().lower()
+            if creator.strip().lower() not in attribution or provider.lower() not in attribution:
+                raise EvidenceError(
+                    f"{slot} third-party image {item.get('image_id', '')} attribution_text "
+                    f"must credit both {creator.strip()} and {provider}"
+                )
+            item["attribution_text"] = existing.strip()
+        else:
+            item["attribution_required"] = True
+            item["attribution_text"] = expected
+            changes.append({
+                "image_id": str(item.get("image_id", "")),
+                "action": "generated_provider_credit_from_verified_creator",
+                "attribution_text": expected,
+            })
+
+    if not changes:
+        return html_source, changes
+    serialized = json.dumps(ledger, separators=(",", ":"), ensure_ascii=False)
+    repaired, count = re.subn(
+        r"(<!--\\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\\s*)\\{[\\s\\S]*?\\}(\\s*-->)",
+        lambda match: match.group(1) + serialized + match.group(2),
+        html_source,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    if count != 1:
+        raise EvidenceError(f"{slot} image ledger could not be safely rewritten with provider credits")
+    return repaired, changes
+
+
 def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: str | None = None) -> dict[str, object]:
     comments = re.findall(
         r"<!--\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\s*(\{[\s\S]*?\})\s*-->",
@@ -611,6 +680,8 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
         if record.get("sha256") != original_sha256:
             raise EvidenceError(f"{slot} sha256 does not match its published HTML bytes")
         repaired_html, changes = _repair_candidate_image_alt_text(html_source, slot)
+        repaired_html, attribution_changes = _repair_candidate_image_attribution(repaired_html, slot)
+        changes.extend(attribution_changes)
         image_sets[slot] = _inspect_candidate_image_contract(repaired_html, slot, website_url)
         repaired_bytes = repaired_html.encode("utf-8")
         repaired_candidates[filename] = repaired_bytes
