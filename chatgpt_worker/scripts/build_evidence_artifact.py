@@ -561,7 +561,7 @@ def _validate_candidate_image_set(image_sets: dict[str, dict[str, object]]) -> N
 
 
 def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
-                 website_url: str, run_path: Path) -> tuple[dict[str, bytes], dict[str, dict[str, object]]]:
+                 website_url: str, run_path: Path) -> tuple[dict[str, bytes], dict[str, dict[str, object]], list[dict[str, object]]]:
     normalize_current_report(qa)
     if qa.get("schema_version") != 1:
         raise EvidenceError("native-qa.json schema_version must be 1")
@@ -862,7 +862,7 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
         raise EvidenceError("candidate_results must contain exactly Forty and Story, once each")
     if qa_status == "PASS" and any(record.get("status") != "PASS" for record in records):
         raise EvidenceError("overall PASS requires every submitted candidate result to pass")
-    return repaired_candidates, image_sets
+    return repaired_candidates, image_sets, remediation_records
 
 
 def _iso_utc(value: datetime) -> str:
@@ -887,7 +887,7 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
     qa_sha256 = hashlib.sha256(qa_bytes).hexdigest()
     if qa_sha256 != expected_qa_sha256:
         raise EvidenceError("native-qa.json SHA-256 differs from the discovered private commit")
-    repaired_candidates, validated_image_sets = _validate_qa(
+    repaired_candidates, validated_image_sets, remediation_records = _validate_qa(
         qa, job_id, lock_id, website_url, run_path
     )
 
