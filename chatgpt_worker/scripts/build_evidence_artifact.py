@@ -390,11 +390,20 @@ def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: 
         source_type_status = "reported"
         if isinstance(declared_source_type, str) and declared_source_type in IMAGE_SOURCE_TYPES:
             source_type = declared_source_type
-            if inferred and declared_source_type in {"business_source", "pexels", "unsplash"} and inferred != declared_source_type:
-                raise EvidenceError(
-                    f"{slot} image {image_id} source_type {declared_source_type!r} "
-                    f"conflicts with provider-owned URL evidence for {inferred!r}"
-                )
+            if inferred and declared_source_type in {"business_source", "pexels", "unsplash"}:
+                # A known stock asset host cannot be mislabeled first-party.
+                # Conversely, a stock declaration on a business-hosted/proxied
+                # asset is retained and still requires creator/provider credit.
+                if inferred in {"pexels", "unsplash"} and inferred != declared_source_type:
+                    raise EvidenceError(
+                        f"{slot} image {image_id} source_type {declared_source_type!r} "
+                        f"conflicts with provider-owned URL evidence for {inferred!r}"
+                    )
+                if declared_source_type == "business_source" and inferred != "business_source":
+                    raise EvidenceError(
+                        f"{slot} image {image_id} source_type 'business_source' "
+                        f"conflicts with provider-owned URL evidence for {inferred!r}"
+                    )
         elif inferred:
             source_type = inferred
             source_type_status = "inferred"
@@ -415,8 +424,12 @@ def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: 
             if not isinstance(item.get("attribution_text"), str) or not item["attribution_text"].strip():
                 raise EvidenceError(f"{slot} third-party image {image_id} requires attribution_text")
             provider = "Pexels" if source_type == "pexels" else "Unsplash"
-            if provider.lower() not in item["attribution_text"].lower():
-                raise EvidenceError(f"{slot} third-party image {image_id} attribution_text must credit {provider}")
+            attribution = item["attribution_text"].lower()
+            if provider.lower() not in attribution or item["creator"].strip().lower() not in attribution:
+                raise EvidenceError(
+                    f"{slot} third-party image {image_id} attribution_text must credit "
+                    f"both {item['creator']} and {provider}"
+                )
         elif source_type == "fixed_category_pool":
             for field in ("rights_basis", "photo_page", "terms_url", "license_summary"):
                 if not isinstance(item.get(field), str) or not item[field].strip():
