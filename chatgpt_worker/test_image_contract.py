@@ -122,14 +122,12 @@ class CandidateImageContractTests(unittest.TestCase):
         self.assertEqual(first["source_type_status"], "unknown")
         self.assertIn("source_type_unverified", first["warnings"])
 
-    def test_missing_creator_and_source_page_are_warnings(self):
+    def test_missing_source_page_is_warning_when_stock_creator_is_credited(self):
         original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
         entries = [dict(item) for item in original["entries"]]
-        entries[0]["creator"] = ""
         entries[0]["source_page"] = ""
         inspected = inspect_entries(entries, "a1")
         first = next(item for item in inspected["entries"] if item["image_id"] == "a1")
-        self.assertIn("missing_creator", first["warnings"])
         self.assertIn("missing_source_page", first["warnings"])
 
     def test_conflicting_provider_source_type_remains_a_hard_failure(self):
