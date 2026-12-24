@@ -128,6 +128,13 @@ class CandidateImageContractTests(unittest.TestCase):
         self.assertIn("missing_creator", first["warnings"])
         self.assertIn("missing_source_page", first["warnings"])
 
+    def test_conflicting_provider_source_type_remains_a_hard_failure(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = [dict(item) for item in original["entries"]]
+        entries[0]["source_type"] = "unsplash"
+        with self.assertRaisesRegex(EvidenceError, "conflicts with provider-owned URL evidence"):
+            inspect_entries(entries, "a1")
+
     def test_missing_rights_basis_remains_a_hard_failure(self):
         original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
         entries = [dict(item) for item in original["entries"]]
