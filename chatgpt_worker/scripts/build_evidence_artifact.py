@@ -177,8 +177,7 @@ IMAGE_SOURCE_TYPES = {"business_source", "pexels", "unsplash", "fixed_category_p
 
 
 def _canonical_photo_url(value: str) -> str:
-    value = (value or "").strip()
-    parsed = urlsplit(value)
+    value = (value or "").strip()    parsed = urlsplit(value)
     if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
         return ""
     path = re.sub(r"/+", "/", parsed.path)
@@ -213,6 +212,114 @@ def _infer_image_source_type(item: dict[str, object]) -> str | None:
         if host == "images.unsplash.com" or host == "unsplash.com" or host.endswith(".unsplash.com"):
             return "unsplash"
     return None
+
+
+
+def _has_tag_attribute(tag: str, name: str) -> bool:
+    return re.search(r"\b" + re.escape(name) + r"\s*(?:=|\s|/?>)", tag, re.IGNORECASE) is not None
+
+
+def _is_explicitly_decorative(item: dict[str, object], tag: str) -> bool:
+    return (
+        item.get("decorative") is True
+        or _tag_attribute(tag, "data-decorative").lower() == "true"
+        or _tag_attribute(tag, "role").lower() == "presentation"
+        or _tag_attribute(tag, "aria-hidden").lower() == "true"
+    )
+
+
+def _repair_candidate_image_alt_text(html_source: str, slot: str) -> tuple[str, list[dict[str, str]]]:
+    """Repair only missing alt metadata using the paired rendered/ledger value.
+
+    A meaningful description is never fabricated from an opaque image ID or
+    provider URL. Existing rendered alt text may populate the ledger; existing
+    ledger alt text may populate the rendered tag. Empty alt is allowed only
+    for an explicitly decorative image.
+    """
+    comments = re.findall(
+        r"<!--\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\s*(\{[\s\S]*?\})\s*-->",
+        html_source, re.IGNORECASE
+    )
+    if len(comments) != 1:
+        raise EvidenceError(f"{slot} must contain exactly one machine-readable IMAGE-ASSET-LEDGER comment")
+    try:
+        ledger = json.loads(comments[0])
+    except (TypeError, ValueError) as error:
+        raise EvidenceError(f"{slot} IMAGE-ASSET-LEDGER is not valid JSON") from error
+    entries = ledger.get("images") if isinstance(ledger, dict) else None
+    if not isinstance(entries, list):
+        raise EvidenceError(f"{slot} IMAGE-ASSET-LEDGER images must be an array")
+
+    tags_by_id: dict[str, list[str]] = {}
+    for tag in re.findall(r"<img\b[^>]*>", html_source, re.IGNORECASE):
+        image_id = _tag_attribute(tag, "data-image-id")
+        if image_id:
+            tags_by_id.setdefault(image_id, []).append(tag)
+
+    changes: list[dict[str, str]] = []
+    replacements: dict[str, str] = {}
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        image_id = str(item.get("image_id", "")).strip()
+        matching = tags_by_id.get(image_id, [])
+        if len(matching) != 1:
+            continue  # The structural contract below reports missing/ambiguous rendering.
+        tag = matching[0]
+        ledger_alt = item.get("alt")
+        ledger_alt = ledger_alt.strip() if isinstance(ledger_alt, str) else ""
+        tag_has_alt = _has_tag_attribute(tag, "alt")
+        rendered_alt = _tag_attribute(tag, "alt") if tag_has_alt else ""
+        decorative = _is_explicitly_decorative(item, tag)
+
+        if ledger_alt and tag_has_alt and rendered_alt:
+            continue
+        if ledger_alt:
+            resolved_alt = ledger_alt
+        elif rendered_alt:
+            resolved_alt = rendered_alt
+        elif decorative:
+            resolved_alt = ""
+            item["decorative"] = True
+        else:
+            raise EvidenceError(
+                f"{slot} image {image_id} has no trustworthy alt source; "
+                "provide descriptive alt text or explicitly mark it decorative"
+            )
+
+        if not ledger_alt:
+            item["alt"] = resolved_alt
+        if not tag_has_alt or (resolved_alt and not rendered_alt):
+            escaped = html.escape(resolved_alt, quote=True)
+            replacement = re.sub(
+                r"\s*/?>$",
+                lambda match: f' alt="{escaped}"' + match.group(0),
+                tag
+            )
+            replacements[tag] = replacement
+        if not ledger_alt or not tag_has_alt or (resolved_alt and not rendered_alt):
+            changes.append({
+                "image_id": image_id,
+                "action": "decorative_empty_alt" if decorative and not resolved_alt
+                          else "copied_existing_description",
+                "alt": resolved_alt,
+            })
+
+    repaired = html_source
+    for old, new in replacements.items():
+        repaired = repaired.replace(old, new, 1)
+    if changes:
+        serialized = json.dumps(ledger, separators=(",", ":"), ensure_ascii=False)
+        repaired, count = re.subn(
+            r"(<!--\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\s*)\{[\s\S]*?\}(\s*-->)",
+            lambda match: match.group(1) + serialized + match.group(2),
+            repaired,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+        if count != 1:
+            raise EvidenceError(f"{slot} image ledger could not be safely rewritten")
+    return repaired, changes
 
 
 def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, object]:
@@ -262,6 +369,8 @@ def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, 
         for field in ("section", "rights_basis", "alt"):
             if not isinstance(item.get(field), str) or not item[field].strip():
                 raise EvidenceError(f"{slot} image {image_id} is missing required {field}")
+        if not isinstance(item.get("alt"), str) or (not item["alt"].strip() and item.get("decorative") is not True):
+            raise EvidenceError(f"{slot} image {image_id} is missing required alt")
         image_warnings: list[str] = []
         for field in ("source_page", "creator"):
             if not isinstance(item.get(field), str) or not item[field].strip():
@@ -377,8 +486,7 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                 f"normalizer findings: {concise}{suffix}"
             )
         raise EvidenceError("delivery_status must be VERIFIED before evidence publication; see normalized delivery-safety checks")
-    source_url = qa.get("source_url")
-    if not isinstance(source_url, str) or urlsplit(source_url).hostname != urlsplit(website_url).hostname:
+    source_url = qa.get("source_url")    if not isinstance(source_url, str) or urlsplit(source_url).hostname != urlsplit(website_url).hostname:
         raise EvidenceError("native-qa.json source_url host does not match the queued website")
     improvement_log = qa.get("improvement_log")
     if not isinstance(improvement_log, list):
@@ -403,6 +511,8 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
         raise EvidenceError("candidate_results must contain exactly Forty and Story")
     seen: set[str] = set()
     image_sets: dict[str, dict[str, object]] = {}
+    repaired_candidates: dict[str, bytes] = {}
+    remediation_records: list[dict[str, object]] = []
     for record in records:
         if not isinstance(record, dict):
             raise EvidenceError("each candidate_results entry must be an object")
@@ -445,15 +555,27 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             html_source = payload.decode("utf-8")
         except UnicodeDecodeError as error:
             raise EvidenceError(f"{slot} candidate is not valid UTF-8") from error
-        image_sets[slot] = _inspect_candidate_image_contract(html_source, slot)
         if not re.match(r"<!doctype\s+html\s*>", html_source.lstrip("\ufeff \t\r\n"), re.IGNORECASE):
             raise EvidenceError(f"{slot} candidate is missing the HTML5 doctype")
         if not re.search(r"<html(?:\s|>)", html_source, re.IGNORECASE):
             raise EvidenceError(f"{slot} candidate has no HTML document root")
         if isinstance(record.get("byte_count"), bool) or record.get("byte_count") != len(payload):
             raise EvidenceError(f"{slot} byte_count does not match its published HTML bytes")
-        if record.get("sha256") != hashlib.sha256(payload).hexdigest():
+        original_sha256 = hashlib.sha256(payload).hexdigest()
+        if record.get("sha256") != original_sha256:
             raise EvidenceError(f"{slot} sha256 does not match its published HTML bytes")
+        repaired_html, changes = _repair_candidate_image_alt_text(html_source, slot)
+        image_sets[slot] = _inspect_candidate_image_contract(repaired_html, slot)
+        repaired_bytes = repaired_html.encode("utf-8")
+        repaired_candidates[filename] = repaired_bytes
+        if changes:
+            remediation_records.append({
+                "slot": slot, "filename": filename,
+                "original_byte_count": len(payload), "original_sha256": original_sha256,
+                "repaired_byte_count": len(repaired_bytes),
+                "repaired_sha256": hashlib.sha256(repaired_bytes).hexdigest(),
+                "changes": changes,
+            })
         # Independently inspect the committed HTML for template attribution,
         # standalone dependency policy, and file-upload controls. These checks
         # use the actual bytes, not a worker-supplied status label.
@@ -617,8 +739,7 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                        for item in improvement_log):
                 raise EvidenceError(
                     f"{slot} has a failed viewport without a browser QA improvement_log entry"
-                )
-    allowed_sets = {frozenset({"forty", "story"})}
+                )    allowed_sets = {frozenset({"forty", "story"})}
     if frozenset(seen) not in allowed_sets:
         raise EvidenceError("candidate_results must contain exactly Forty and Story, once each")
     if qa_status == "PASS" and any(record.get("status") != "PASS" for record in records):
@@ -653,7 +774,8 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
     image_provenance_candidates = []
     for record in qa["candidate_results"]:
         slot = record["slot_id"]
-        html_source = (run_path / FINAL_FILES[slot]).read_bytes().decode("utf-8")
+        filename = FINAL_FILES[slot]
+        html_source = repaired_candidates[filename].decode("utf-8")
         image_set = _inspect_candidate_image_contract(html_source, slot)
         image_provenance_candidates.append({
             "slot": slot, "images": image_set["entries"], "warnings": image_set["warnings"],
@@ -684,6 +806,9 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
     for target, payload, label in (
         (target_qa, qa_bytes, "native-qa.json"),
         (target_provenance, provenance_bytes, "image-provenance.json"),
+        (evidence_base / "candidate-forty.html", repaired_candidates["candidate-forty.html"], "candidate-forty.html"),
+        (evidence_base / "candidate-story.html", repaired_candidates["candidate-story.html"], "candidate-story.html"),
+        (evidence_base / "candidate-remediation.json", remediation_bytes, "candidate-remediation.json"),
     ):
         if target.exists():
             if target.is_symlink() or target.read_bytes() != payload:
@@ -692,11 +817,27 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
             target.write_bytes(payload)
 
     provenance_sha256 = hashlib.sha256(provenance_bytes).hexdigest()
+    remediation_payload = {
+        "schema_version": 1, "job_id": job_id, "lock_id": lock_id,
+        "status": "REPAIRED" if remediation_records else "NO_CHANGES",
+        "repair_count": sum(len(item["changes"]) for item in remediation_records),
+        "candidates": remediation_records,
+    }
+    remediation_bytes = (json.dumps(remediation_payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    remediation_sha256 = hashlib.sha256(remediation_bytes).hexdigest()
     expected_files = [
         {"path": f"evidence/{job_id}/lock-{lock_id}/native-qa.json",
          "byte_count": len(qa_bytes), "sha256": qa_sha256},
         {"path": f"evidence/{job_id}/lock-{lock_id}/image-provenance.json",
          "byte_count": len(provenance_bytes), "sha256": provenance_sha256},
+        {"path": f"evidence/{job_id}/lock-{lock_id}/candidate-forty.html",
+         "byte_count": len(repaired_candidates["candidate-forty.html"]),
+         "sha256": hashlib.sha256(repaired_candidates["candidate-forty.html"]).hexdigest()},
+        {"path": f"evidence/{job_id}/lock-{lock_id}/candidate-story.html",
+         "byte_count": len(repaired_candidates["candidate-story.html"]),
+         "sha256": hashlib.sha256(repaired_candidates["candidate-story.html"]).hexdigest()},
+        {"path": f"evidence/{job_id}/lock-{lock_id}/candidate-remediation.json",
+         "byte_count": len(remediation_bytes), "sha256": remediation_sha256},
     ]
     refresh_manifest = not manifest_path.exists()
     if manifest_path.exists():
