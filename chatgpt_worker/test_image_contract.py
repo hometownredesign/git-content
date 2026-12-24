@@ -80,7 +80,7 @@ class CandidateImageContractTests(unittest.TestCase):
         item = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
         entries = item["entries"]
         entries[1]["terms_url"] = ""
-        entries[1]["attribution_text"] = "Photo by photographer on Pexels"
+        entries[1]["attribution_text"] = "Photo by Photographer credited on photo page on Pexels"
         tags = []
         for entry in entries:
             role = ' data-image-role="hero"' if entry["image_id"] == "a1" else ""
