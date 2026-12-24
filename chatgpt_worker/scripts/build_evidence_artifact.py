@@ -925,6 +925,15 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
     manifest_path = evidence_base / "manifest.json"
     if any(path.is_symlink() for path in (target_qa, target_provenance, manifest_path)):
         raise EvidenceError("existing evidence artifact path is a symlink")
+    remediation_payload = {
+        "schema_version": 1, "job_id": job_id, "lock_id": lock_id,
+        "status": "REPAIRED" if remediation_records else "NO_CHANGES",
+        "repair_count": sum(len(item["changes"]) for item in remediation_records),
+        "candidates": remediation_records,
+    }
+    remediation_bytes = (json.dumps(remediation_payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    remediation_sha256 = hashlib.sha256(remediation_bytes).hexdigest()
+    provenance_sha256 = hashlib.sha256(provenance_bytes).hexdigest()
     for target, payload, label in (
         (target_qa, qa_bytes, "native-qa.json"),
         (target_provenance, provenance_bytes, "image-provenance.json"),
@@ -937,16 +946,6 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
                 raise EvidenceError(f"existing temp {label} differs; refusing to overwrite")
         else:
             target.write_bytes(payload)
-
-    provenance_sha256 = hashlib.sha256(provenance_bytes).hexdigest()
-    remediation_payload = {
-        "schema_version": 1, "job_id": job_id, "lock_id": lock_id,
-        "status": "REPAIRED" if remediation_records else "NO_CHANGES",
-        "repair_count": sum(len(item["changes"]) for item in remediation_records),
-        "candidates": remediation_records,
-    }
-    remediation_bytes = (json.dumps(remediation_payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    remediation_sha256 = hashlib.sha256(remediation_bytes).hexdigest()
     expected_files = [
         {"path": f"evidence/{job_id}/lock-{lock_id}/native-qa.json",
          "byte_count": len(qa_bytes), "sha256": qa_sha256},
