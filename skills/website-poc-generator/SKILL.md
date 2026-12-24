@@ -204,6 +204,18 @@ Only `candidate-forty.html` and `candidate-story.html` are supported candidate f
 
 Each file is a complete HTML5 document with all CSS in one embedded `<style>` element. Keep this standalone output format; do not emit HTML/CSS chunks, separate stylesheets, build steps, or shared runtime dependencies. Standalone candidate files must meet the source, design, asset, and ChatGPT-native QA requirements below.
 
+
+## Mandatory text-contrast and palette-pairing rule
+
+A color palette is not approved as a set of attractive swatches alone. Validate every foreground/background pairing in the rendered page, including small uppercase eyebrow or section labels, captions, metadata, navigation, form labels, placeholders, links, and text over images or gradients. A visually attractive accent may be used for borders, icons, or decoration while remaining unsuitable for small text.
+
+- Meet WCAG 2.2 AA contrast: at least 4.5:1 for normal text and 3:1 only for qualifying large text (at least 24 CSS px regular or 18.66 CSS px bold). Do not treat letter spacing, uppercase styling, font family, or visual prominence as an exemption.
+- Measure the actual rendered colors after opacity, overlays, gradients, image treatments, and state styling are applied. For text over images or variable backgrounds, ensure the contrast threshold holds across the complete text area; add or strengthen a stable overlay/surface when necessary.
+- Keep semantic palette roles, but choose accessible pairings per role. On dark green or other dark surfaces, do not use muted/low-luminance gold for small labels. Use a substantially lighter gold/cream or a light neutral that meets 4.5:1; reserve muted gold for non-text accents.
+- Never reduce readability to preserve palette purity. If a pairing fails, adjust the foreground shade, background shade, or a local backing surface while preserving the overall brand direction.
+- Review every text role at desktop and mobile sizes and in relevant hover, focus, active, and disabled states. Disabled controls are not exempt from readable-text requirements when they communicate necessary information.
+- Record contrast failures with the affected text role, foreground/background colors, measured ratio, required ratio, and repair. A candidate must not receive a visual-quality PASS while a visible text pairing fails.
+
 ## Fixed candidate set
 
 Every run creates exactly two candidates: Forty (slot 1) and Story (slot 3). Landed is retired and unsupported. Do not generate, accept, recover, validate, or publish a Landed candidate, even if stale assignment data or copied instructions mention it.
