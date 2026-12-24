@@ -217,7 +217,7 @@ def _infer_image_source_type(item: dict[str, object]) -> str | None:
 
 def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, object]:
     comments = re.findall(
-        r"<!--\\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\\s*(\\{[\\s\\S]*?\\})\\s*-->",
+        r"<!--\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\s*(\{[\s\S]*?\})\s*-->",
         html_source, re.IGNORECASE
     )
     if len(comments) != 1:
@@ -236,7 +236,7 @@ def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, 
     if len(urls) != len(entries) or any(not value for value in urls) or len(set(urls)) != len(urls):
         raise EvidenceError(f"{slot} image ledger contains invalid or duplicate canonical photo URLs")
 
-    image_tags = re.findall(r"<img\\b[^>]*>", html_source, re.IGNORECASE)
+    image_tags = re.findall(r"<img\b[^>]*>", html_source, re.IGNORECASE)
     elements: dict[str, list[dict[str, str]]] = {}
     heroes = []
     for tag in image_tags:
