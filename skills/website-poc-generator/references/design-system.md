@@ -29,11 +29,23 @@ defect.
   gaps. PASS: related sections share spacing logic and body copy is
   comfortably readable. FAIL: inconsistent scales, cramped text, awkward
   line breaks, or large unexplained empty areas.
-- **Color and contrast:** Colors have deliberate roles and text remains
-  legible against its actual surface. Required CTA contrast checks must pass.
+- **Color and contrast:** Colors have deliberate roles and text remains legible against its actual surface. Required CTA contrast checks must pass.
   PASS: accent colors consistently identify actions and supporting surfaces.
   FAIL: low-contrast text, random accent use, or controls that visually
   disappear into their backgrounds.
+  Apply WCAG 2.2 AA to all text, not only CTAs: 4.5:1 for normal text and
+  3:1 for qualifying large text (24 CSS px regular or 18.66 CSS px bold).
+  Check small uppercase eyebrow/section labels, captions, metadata, links,
+  navigation, and form text against their actual rendered backgrounds.
+  Measure after opacity, overlays, gradients, image treatments, and state
+  styling. For text over images or variable backgrounds, maintain the required
+  ratio across the full text area or add a stable contrast overlay/surface.
+  Do not use muted gold or other low-luminance accent shades for small text on
+  dark green/dark surfaces; use a lighter accessible shade or light neutral,
+  and reserve muted accents for non-text decoration. Preserve the palette's
+  overall character while repairing failing foreground/background pairs.
+  Record the role, colors, measured ratio, threshold, and repair for each
+  failure. A visible text contrast failure prevents visual-quality PASS.
 - **Composition and finish:** Sections have purposeful proportions and
   alignment, with coherent transitions between backgrounds, images, and
   content. PASS: sections feel composed as one site and key content aligns
