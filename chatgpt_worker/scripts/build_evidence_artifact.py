@@ -198,20 +198,32 @@ def _tag_attribute(tag: str, name: str) -> str:
     return html.unescape(next((value for value in match.groups() if value is not None), "")).strip()
 
 
-def _infer_image_source_type(item: dict[str, object]) -> str | None:
-    """Infer only from provider-owned asset/page hosts; never guess from an ID."""
-    candidates = [item.get("url"), item.get("photo_page"), item.get("source_page")]
-    hosts = []
-    for value in candidates:
-        if isinstance(value, str) and value.strip():
-            host = (urlsplit(value.strip()).hostname or "").lower().rstrip(".")
-            if host:
-                hosts.append(host)
-    for host in hosts:
-        if host == "images.pexels.com" or host == "pexels.com" or host.endswith(".pexels.com"):
-            return "pexels"
-        if host == "images.unsplash.com" or host == "unsplash.com" or host.endswith(".unsplash.com"):
-            return "unsplash"
+def _host_is_business_domain(host: str, website_url: str | None) -> bool:
+    """Match an asset host to the queued business domain, including subdomains."""
+    if not website_url:
+        return False
+    business_host = (urlsplit(website_url).hostname or "").lower().rstrip(".")
+    asset_host = (host or "").lower().rstrip(".")
+    if business_host.startswith("www."):
+        business_host = business_host[4:]
+    if asset_host.startswith("www."):
+        asset_host = asset_host[4:]
+    return bool(business_host and asset_host and (
+        asset_host == business_host or asset_host.endswith("." + business_host)
+    ))
+
+
+def _infer_image_source_type(item: dict[str, object], website_url: str | None = None) -> str | None:
+    """Infer first-party ownership from the queued site host, or known stock providers."""
+    asset_url = item.get("url")
+    asset_host = (urlsplit(asset_url.strip()).hostname or "").lower().rstrip(".") if isinstance(asset_url, str) else ""
+    if _host_is_business_domain(asset_host, website_url):
+        return "business_source"
+    # Provider inference uses the actual asset host, not the source-page link.
+    if asset_host == "images.pexels.com" or asset_host == "pexels.com" or asset_host.endswith(".pexels.com"):
+        return "pexels"
+    if asset_host == "images.unsplash.com" or asset_host == "unsplash.com" or asset_host.endswith(".unsplash.com"):
+        return "unsplash"
     return None
 
 
@@ -323,7 +335,7 @@ def _repair_candidate_image_alt_text(html_source: str, slot: str) -> tuple[str, 
     return repaired, changes
 
 
-def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, object]:
+def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: str | None = None) -> dict[str, object]:
     comments = re.findall(
         r"<!--\s*" + re.escape(IMAGE_LEDGER_MARKER) + r"\s*(\{[\s\S]*?\})\s*-->",
         html_source, re.IGNORECASE
@@ -366,18 +378,15 @@ def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, 
         if not image_id or image_id not in elements or not any(el["src"] == url for el in elements[image_id]):
             raise EvidenceError(f"{slot} ledger image {image_id!r} is not rendered by a matching <img data-image-id> and src")
 
-        # Structural/accessibility and rights declarations remain hard gates.
-        for field in ("section", "rights_basis"):
-            if not isinstance(item.get(field), str) or not item[field].strip():
-                raise EvidenceError(f"{slot} image {image_id} is missing required {field}")
+        # Structural/accessibility checks apply to every image. Rights handling
+        # depends on where the actual image bytes are hosted.
+        if not isinstance(item.get("section"), str) or not item["section"].strip():
+            raise EvidenceError(f"{slot} image {image_id} is missing required section")
         if not isinstance(item.get("alt"), str) or (not item["alt"].strip() and item.get("decorative") is not True):
             raise EvidenceError(f"{slot} image {image_id} is missing required alt")
         image_warnings: list[str] = []
-        for field in ("source_page", "creator"):
-            if not isinstance(item.get(field), str) or not item[field].strip():
-                image_warnings.append(f"missing_{field}")
         declared_source_type = item.get("source_type")
-        inferred = _infer_image_source_type(item)
+        inferred = _infer_image_source_type(item, website_url)
         source_type_status = "reported"
         if isinstance(declared_source_type, str) and declared_source_type in IMAGE_SOURCE_TYPES:
             source_type = declared_source_type
@@ -394,12 +403,30 @@ def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, 
             source_type = "unknown"
             source_type_status = "unknown"
             image_warnings.append("source_type_unverified")
-        if source_type in {"pexels", "unsplash", "fixed_category_pool"}:
-            for field in ("photo_page", "terms_url", "license_summary"):
+        if source_type == "business_source":
+            # First-party assets on the queued business domain need no stock
+            # license paperwork or third-party rights declaration.
+            pass
+        elif source_type in {"pexels", "unsplash"}:
+            # Stock images embedded on the business source page are permitted,
+            # but must credit the provider and creator.
+            if not isinstance(item.get("creator"), str) or not item["creator"].strip():
+                raise EvidenceError(f"{slot} third-party image {image_id} is missing creator credit")
+            if not isinstance(item.get("attribution_text"), str) or not item["attribution_text"].strip():
+                raise EvidenceError(f"{slot} third-party image {image_id} requires attribution_text")
+            provider = "Pexels" if source_type == "pexels" else "Unsplash"
+            if provider.lower() not in item["attribution_text"].lower():
+                raise EvidenceError(f"{slot} third-party image {image_id} attribution_text must credit {provider}")
+        elif source_type == "fixed_category_pool":
+            for field in ("rights_basis", "photo_page", "terms_url", "license_summary"):
                 if not isinstance(item.get(field), str) or not item[field].strip():
-                    raise EvidenceError(f"{slot} stock image {image_id} is missing reviewed {field}")
-        if item.get("attribution_required") is True and not str(item.get("attribution_text", "")).strip():
-            raise EvidenceError(f"{slot} image {image_id} requires attribution_text")
+                    raise EvidenceError(f"{slot} fixed-category image {image_id} is missing reviewed {field}")
+        else:
+            image_warnings.append("rights_source_unclassified")
+        if source_type != "business_source":
+            for field in ("source_page", "creator"):
+                if not isinstance(item.get(field), str) or not item[field].strip():
+                    image_warnings.append(f"missing_{field}")
 
         normalized = dict(item)
         normalized["source_type"] = source_type
@@ -567,7 +594,7 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
         if record.get("sha256") != original_sha256:
             raise EvidenceError(f"{slot} sha256 does not match its published HTML bytes")
         repaired_html, changes = _repair_candidate_image_alt_text(html_source, slot)
-        image_sets[slot] = _inspect_candidate_image_contract(repaired_html, slot)
+        image_sets[slot] = _inspect_candidate_image_contract(repaired_html, slot, website_url)
         repaired_bytes = repaired_html.encode("utf-8")
         repaired_candidates[filename] = repaired_bytes
         if changes:
@@ -779,7 +806,7 @@ def publish(private_root: Path, evidence_root: Path, job_id: str, lock_id: str,
         slot = record["slot_id"]
         filename = FINAL_FILES[slot]
         html_source = repaired_candidates[filename].decode("utf-8")
-        image_set = _inspect_candidate_image_contract(html_source, slot)
+        image_set = _inspect_candidate_image_contract(html_source, slot, website_url)
         image_provenance_candidates.append({
             "slot": slot, "images": image_set["entries"], "warnings": image_set["warnings"],
         })
