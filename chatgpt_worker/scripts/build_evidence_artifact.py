@@ -267,19 +267,23 @@ def _inspect_candidate_image_contract(html_source: str, slot: str) -> dict[str, 
             if not isinstance(item.get(field), str) or not item[field].strip():
                 image_warnings.append(f"missing_{field}")
         declared_source_type = item.get("source_type")
+        inferred = _infer_image_source_type(item)
         source_type_status = "reported"
         if isinstance(declared_source_type, str) and declared_source_type in IMAGE_SOURCE_TYPES:
             source_type = declared_source_type
+            if inferred and declared_source_type in {"business_source", "pexels", "unsplash"} and inferred != declared_source_type:
+                raise EvidenceError(
+                    f"{slot} image {image_id} source_type {declared_source_type!r} "
+                    f"conflicts with provider-owned URL evidence for {inferred!r}"
+                )
+        elif inferred:
+            source_type = inferred
+            source_type_status = "inferred"
+            image_warnings.append("source_type_inferred_from_provider_url")
         else:
-            inferred = _infer_image_source_type(item)
-            if inferred:
-                source_type = inferred
-                source_type_status = "inferred"
-                image_warnings.append("source_type_inferred_from_provider_url")
-            else:
-                source_type = "unknown"
-                source_type_status = "unknown"
-                image_warnings.append("source_type_unverified")
+            source_type = "unknown"
+            source_type_status = "unknown"
+            image_warnings.append("source_type_unverified")
         if source_type in {"pexels", "unsplash", "fixed_category_pool"}:
             for field in ("photo_page", "terms_url", "license_summary"):
                 if not isinstance(item.get(field), str) or not item[field].strip():
