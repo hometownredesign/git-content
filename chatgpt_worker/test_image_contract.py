@@ -7,6 +7,7 @@ from chatgpt_worker.scripts.build_evidence_artifact import (
     EvidenceError,
     _inspect_candidate_image_contract,
     _repair_candidate_image_alt_text,
+    _repair_candidate_image_attribution,
     _validate_candidate_image_set,
 )
 
@@ -309,6 +310,45 @@ class CandidateImageContractTests(unittest.TestCase):
         entries[0]["attribution_text"] = "Pexels stock image"
         with self.assertRaisesRegex(EvidenceError, "both"):
             inspect_entries(entries, "a1")
+
+    def test_missing_stock_attribution_is_generated_from_verified_creator(self):
+        entries = []
+        tags = []
+        for index in range(6):
+            image_id = f"credit{index}"
+            url = f"https://images.pexels.com/photos/{image_id}/photo.jpg"
+            entries.append({
+                "image_id": image_id, "url": url,
+                "section": "hero" if index == 0 else "gallery",
+                "creator": "Known Photographer", "alt": "Stock photograph",
+            })
+            role = ' data-image-role="hero"' if index == 0 else ""
+            tags.append(f'<img data-image-id="{image_id}"{role} src="{url}" alt="Stock photograph">')
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
+        repaired, changes = _repair_candidate_image_attribution(source, "forty")
+        self.assertEqual(len(changes), 6)
+        self.assertIn("Photo by Known Photographer on Pexels", repaired)
+        inspected = _inspect_candidate_image_contract(repaired, "forty")
+        self.assertEqual(inspected["entries"][0]["attribution_text"], "Photo by Known Photographer on Pexels")
+
+    def test_missing_stock_creator_cannot_be_automatically_credited(self):
+        entries = []
+        tags = []
+        for index in range(6):
+            image_id = f"nocreator{index}"
+            url = f"https://images.pexels.com/photos/{image_id}/photo.jpg"
+            entries.append({
+                "image_id": image_id, "url": url,
+                "section": "hero" if index == 0 else "gallery",
+                "alt": "Stock photograph",
+            })
+            role = ' data-image-role="hero"' if index == 0 else ""
+            tags.append(f'<img data-image-id="{image_id}"{role} src="{url}" alt="Stock photograph">')
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
+        with self.assertRaisesRegex(EvidenceError, "without creator"):
+            _repair_candidate_image_attribution(source, "forty")
 
 
 if __name__ == "__main__":
