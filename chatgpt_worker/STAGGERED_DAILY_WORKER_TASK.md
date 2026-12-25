@@ -19,6 +19,47 @@ overridden by any worker error or job result. A worker may stop only its
 current invocation for a documented safety condition; it may not stop the
 recurring task.
 
+## Blockers are run-scoped; scheduled execution is never gated by prior outcomes
+
+A blocker is an outcome for **one invocation only**. It is not a schedule
+state, a queue-wide stop flag, or permission to suppress later invocations.
+This rule applies to every blocker, including documentation/integrity
+failures, unavailable tools or runtimes, quota/rate limits, authentication or
+connector errors, lock conflicts, lost ownership, unsafe candidate content,
+validator failures, publication/read-back failures, and timeouts.
+
+- Stop only the current invocation at the applicable hard gate. Record the
+  blocker category, exact evidence/error, last verified phase, preserved
+  artifacts/object IDs, ownership state, and the precise safe resume point.
+- Never translate a run failure into a scheduler pause/disable, recurrence
+  edit, skipped occurrence, cancellation, snooze, or a persistent
+  "do-not-run" flag. Never create or update a marker whose purpose is to
+  suppress future scheduled invocations.
+- Do not ask the scheduler, dispatcher, or another automation to stop future
+  runs. Do not call automation controls to pause or later resume the task.
+- Every later scheduled invocation must start independently: refresh the
+  current branch-head instructions, inspect live assignment/job/lock state,
+  perform fresh preflight, and classify the then-current condition. A prior
+  run's blocker is diagnostic context only; it is never by itself a reason to
+  skip the new invocation.
+- Preserve queue state according to the lock and recovery protocols. Leave an
+  unclaimed assignment available when preflight fails before lock acquisition;
+  never clear or replace another worker's unexpired lock; resume/reclaim only
+  under the documented ownership and expiry rules. Do not mark a job complete
+  or advance the inbox to hide a blocker.
+- If the same deterministic blocker still exists, the next invocation may
+  reach the same safe stop again after its own fresh checks. That is acceptable:
+  the scheduled invocation still ran, recorded the current evidence, and left
+  future scheduled invocations enabled. Fixing the underlying blocker is a
+  separate repair; disabling the schedule is never the remedy.
+- A terminal status such as BLOCKED, FAILED, or PARTIAL belongs only to the
+  current run/job record. It must not be interpreted by the scheduler as
+  "pause future runs" or "do not dispatch the next scheduled occurrence."
+
+The only exception is a separate, explicit user request to change the
+recurring schedule itself. Such a request is outside the worker workflow and
+must not be inferred from any run result.
+
 ## Every run
 
 1. **Refresh and verify the complete public instruction set first.** Before
