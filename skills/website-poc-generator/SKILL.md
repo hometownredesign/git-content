@@ -203,6 +203,57 @@ the enabled worker task. Conversely, the recurring task's authorization never
 allows claiming a different job, bypassing a safety gate, or changing queue
 completion or handoff state.
 
+
+## Mandatory documentation-to-assignment transition
+
+**Verified instructions are not a completed production preflight.** In a
+queue-backed scheduled production invocation, finishing public instruction
+integrity checks and private queue-documentation/schema checks must transition
+directly to live assignment inspection. Do not return a preflight-only or
+status-only report at this boundary.
+
+Immediately after the required public and private documentation gates pass:
+
+1. Read the branch-pinned
+   `private_automation/queue/generation/current-todo/assignment.json`
+   from `hometownredesign/git-content-private:chatgpt-worker` using the
+   authenticated GitHub route and the verified private branch/tree evidence.
+2. Validate the assignment against the freshly retrieved assignment schema.
+   Record the exact assignment status, `job_id`, `customer_key`, source
+   commit/head, path, and blob SHA in the run checkpoint before proceeding.
+3. If the assignment is absent, report `NO_ASSIGNMENT` and end this
+   invocation without acquiring a lock. If it is present but not
+   `assigned`, report its actual status and stop without changing it.
+4. If retrieval, integrity verification, or schema validation fails, record
+   the exact path, retrieval route, response/error, expected and actual SHA
+   where applicable, and last verified phase. Stop before lock acquisition;
+   do not describe the assignment as absent unless a complete verified tree
+   proves absence.
+5. Once a valid assigned job is confirmed, continue immediately with the
+   read-only runtime/tool capability preflight, then inspect and acquire or
+   resume only that job's lock under the lock protocol. Do not research,
+   generate, create a run directory, or perform production writes before the
+   required gates pass.
+
+**Mandatory continuation invariant:** a scheduled production invocation may
+not terminate with only public/private instruction verification complete.
+Before any terminal response, the run checkpoint must show one of:
+- `ASSIGNMENT_CONFIRMED` with the exact job ID and customer key, followed by
+  the current preflight/lock outcome; or
+- `NO_ASSIGNMENT`, supported by a complete verified branch tree; or
+- a specific observed assignment-read/integrity/schema blocker, with exact
+  evidence and the safe resume point; or
+- `EXECUTION_INTERRUPTED`, supported by an actual host/runtime interruption
+  and the last completed phase.
+
+Never infer interruption from an ordinary return, missing report fields, or
+the fact that no assignment was processed. A report that says preflight
+succeeded while assignment inspection is uncompleted, without one of the
+documented observed blockers above, is a worker process failure—not a
+successful preflight-only outcome. The next invocation must independently
+refresh instructions and inspect the then-current assignment; it must not
+reuse a stale job ID or alter the recurring schedule.
+
 ## Canonical workflow wins over copied or stale run prompts
 
 The branch-head documents fetched by the refresh procedure above are the
