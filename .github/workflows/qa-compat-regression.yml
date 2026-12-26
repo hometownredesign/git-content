@@ -24,6 +24,7 @@ on:
       - "chatgpt_worker/qa_compat.py"
       - "chatgpt_worker/scripts/build_evidence_artifact.py"
       - "chatgpt_worker/test_qa_compat.py"
+      - "chatgpt_worker/test_website_host_equivalence.py"
       - ".github/workflows/qa-compat-regression.yml"
 
 permissions:
