@@ -67,6 +67,12 @@ defect.
   about unseen pixels, missing image count/uniqueness, or two near-identical
   layouts; the two templates may intentionally share the same palette.
 
+### Mandatory template palette identity
+
+Treat the assigned Forty/Story palette as a template identity requirement, not merely a color suggestion. Forty must read as a light, green-led design: pale sage/off-white page canvas, white surfaces, forest-green accents, and dark readable typography. Story must read as a dark, charcoal-led design: charcoal page canvas and broad content bands, dark elevated surfaces, light typography, restrained grey/charcoal accents, and its required full-bleed photographic hero. Do not allow original scaffold defaults to override these directions. Forty retaining the original dark navy canvas or Story retaining a predominantly white canvas is a visual-identity failure.
+
+Assess the rendered page, not only CSS variable declarations. Excluding photographic pixels and the photographic hero, at least 70% of the remaining page area must use the assigned light or dark background family. Record the measurement method, viewport(s), and observed percentage. A correct token table with incorrect rendered surfaces is not a pass. Palette identity failure prevents visual-quality PASS and must be recorded as a failed `color_and_contrast` and `visual_relevance_and_template_identity` finding; it is not waived as a minor token deviation. Delivery may remain PARTIAL only under the existing delivery-safety policy, with the failure explicitly recorded.
+
 ### Experience quality
 
 Evaluate the complete journey, not the number of effects. Each indicator
