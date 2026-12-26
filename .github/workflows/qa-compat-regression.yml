@@ -7,6 +7,7 @@ on:
       - "chatgpt_worker/qa_compat.py"
       - "chatgpt_worker/scripts/build_evidence_artifact.py"
       - "chatgpt_worker/test_qa_compat.py"
+      - "chatgpt_worker/test_website_host_equivalence.py"
       - "chatgpt_worker/test_image_contract.py"
       - "chatgpt_worker/queue.py"
       - "chatgpt_worker/git_store.py"
@@ -40,6 +41,8 @@ jobs:
           python-version: "3.12"
       - name: Run QA compatibility regression tests
         run: python -m unittest chatgpt_worker.test_qa_compat -v
+      - name: Run root/www hostname equivalence regression tests
+        run: python -m unittest chatgpt_worker.test_website_host_equivalence -v
       - name: Run independent Actions image-contract regression tests
         run: python -m unittest chatgpt_worker.test_image_contract -v
       - name: Run candidate image-set validator regression tests
