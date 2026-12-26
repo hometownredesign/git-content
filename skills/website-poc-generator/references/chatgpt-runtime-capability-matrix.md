@@ -53,6 +53,17 @@ For a momentary tool rate limit (for example, an explicit `429` or brief “try 
 
 Run directories and notebook files are local to the runtime that created them; they are not automatically shared across chats, accounts, workers, or fresh Python environments. Resume a prior run only when the current invocation can access and verify its exact directory and checkpoint. Never report historical paths, hashes, or checkpoint statuses as evidence for a new runtime.
 
+### Alternate access to an existing local artifact
+
+If the normal Files interface cannot reopen an artifact that was already saved by this same worker runtime, a bounded alternate local-file route may be used **only when the runtime explicitly exposes an authorized local filesystem/container interface** and the artifact's exact path was recorded by the current run or its verified checkpoint.
+
+1. Use only that exact recorded path and the authorized local-file interface. Do not guess paths, search unrelated directories, inspect arbitrary host files, or substitute a similarly named artifact.
+2. Read the original artifact from that path as bytes. Do not reconstruct it, reserialize it, normalize its contents, or create a replacement from partial excerpts.
+3. If the exact path is not accessible through an explicitly supported interface, treat this alternate route as unavailable and continue only with the documented remote-recovery routes. Do not switch workers or executors to evade a runtime or account limit.
+4. This subsection grants no new publication or resume authority. Apply the existing [recovery procedures](recovery-procedures.md) for all integrity verification, assignment and lock checks, checkpoint reconciliation, and decisions about whether work may resume. No artifact may be used or published merely because it could be opened through the alternate route.
+
+This is a local-access fallback, not a general filesystem capability: availability must be established in the current runtime, and paths from prior chats, accounts, workers, or fresh runtimes are not presumed accessible.
+
 For an interrupted **production** run whose local directory is unavailable, do not stop solely because that path is missing. Reread the live assignment, job record, global `in-progress.json` lock, results path, evidence path, and public signal. Resume an unexpired lock only when its job and lock IDs match the saved checkpoint and account ownership is verified. If the lock is expired but the inbox and job record still identify that same job as `assigned`, acquire it by atomically replacing it with a fresh lock ID; never reuse the expired ID. A new chat/account may do this without the old local checkpoint, but must create a fresh local run state. The non-forced update determines the winner; after a conflict, reread and proceed only if the live lock matches this invocation. Workers never change job status or delete the lock.
 
 Recovery follows these publication stages in order. First inspect the live assignment, job result, current lock, private results path, and public signal. The publication set is fixed: publish Forty + Story and native-qa.json. Landed is retired and must never be added, including for legacy assignments.
