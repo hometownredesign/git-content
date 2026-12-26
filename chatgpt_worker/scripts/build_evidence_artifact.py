@@ -560,6 +560,24 @@ def _validate_candidate_image_set(image_sets: dict[str, dict[str, object]]) -> N
             )
 
 
+def _normalized_website_host(value: object) -> str:
+    """Return the exact business hostname with only the conventional www alias removed."""
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    parsed = urlsplit(value.strip())
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+        return ""
+    host = parsed.hostname.lower().rstrip(".")
+    return host[4:] if host.startswith("www.") else host
+
+
+def _same_business_host(left_url: object, right_url: object) -> bool:
+    """Treat example.com and www.example.com as one host; reject other subdomains."""
+    left = _normalized_website_host(left_url)
+    right = _normalized_website_host(right_url)
+    return bool(left and right and left == right)
+
+
 def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
                  website_url: str, run_path: Path) -> tuple[dict[str, bytes], dict[str, dict[str, object]], list[dict[str, object]]]:
     normalize_current_report(qa)
