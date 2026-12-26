@@ -83,3 +83,20 @@ A fixed-pool URL may be used as a category fallback under the same provider-leve
 ### Runtime verification boundaries
 
 Attempt bounded URL/header and image-dimension checks only when the active runtime has a supported, reliable route. Record HTTP status, content type, dimensions, and timestamp only when actually observed. A successful HTTP response alone is not proof of visual relevance or correct placement; provider-level license acceptance is handled by the workflow policy above. If bytes/pixels cannot be inspected in the ChatGPT runtime, leave those specific fields UNVERIFIED; do not repeat known failing Wix probes and do not block safe generation solely on pixel access. Browser QA should verify that each selected image actually renders with nonzero dimensions and sensible cropping whenever that capability is available.
+
+### Operational recovery and completion rule
+
+The image requirement must not be confused with access to the primary website or access to remote image pixels. If the primary site's browser route returns `ERR_BLOCKED_BY_ADMINISTRATOR`, record that exact access limitation once, stop retrying that unchanged route, and continue with the available source inventory and the targeted stock-search sequence below. The error is not evidence that the business has no suitable photographs and is not a reason to end the run.
+
+For every missing candidate slot, the worker must:
+1. Name the missing subject/section and calculate the remaining count for Forty and Story together.
+2. Search Pexels once with a targeted subject query, then Unsplash once with a targeted subject query. Do not repeat an unchanged query or broaden the search without a specific reason.
+3. Open each promising individual photo page and record its exact asset URL, stable photo ID when available, displayed creator (or `not credited on source page`), provider, source page, and intended section.
+4. If a provider route is unavailable, record the exact observed error and immediately continue with the other provider. Do not make image-byte, pixel-inspection, or license-page requests a prerequisite.
+5. Check the relevant fixed category pool as a supplement when dynamic results are unavailable or unsuitable. Do not use unrelated category imagery merely to reach the count.
+6. Reconcile the complete two-candidate allocation: six distinct photographs per candidate, one different hero per candidate, and at least three candidate-exclusive photographs per candidate. Keep a single ledger of photo identity and canonical URL so alternate crops, renditions, and query-string variants cannot inflate the count.
+
+The worker may declare a genuine image shortfall only after the bounded provider searches for the actual missing subjects and relevant fixed-pool fallback have been attempted or their unavailability has been recorded. The shortfall record must identify the candidate, required/selected/missing counts, missing subjects, exact targeted queries, provider outcomes, photo pages reviewed, and why each remaining result was unsuitable or unavailable.
+
+An incomplete image allocation blocks publication and nonce authorization, but it does not authorize abandoning all other safe work. Draft both candidates with truthful available material, complete every safe static/native QA task, and preserve the checkpoint. Do not publish an incomplete image set. Conversely, once the allocation contract is met, stop optional image research and continue candidate generation and the remaining workflow in the same invocation. Remote image bytes, pixel inspection, image rendering, and resolution may remain `UNVERIFIED`; they are not image-sourcing blockers and must not be represented as evidence that a photograph was selected or rejected.
+
