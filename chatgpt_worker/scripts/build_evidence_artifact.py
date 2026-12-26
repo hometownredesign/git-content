@@ -619,8 +619,11 @@ def _validate_qa(qa: dict[str, object], job_id: str, lock_id: str,
             )
         raise EvidenceError("delivery_status must be VERIFIED before evidence publication; see normalized delivery-safety checks")
     source_url = qa.get("source_url")
-    if not isinstance(source_url, str) or urlsplit(source_url).hostname != urlsplit(website_url).hostname:
-        raise EvidenceError("native-qa.json source_url host does not match the queued website")
+    if not _same_business_host(source_url, website_url):
+        raise EvidenceError(
+            "native-qa.json source_url host does not match the queued website "
+            "(only an exact root/www hostname pair is accepted)"
+        )
     improvement_log = qa.get("improvement_log")
     if not isinstance(improvement_log, list):
         raise EvidenceError("improvement_log must be an array, including when empty")
