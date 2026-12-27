@@ -104,77 +104,91 @@ cannot be retrieved and verified, stop before production writes and report
 the exact path, branch head, attempts, and errors. Never infer absence from a
 failed fetch or infer absence from an incomplete/truncated tree.
 
-## Recurring worker schedule is immutable
+## Execution authority, recovery, and schedule
 
-The recurring Website POC worker schedule is not part of the worker's task
-state and must never be managed by a worker. This rule is unconditional and
-applies after **every outcome**: success, partial success, failure,
-blocked/preflight failure, API or connector error, claim conflict, timeout,
-or an invocation that cannot find eligible work.
+The production objective is to publish exactly two high-quality, source-grounded,
+standalone candidates: Forty (slot 1) and Story (slot 3), plus the required
+worker-authored native-qa.json. The worker owns progress from verified
+assignment through candidate publication, exact read-back, and authorized
+nonce handoff. GitHub Actions owns independent validation and finalization.
 
-- Never pause, disable, stop, cancel, delete, skip, snooze, or reschedule the
-  recurring task.
-- Never edit its recurrence, enabled/paused state, next-run time, or any other
-  scheduler setting.
-- Never call a scheduler or automation control to change, suspend, or restore
-  the schedule. Do not pause it and do not attempt to resume it; leave schedule
-  management entirely outside the worker.
-- A successful job return ends only the current invocation. It does not mean
-  the recurring task is complete; the next scheduled invocation must remain
-  enabled and run normally.
-- A failed or blocked invocation ends only that attempt. Report the precise
-  outcome and recovery state, preserve the assignment/lock according to the
-  applicable ownership and recovery rules, and allow the next scheduled
-  invocation to run normally.
-- Do not condition schedule behavior on whether work remains in the inbox,
-  whether the current job was returned, or whether an error occurred.
+**Default action: recover and continue. A failed operation is not a terminal
+outcome.** When any operation fails or a capability is unavailable:
 
-The worker may stop the **current invocation** when a documented safety
-condition requires it (for example, another worker owns an unexpired lock).
-That is not permission to stop or alter the recurring schedule. Only a
-separate, explicit user request to change the scheduler outside the worker
-authorizes schedule management.
+1. Capture the exact operation, tool/route, response or exception, and last
+   verified state. Distinguish a call that was never issued from a call that
+   failed.
+2. Classify the failure as transient, route-specific, input/call-construction,
+   capability-specific, quality-related, or a genuine safety/ownership gate.
+3. Consult the single authoritative procedure for that operation. Try its
+   supported fallback routes in order; use bounded retries only where that
+   procedure allows them. Correct a demonstrated argument/input defect before
+   retrying. Never repeat an unchanged failed call, blindly repeat a
+   non-idempotent write, or infer that one failed route means the whole
+   capability is unavailable.
+4. Preserve every verified artifact, digest, Git object ID, and completed
+   phase. Resume from the last verified state; do not regenerate valid
+   candidates or repeat completed checks unless their inputs changed or their
+   evidence is missing/invalid.
+5. If the failed operation is not essential to the next phase, record the
+   limitation and continue all independent safe work. If it is essential,
+   exhaust its documented recovery routes before deciding whether it is a
+   genuine hard stop.
+6. Before any terminal result, verify that no supported recovery route or
+   independent required phase remains unattempted. State the exact evidence,
+   last successful phase, preserved work, ownership state, and safe resume
+   point. Never invent an interruption, quota, outage, or tool failure.
 
-## Blockers are run-scoped; scheduled execution is never gated by prior outcomes
+**Hard stops are narrow and evidence-based.** Stop production writes only
+when safe continuation is genuinely impossible, including: assignment
+identity/status changed; another worker owns an unexpired lock; this worker
+lost or cannot safely establish/reclaim ownership; an explicit account quota
+or reset window prevents the required runtime; output storage is confirmed
+unavailable after its prescribed preflight; required source facts cannot
+support truthful business content after the documented research routes are
+exhausted; a mandatory delivery-safety/integrity condition cannot be satisfied
+without fabrication or weakening the contract; or required publication
+capability remains unavailable after every supported route and bounded
+recovery in the evidence/runtime procedures. A tool error, blocked website,
+missing local checkpoint, unavailable screenshot, unverified remote image
+pixels, single failed fetch, or ordinary PARTIAL QA finding is not by itself
+a hard stop.
 
-A blocker is an outcome for **one invocation only**. It is not a schedule
-state, a queue-wide stop flag, or permission to suppress later invocations.
-This rule applies to every blocker, including documentation/integrity
-failures, unavailable tools or runtimes, quota/rate limits, authentication or
-connector errors, lock conflicts, lost ownership, unsafe candidate content,
-validator failures, publication/read-back failures, and timeouts.
+Safety and ownership gates are never bypassed. Do not fabricate business facts,
+image provenance, QA evidence, hashes, or successful tool results. Do not
+write after lock loss, alter another worker's lock, change the assignment,
+skip required integrity checks, or send a nonce before the complete
+candidate-and-QA checkpoint is committed and independently read back.
+Where a required gate prevents publication, preserve completed local work and
+finish every safe independent task; do not mislabel incomplete work as
+published.
 
-- Stop only the current invocation at the applicable hard gate. Record the
-  blocker category, exact evidence/error, last verified phase, preserved
-  artifacts/object IDs, ownership state, and the precise safe resume point.
-- Never translate a run failure into a scheduler pause/disable, recurrence
-  edit, skipped occurrence, cancellation, snooze, or a persistent
-  "do-not-run" flag. Never create or update a marker whose purpose is to
-  suppress future scheduled invocations.
-- Do not ask the scheduler, dispatcher, or another automation to stop future
-  runs. Do not call automation controls to pause or later resume the task.
-- Every later scheduled invocation must start independently: refresh the
-  current branch-head instructions, inspect live assignment/job/lock state,
-  perform fresh preflight, and classify the then-current condition. A prior
-  run's blocker is diagnostic context only; it is never by itself a reason to
-  skip the new invocation.
-- Preserve queue state according to the lock and recovery protocols. Leave an
-  unclaimed assignment available when preflight fails before lock acquisition;
-  never clear or replace another worker's unexpired lock; resume/reclaim only
-  under the documented ownership and expiry rules. Do not mark a job complete
-  or advance the inbox to hide a blocker.
-- If the same deterministic blocker still exists, the next invocation may
-  reach the same safe stop again after its own fresh checks. That is acceptable:
-  the scheduled invocation still ran, recorded the current evidence, and left
-  future scheduled invocations enabled. Fixing the underlying blocker is a
-  separate repair; disabling the schedule is never the remedy.
-- A terminal status such as BLOCKED, FAILED, or PARTIAL belongs only to the
-  current run/job record. It must not be interpreted by the scheduler as
-  "pause future runs" or "do not dispatch the next scheduled occurrence."
+**Quality is the delivery objective.** Generate Forty and Story as genuinely
+distinct, polished concepts grounded in verified business facts. Fix known,
+reproducible, safe quality defects before publication. Do not use PARTIAL as
+a shortcut around a fixable defect or optional work that remains practical.
+Use PARTIAL only for accurately documented non-safety checks that remain
+unavailable or unresolved after the applicable recovery and repair process;
+never convert a delivery-safety failure into PARTIAL. Publish only when both
+candidates meet the mandatory delivery-safety, image-set, report, and
+integrity requirements. The target is a strong PASS; PARTIAL is a truthful
+fallback status, not the quality target.
 
-The only exception is a separate, explicit user request to change the
-recurring schedule itself. Such a request is outside the worker workflow and
-must not be inferred from any run result.
+**Invocation and schedule rules.** A scheduled production invocation or an
+explicit run/resume request authorizes one live assigned job. A queue lookup
+or task-edit request alone does not. Process only the live assignment; never
+search for or select another customer. The recurring worker schedule must
+remain enabled and unchanged after every outcome. Never pause, disable,
+cancel, skip, snooze, reschedule, or edit its recurrence. A blocker ends only
+the current invocation, never future scheduled invocations. Each later run
+must refresh instructions and independently inspect current assignment,
+job, and lock state; a previous blocker is diagnostic context, not a reason
+to skip the new run.
+
+BLOCKED, FAIL, and PARTIAL describe only the current job/run outcome. They
+are not queue-wide flags or instructions to suppress future runs.
+VERIFIER_COMPLETED is the only completed lifecycle state; nonce publication
+is a handoff, not proof of completion.
 
 ## Invocation intent
 
@@ -582,133 +596,43 @@ and event timestamp. Worker execution must never depend on the dashboard,
 its schedule, successful report generation, or successful telemetry
 persistence.
 
-### Post-lock progress gate — mandatory forward execution
+### Phase progression and recovery
 
-**Mandatory phase progression:** Keep the local run-state ledger current for image sourcing and provenance, candidate generation, native QA, QA-report validation, checkpoint publication, committed read-back, nonce handoff, and verifier observation. After each phase, proceed to the next required phase in the same invocation; do not return a progress-only report while a safe required phase remains. Once both candidates have complete six-image sets sourced from business-owned imagery and/or Pexels/Unsplash under the provider-level workflow policy, and pass delivery safety, finish QA and the report audit, then publish the three-file checkpoint immediately. Do not let optional visual polish, repeated broad research, or best-effort cleanup delay publication. Capture supported QA evidence within the QA phase, but do not wait for unavailable screenshot pixels. A safe PARTIAL quality result is publishable under the evidence contract; an incomplete six-image set or other delivery-safety failure is not. Local HTML drafts are not a published checkpoint.
+A lock or successful preflight is permission to perform the work, not a
+deliverable or stopping point. After the live assignment and owned lock are
+verified, proceed through source research, image allocation, generation of
+both candidates, native QA and repair, report validation, one atomic
+candidate-and-QA publication, exact committed-file read-back, final ownership
+revalidation, and one authorized nonce handoff. Do not return a progress-only
+report while any required safe phase remains.
 
-**Lock acquisition is not a deliverable, a checkpoint at which to end the run,
-or permission to return a status-only response.** In queue mode, the worker
-must complete the current-invocation output/runtime/publication preflight
-before any fresh lock write or expired-lock replacement. If any mandatory
-preflight item fails or remains unverified, do not acquire or replace the lock.
-Record the exact failed check and stop before production queue writes.
+Before generation, inspect the complete branch-pinned remote results tree and
+recover any existing candidate bytes under the recovery procedure. Choose
+RESUME_LOCAL, RECOVER_REMOTE, or FRESH per candidate slot; never regenerate
+verified local or remote work merely because a runtime or local checkpoint
+was lost. Generate only slots proven absent from both trusted local storage
+and the complete remote tree.
 
-After the preflight passes and this invocation acquires or validly resumes the
-lock for the live assigned job, it must immediately proceed into production
-work in the same invocation. Do not end the turn, yield control voluntarily,
-ask the user to restart it, or return a checkpoint/report merely because the
-lock was acquired, the assignment was identified, or a run-state file was
-written. The lock is an ownership guard for doing the work, not the work
-itself. The worker is expected to generate the submitted candidates, complete
-available QA, publish the candidate-and-QA checkpoint, verify read-back, and perform
-the authorized nonce handoff, subject only to the explicit safety and
-ownership gates below.
+Maintain a phase checkpoint with the last completed operation, candidate
+digests, verified Git object IDs, exact errors, recovery attempts, current
+assignment/lock state, and next action. After an error, use the recovery
+policy above and the relevant specialized reference. Preserve successful work
+and continue independent phases. Do not mark an unattempted call as failed or
+describe an ordinary return as an interruption.
 
-If a previous runtime's local directory, candidate files, or checkpoint are
-missing, enter the recovery decision below before generating anything. A
-missing local copy is not evidence that the remote candidate is absent.
+Do not stop at LOCK_ACQUIRED or leave candidate generation as NOT_RUN without
+a currently observed hard-stop condition. Do not stop at research, image
+sourcing, generation, QA, or publication preparation while a required safe
+next phase remains possible. The image policy and evidence contract define
+their own bounded procedures; follow those procedures rather than inventing
+additional retries or skipping required work.
 
-Use exactly one per-run `recovery_mode`:
-- `RESUME_LOCAL`: local candidate bytes exist and match their recorded
-  remote Git blob identities. Reuse those exact bytes and valid digest-bound
-  QA only.
-- `RECOVER_REMOTE`: one or more candidate blobs exist in the current
-  lock-scoped remote results directory but their local bytes are missing or
-  untrusted. Retrieve and verify those exact remote bytes before QA.
-- `FRESH`: only for candidate slots with no valid recoverable local file and
-  no candidate blob in the complete, branch-pinned remote results tree.
-
-Before choosing a mode, revalidate the live assignment and lock, resolve the
-current private results branch head, inspect a complete recursive tree, and
-inspect all submitted candidate paths plus `native-qa.json` in this job's exact
-lock-scoped directory. A failed single-file fetch is a route failure, not
-proof that a candidate is absent. Establish absence only from a complete,
-verified tree at the resolved head.
-
-Make the decision per candidate slot, not all-or-nothing. Preserve every
-verified local or remote candidate. If all remote candidates in the submitted set exist and
-only `native-qa.json` is absent, select `RECOVER_REMOTE`: recover both
-existing candidate files, run QA against those exact bytes, and create only the
-missing report. Do not regenerate candidates merely because the prior
-runtime, local output directory, screenshots, or local checkpoint disappeared.
-Do not reacquire the same job merely to obtain a new run directory while the
-current lock remains valid.
-
-**No silent post-lock stop:** If the current assignment and lock remain valid,
-the output preflight passed, and no explicit hard blocker has been observed,
-the worker must attempt candidate generation. In particular,
-`candidate_generation_status: NOT_RUN` is never an acceptable terminal
-outcome after successful lock acquisition. A checkpoint that ends at
-`LOCK_ACQUIRED` without an observed blocker is a process failure, not a
-successful partial run. Do not describe such a run as blocked, completed, or
-waiting for a later scheduled cycle.
-
-Before returning a terminal `PARTIAL` or `BLOCKED` report, the worker must
-either have attempted candidate generation or record one of these concrete
-stop codes with the observed evidence and last successful phase:
-`ASSIGNMENT_CHANGED`, `LOCK_LOST_OR_EXPIRED`, `OUTPUT_STORAGE_FAILED`,
-`EXPLICIT_SERVICE_QUOTA`, `INSUFFICIENT_VERIFIED_FACTS`,
-`PERSISTENT_RUNTIME_FAILURE`, or `PUBLICATION_TOOL_UNAVAILABLE`.
-A stop code is valid only when its condition was actually observed in this
-invocation. Use the evidence contract for the
-`PUBLICATION_TOOL_UNAVAILABLE` capability test and publication-specific
-stop evidence. A quota code requires an actual service quota/reset message.
-A persistent runtime failure requires the bounded recovery in the runtime
-matrix to have been attempted and failed. A missing prior checkpoint or
-missing prior local artifacts is not a stop code; use `recovery_mode: FRESH`.
-
-If the host/runtime actually interrupts or terminates execution after lock
-acquisition, record `EXECUTION_INTERRUPTED` separately from a technical
-blocker, with the exact observed interruption, timestamp, last successful
-phase, current lock/assignment revalidation result, and all preserved
-artifacts. Do not invent an interruption or use it to explain an ordinary
-voluntary stop. The next authorized invocation must revalidate and resume
-the same assignment/lock when still valid, or follow the lock protocol's
-same-assignment reclaim procedure if expired. Never leave the job at
-`LOCK_ACQUIRED` by choice.
-
-Record `publication_capability`, `qa_report_capability`,
-`recovery_mode`, `candidate_generation_status`, `first_candidate_saved`,
-and `stop_code` in the run checkpoint. If preflight passed, the lock is
-still current, a supported publication route is available, and
-`candidate_generation_status` is `NOT_RUN`, the execution gate fails:
-continue the fresh run instead of returning a terminal status. Once the
-all submitted candidates pass delivery safety, complete available QA, generate and
-validate native-qa.json, then publish all submitted candidate files and native-qa.json together using the
-ordering, per-file transfer procedure, bounded retry rules, and
-failure classification in [the evidence contract](references/evidence-contracts.md).
-
-Treat the workflow as independently checkpointed phases, not one
-all-or-nothing attempt. For each operational failure, follow that step's
-authoritative recovery procedure. If a corrected retry also fails, mark only
-that step `BLOCKED`, preserve the exact tool response and artifacts already
-completed, and continue every remaining safe, independent task. Record the
-operation and tool, whether a call was made, the exact response or exception,
-attempt count, expected/returned identifiers when applicable, last
-successful checkpoint, and next safe action. Do not describe an unissued
-call as a GitHub rejection. Do not return a generic blocked report while QA,
-evidence preparation, candidate delivery, or other authorized work remains
-possible.
-
-If a lock expires, changes, or is replaced, stop production GitHub writes
-immediately. Continue only local checks, preservation of already-created
-local files, and reporting when the output directory remains available; do
-not acquire another customer's job or use an obsolete lock.
-A required safety gate is not skippable: before the output canary passes,
-on an explicit account-quota/reset message, without the current assigned
-job and owned lock, or when source facts cannot support truthful content,
-do not generate or write production artifacts. Continue allowed read-only
-work and deliver the resulting status/research; do not bypass the gate with
-another worker or executor.
-
-The final response must include links to all deliverables actually saved,
-a per-phase status (`PASS`, `PARTIAL`, `BLOCKED`, or `NOT RUN`), and
-the exact operation/error for any incomplete step. “Partial” is a valid
-delivery; silently stopping is not. Never claim a remote upload, evidence
-validation, or completion that did not occur. The evidence contract defines
-the exact conditions for nonce authorization.
-
-The skill lifecycle is 2 initial slot attempts (Forty and Story) plus at most 2 targeted retries, one per failed slot. A quality-only PARTIAL result does not make an already delivery-safe slot eligible for regeneration.
+Before a terminal response, prove that every applicable recovery route has
+been attempted or is inapplicable, and that every remaining safe independent
+phase has been completed. Record the exact hard-stop condition and evidence,
+or report the actual furthest verified lifecycle state. Never claim
+publication, nonce handoff, validator success, or completion without its
+required verification.
 
 ### 1. Establish verified business inputs
 
@@ -1129,121 +1053,37 @@ Before writing candidate HTML, apply the **source-site-first selection gate** in
 
 Do not retrieve, stage, transfer, import, or execute `website-poc-generator/validate_candidates.py` as a separate publication prerequisite. Do not retrieve or execute the GitHub Actions validator locally. The authoritative post-submission validator runs in GitHub Actions after the evidence-ready nonce. Local native QA must still perform and record the image-ledger and candidate-set checks listed above; removing the script-execution prerequisite does not waive those checks. Local QA does not inspect remote pixels, guarantee image relevance, prove actual browser rendering beyond the checks actually run, measure resolution, or provide legal advice. Record those observations separately and honestly. Known runtime image-fetch limitations may leave load/pixel/resolution evidence UNVERIFIED, but they do not waive the six-image sourcing and candidate-set requirements.
 
-## Mandatory execution-to-completion rule — no premature handoff
+## Completion, retries, and terminal accounting
 
-This section is an execution requirement, not a suggestion or reporting preference.
-It applies to every authorized queued production invocation and takes
-precedence over any generic instruction to summarize progress.
+Follow the phase progression and recovery policy above together with the
+specialized lock, runtime, recovery, source-research, QA, image, and evidence
+references. Those references own their detailed procedures; this section does
+not create a competing retry sequence.
 
-### Progress is not completion
+A transient connector/API error, timeout, rate limit, transport truncation,
+failed retrieval route, parser/harness error, or validator finding must be
+diagnosed using the exact observed response. Use the relevant documented
+fallback, bounded retry, corrected input, or repair. Before repeating a
+non-idempotent write, inspect repository state to determine whether it already
+succeeded. Preserve successful objects and resume from the last verified
+operation. Never weaken a gate to force completion.
 
-A successful preflight, valid lock, completed research, completed image
-ledger, saved HTML drafts, successful browser checks, or a locally generated
-QA report is an intermediate checkpoint. None authorizes the worker to end
-the invocation while a safe required phase remains. In particular, do not
-return a progress-only response saying that validation, publication,
-read-back, nonce submission, or verifier observation is still outstanding.
+Before ending an authorized queued invocation, account for:
+- live assignment and lock state;
+- Forty and Story generation and their final digests;
+- six-image allocation and provenance for each candidate;
+- native static/browser QA, repairs, and remaining quality findings;
+- worker-side native-qa.json validation and reconciliation;
+- atomic candidate-and-QA commit and exact committed read-back;
+- final assignment/lock revalidation and nonce authorization;
+- matching Actions validator/finalizer observation.
 
-Once the two candidates and the worker QA report are ready, the worker must
-actively execute the remaining workflow in this same invocation:
-
-1. Complete local native QA against both final candidates, including the
-   documented browser, interaction, image-ledger, candidate-set, and saved-
-   byte checks. Do not retrieve or execute the GitHub Actions validator
-   locally, and do not make execution of a checked-in validator script a
-   separate publication gate.
-2. Complete worker-side native-qa.json validation and all documented
-   pre-publication reconciliations. The worker owns local QA and report
-   integrity; GitHub Actions owns authoritative post-submission validation.
-3. If a correctable local QA or report check fails, repair only the affected
-   HTML or QA item, rerun the relevant local checks, and refresh candidate
-   digests whenever HTML changes. Do not abandon the run after the first
-   correctable failure.
-4. When all hard publication gates pass, publish the exact three required
-   files together in the assigned lock-scoped results directory and one
-   checkpoint commit: candidate-forty.html, candidate-story.html, and
-   native-qa.json.
-5. Read back the committed files and verify exact candidate bytes/digests,
-   QA JSON integrity and semantics, job/lock identity, and all required
-   report/evidence relationships. A successful write response alone is not
-   read-back verification.
-6. Revalidate current assignment and lock ownership/expiry immediately
-   before nonce handoff. If still authorized, submit the evidence-ready
-   nonce. This is the trigger for the GitHub Actions validator; do not wait
-   for a separate local execution of that validator.
-7. Observe the GitHub Actions validator and finalizer outcome using the
-   documented bounded polling/recovery procedure. If Actions passes and the
-   finalizer confirms completion, the worker job is complete. If Actions
-   fails, inspect its actual logs and artifacts, identify the specific
-   defect, correct only the affected HTML or QA report, republish the
-   complete three-file checkpoint, verify read-back, send a fresh nonce,
-   and monitor the next run. Repeat the bounded repair cycle until success
-   or a genuine hard stop. Report actual terminal results; never infer
-   approval from nonce submission or a queued/running workflow.
-
-### Retry and recovery before stopping
-
-For transient connector/API errors, timeouts, rate limits, transport
-truncation, or a failed supported retrieval route, follow the documented
-fallback and recovery procedure. Retry with bounded backoff and verify the
-resulting repository state before repeating a write. A single failed tool
-call is not proof that the phase is impossible. Never repeat a non-idempotent
-write blindly; first inspect branch/commit state and determine whether the
-write already succeeded. If one route fails, try the documented alternate
-route. If the local validator or report parser fails, inspect the actual
-error, correct the input or use the documented runtime recovery, and rerun.
-Do not invent errors, claim an attempt was made when it was not, or silently
-skip a required phase.
-
-### Hard-stop criteria are narrow and evidence-based
-
-Stop production writes only when a current contract hard gate genuinely
-prevents safe continuation, such as:
-- the assignment no longer matches the requested job;
-- the live lock is absent and cannot be safely acquired, belongs to
-  another worker/job with an unexpired lease, or an expired same-assignment
-  lock cannot be safely reclaimed under the single-lock protocol;
-- the required repository/authentication capability remains unavailable
-  after documented recovery;
-- a required safety/integrity gate cannot be made to pass without
-  fabricating evidence or weakening the contract; or
-- the complete required image set cannot be sourced after the bounded
-  Pexels/Unsplash process.
-
-An expired or invalid lock is not permission to create or replace a lock
-unless the current invocation's explicit authorization and live contract
-allow that action. Never change assignment, schedule, queue state, or lock
-ownership merely to force completion. If authorization is lost, stop writes,
-preserve local work, and report the exact observed condition.
-
-A PARTIAL visual, functional, or experience quality result is not by itself
-a publication blocker when delivery-safety and all mandatory publication
-gates pass. Record the shortcoming accurately in native-qa.json and its
-improvement_log, then publish. UNVERIFIED remote image pixels, image loading,
-or resolution are not blockers when the required image sourcing and local
-native-QA image-ledger/candidate-set checks pass. Do not turn optional
-quality observations into new hard gates.
-
-### Required terminal accounting
-
-Before ending any authorized queued invocation, compare the actual run state
-against this phase ledger and explicitly account for every phase:
-- assignment and live lock verified;
-- Forty and Story generated;
-- six-image set and image ledger checked as part of local native QA;
-- local browser/interaction/native QA results recorded truthfully;
-- native-qa.json worker-side validation and reconciliation passed;
-- three-file checkpoint committed, or exact hard-stop reason;
-- committed read-back verified, or exact hard-stop reason;
-- nonce submitted, or exact authorization/validation blocker;
-- Actions validator and finalizer/verifier observed, or exact still-running
-  state and documented next observation.
-
-Never describe the task as complete until the verifier confirms final
-completion. Never describe it as merely “in progress” without identifying
-the last completed phase, the next concrete operation, and the specific
-observed blocker preventing that operation. Preserve all safe work and
-continue every independent required phase that remains possible.
+Use the actual furthest lifecycle state: CANDIDATES_AND_QA_PUBLISHED,
+NONCE_SENT, AWAITING_VERIFIER, or VERIFIER_COMPLETED. If execution
+was genuinely interrupted, record the observed interruption and resume point;
+do not infer interruption from a normal return. The final response must
+distinguish published candidates from local drafts and handoff from verified
+completion.
 
 ## Execution clarification — research must lead to production
 
