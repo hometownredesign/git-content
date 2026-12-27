@@ -108,82 +108,26 @@ a prepared payload, or an attempted API call.
 
 ## Failure handling and automation boundary
 
-## Recurring worker schedule is immutable
+The canonical Website POC generator skill is the sole authority for
+execution recovery, terminal decisions, and recurring-schedule protection.
+Follow its **Execution authority, recovery, and schedule** and **Phase
+progression and recovery** sections. Specialized references remain authoritative
+for their own operations: lock ownership, runtime capability, source research,
+candidate recovery, QA, and evidence publication.
 
-The recurring Website POC worker schedule is not part of the worker's task
-state and must never be managed by a worker. This rule is unconditional and
-applies after every outcome: success, partial success, failure,
-blocked/preflight failure, API or connector error, claim conflict, timeout,
-or an invocation that cannot find eligible work.
-
-- Never pause, disable, stop, cancel, delete, skip, snooze, or reschedule the
-  recurring task.
-- Never edit its recurrence, enabled/paused state, next-run time, or any other
-  scheduler setting.
-- Never call a scheduler or automation control to change, suspend, or restore
-  the schedule. Do not pause it and do not attempt to resume it.
-- A successful job return ends only the current invocation; the next
-  scheduled invocation must remain enabled and run normally.
-- A failed or blocked invocation ends only that attempt. Report the precise
-  outcome and recovery state, preserve job/lock state under the applicable
-  ownership rules, and allow the next scheduled invocation to run normally.
-- Do not condition schedule behavior on inbox contents, job return status, or
-  whether an error occurred.
-
-The worker may stop the current invocation for a documented safety condition,
-such as lost ownership or an unexpired competing lock. That never authorizes
-stopping or changing the recurring schedule. Schedule management is entirely
-outside the worker's authority.
-
-## Blockers are run-scoped; scheduled execution is never gated by prior outcomes
-
-A blocker is an outcome for **one invocation only**. It is not a schedule
-state, a queue-wide stop flag, or permission to suppress later invocations.
-This rule applies to every blocker, including documentation/integrity
-failures, unavailable tools or runtimes, quota/rate limits, authentication or
-connector errors, lock conflicts, lost ownership, unsafe candidate content,
-validator failures, publication/read-back failures, and timeouts.
-
-- Stop only the current invocation at the applicable hard gate. Record the
-  blocker category, exact evidence/error, last verified phase, preserved
-  artifacts/object IDs, ownership state, and the precise safe resume point.
-- Never translate a run failure into a scheduler pause/disable, recurrence
-  edit, skipped occurrence, cancellation, snooze, or a persistent
-  "do-not-run" flag. Never create or update a marker whose purpose is to
-  suppress future scheduled invocations.
-- Do not ask the scheduler, dispatcher, or another automation to stop future
-  runs. Do not call automation controls to pause or later resume the task.
-- Every later scheduled invocation must start independently: refresh the
-  current branch-head instructions, inspect live assignment/job/lock state,
-  perform fresh preflight, and classify the then-current condition. A prior
-  run's blocker is diagnostic context only; it is never by itself a reason to
-  skip the new invocation.
-- Preserve queue state according to the lock and recovery protocols. Leave an
-  unclaimed assignment available when preflight fails before lock acquisition;
-  never clear or replace another worker's unexpired lock; resume/reclaim only
-  under the documented ownership and expiry rules. Do not mark a job complete
-  or advance the inbox to hide a blocker.
-- If the same deterministic blocker still exists, the next invocation may
-  reach the same safe stop again after its own fresh checks. That is acceptable:
-  the scheduled invocation still ran, recorded the current evidence, and left
-  future scheduled invocations enabled. Fixing the underlying blocker is a
-  separate repair; disabling the schedule is never the remedy.
-- A terminal status such as BLOCKED, FAILED, or PARTIAL belongs only to the
-  current run/job record. It must not be interpreted by the scheduler as
-  "pause future runs" or "do not dispatch the next scheduled occurrence."
-
-The only exception is a separate, explicit user request to change the
-recurring schedule itself. Such a request is outside the worker workflow and
-must not be inferred from any run result.
+Do not duplicate retry sequences or invent a new stop condition in this
+contract. A failed operation requires diagnosis and its documented recovery
+before a terminal outcome. Preserve verified work, continue independent safe
+phases, and stop production writes only at a genuine safety, ownership,
+integrity, or exhausted-capability boundary. Never pause or alter the recurring
+schedule. A prior invocation's blocker does not suppress a later run.
 
 For private queue documentation, use the authenticated GitHub connector as
-specified in the scheduled worker entrypoint. A failed Web Search/web retrieval
-route or a single file-fetch 404 is a retrieval-route failure, not proof of
-missing documentation or repository permissions. Continue the supported
+specified in the scheduled worker entrypoint. A failed retrieval route is not
+proof of missing documentation or repository permissions. Continue supported
 connector fallbacks against the same verified branch head; do not read or
-modify production state until the required documentation is retrieved and
-integrity-verified. Preserve the assignment, lock, and queue state when this
-read-only gate cannot be completed.
+modify production state until required documentation is retrieved and
+integrity-verified.
 
 ## Standalone simulation
 
