@@ -5,60 +5,23 @@ The public dispatcher publishes the next eligible customer to the private
 `current-todo/assignment.json` inbox. Workers process only that assignment;
 they never search the full queue or choose a customer.
 
-## Recurring schedule is immutable
+## Schedule and recovery authority
 
-The recurring Website POC worker task must remain enabled and unchanged after
-every outcome—success, partial success, failure, blocked/preflight failure,
-connector/API error, claim conflict, timeout, or no eligible assignment.
-Workers must never pause, disable, stop, cancel, delete, skip, snooze, or
-reschedule it; edit its recurrence or next-run time; or call an automation
-control to change, suspend, or restore it. A successful or failed invocation
-ends only that attempt. Preserve the next scheduled run so it can retry or
-process the next assignment normally. This rule is unconditional and is not
-overridden by any worker error or job result. A worker may stop only its
-current invocation for a documented safety condition; it may not stop the
-recurring task.
+The recurring Website POC worker schedule must remain enabled and unchanged
+after every outcome. Workers must never pause, disable, stop, cancel, delete,
+skip, snooze, reschedule, or edit its recurrence or next-run time.
 
-## Blockers are run-scoped; scheduled execution is never gated by prior outcomes
+The canonical execution, recovery, hard-stop, and quality policy lives in
+[the Website POC generator skill](../skills/website-poc-generator/SKILL.md),
+under **Execution authority, recovery, and schedule** and **Phase progression
+and recovery**. Follow that policy for every failure: recover through the
+operation's authoritative procedure, preserve verified work, and continue
+every safe required phase. A blocker ends only the current invocation; it
+never suppresses a future scheduled run.
 
-A blocker is an outcome for **one invocation only**. It is not a schedule
-state, a queue-wide stop flag, or permission to suppress later invocations.
-This rule applies to every blocker, including documentation/integrity
-failures, unavailable tools or runtimes, quota/rate limits, authentication or
-connector errors, lock conflicts, lost ownership, unsafe candidate content,
-validator failures, publication/read-back failures, and timeouts.
-
-- Stop only the current invocation at the applicable hard gate. Record the
-  blocker category, exact evidence/error, last verified phase, preserved
-  artifacts/object IDs, ownership state, and the precise safe resume point.
-- Never translate a run failure into a scheduler pause/disable, recurrence
-  edit, skipped occurrence, cancellation, snooze, or a persistent
-  "do-not-run" flag. Never create or update a marker whose purpose is to
-  suppress future scheduled invocations.
-- Do not ask the scheduler, dispatcher, or another automation to stop future
-  runs. Do not call automation controls to pause or later resume the task.
-- Every later scheduled invocation must start independently: refresh the
-  current branch-head instructions, inspect live assignment/job/lock state,
-  perform fresh preflight, and classify the then-current condition. A prior
-  run's blocker is diagnostic context only; it is never by itself a reason to
-  skip the new invocation.
-- Preserve queue state according to the lock and recovery protocols. Leave an
-  unclaimed assignment available when preflight fails before lock acquisition;
-  never clear or replace another worker's unexpired lock; resume/reclaim only
-  under the documented ownership and expiry rules. Do not mark a job complete
-  or advance the inbox to hide a blocker.
-- If the same deterministic blocker still exists, the next invocation may
-  reach the same safe stop again after its own fresh checks. That is acceptable:
-  the scheduled invocation still ran, recorded the current evidence, and left
-  future scheduled invocations enabled. Fixing the underlying blocker is a
-  separate repair; disabling the schedule is never the remedy.
-- A terminal status such as BLOCKED, FAILED, or PARTIAL belongs only to the
-  current run/job record. It must not be interpreted by the scheduler as
-  "pause future runs" or "do not dispatch the next scheduled occurrence."
-
-The only exception is a separate, explicit user request to change the
-recurring schedule itself. Such a request is outside the worker workflow and
-must not be inferred from any run result.
+This entrypoint owns invocation refresh, integrity verification, assignment
+discovery, and routing to the specialized procedures below. It must not
+duplicate their retry or hard-stop rules.
 
 ## Every run
 
