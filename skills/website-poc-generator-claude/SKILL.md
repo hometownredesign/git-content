@@ -153,9 +153,10 @@ exposed; do not guess one.
 
 This section applies after the lock is taken, during candidate generation. It
 follows `source-research.md` and `image-policy.md` for selection rules, with the
-overrides below.
+overrides below. The methods in this section were tested in the sandbox; the
+results are recorded in section 8.12.
 
-**Discovery.**
+**Discovery of source-site images.**
 
 1. Read the business's source pages with `web_fetch`. Only URLs that appeared in an
    earlier search or fetch result can be fetched.
@@ -166,46 +167,80 @@ overrides below.
 3. Exclude logos, icons, social badges, award graphics, and tracking pixels. Do not
    use them as photographs.
 
-**Fallback.**
+**Finding stock photos (Pexels and Unsplash).**
 
-4. When source photos are fewer than six usable images, search Pexels first and
-   Unsplash second with `web_search`, one query per missing subject. Do not call the
-   Pexels or Unsplash APIs; the sandbox cannot reach them.
-5. A stock image is usable only when both of these were found in search or fetch
+4. Search with `web_search` using one targeted query per subject the business needs
+   (for example, `unsplash photo lawn aeration` or `pexels photo hedge trimming`).
+   Broad queries return collection and article pages that do not qualify.
+5. A stock image is usable only when all of these hold, each shown by search or fetch
    results:
-   - its exact image URL (for example `images.pexels.com/...` or `images.unsplash.com/...`), and
-   - its own individual photo-page URL (for example `pexels.com/photo/<id>/` or `unsplash.com/photos/<slug>`), which shows that image.
-   A grouped, collection, search, or category page never counts as a photo page, even
-   if it displays the image. If either URL is missing, the image is not usable.
-   Never build a URL by pattern, and never pair an image URL with a page that does not
-   show it.
-6. Creator and licence data often cannot be read from search snippets. Record
-   `creator: not credited on source page` unless the photo page itself was fetched
-   and shows it. Never guess a creator or licence.
+   - its own individual photo page (`unsplash.com/photos/<slug>-<id>` or
+     `pexels.com/photo/<id>/` for that image alone);
+   - its exact image URL (`images.unsplash.com/...` or `images.pexels.com/...`);
+   - a licence that is free to use, shown on that photo page (for Unsplash, the
+     `Free to use under the Unsplash License` line).
+   Grouped, collection, search, category, and article pages never count, even if
+   they display the image. Never build a URL by pattern, and never pair an image URL
+   with a page that does not show it.
+6. **Unsplash+ is excluded.** Reject any Unsplash photo whose page says
+   `Licensed under the Unsplash+ License`, shows a plus-sign or lock icon, or is
+   credited to a paid collection contributor such as Getty Images. Only the free
+   Unsplash License qualifies.
+7. Record the creator's name from the photo page (`meta-author`, the `by ...` line,
+   or the `@handle`). If the photo page was not fetched, record
+   `creator: not credited on source page`. Never guess a creator or licence.
+
+**Retrieving a photo page's image URL.** Fetching an Unsplash photo page with
+`web_fetch` returns its image URL in the page content (`meta-og:image`,
+`meta-twitter:image`, and the image element). Use that URL only for the photo that
+page describes. Unsplash fetches may return a stored copy with an older retrieval
+date; record the `retrieved_at` value.
 
 **Hotlinking.**
 
-7. Candidates reference each image by its absolute URL. Do not embed image bytes,
+8. Candidates reference each image by its absolute URL. Do not embed image bytes,
    and do not download images into the run directory.
-8. Production pages therefore load their photos from third-party hosts. This is
+9. Production pages therefore load their photos from third-party hosts. This is
    the same approach the ChatGPT worker takes, and it is an approved exception to
    standalone output for image URLs only. Scripts, stylesheets, and fonts remain
    self-contained.
-9. Browser checks may report images as not loaded in the sandbox. Record them as
-   `remote_images: UNAVAILABLE_SANDBOX_NETWORK` and do not treat them as layout
-   failures.
+10. Browser checks may report images as not loaded in the sandbox. Record them as
+    `remote_images: UNAVAILABLE_SANDBOX_NETWORK` and do not treat them as layout
+    failures.
 
 **Minimum set and uniqueness.**
 
-10. Each candidate needs six usable images in total, its hero included, with at least
-    three candidate-exclusive images. Count only images that meet step 5. Do not reuse
-    one candidate's exclusive image in the other candidate.
-11. If the usable set cannot reach six images, stop with `IMAGE_SET_INCOMPLETE`. Do
+11. Each candidate needs six usable images in total, its hero included, with at least
+    three candidate-exclusive images. Count only images that meet step 5 and are not
+    Unsplash+. Do not reuse one candidate's exclusive image in the other candidate.
+12. If the usable set cannot reach six images, stop with `IMAGE_SET_INCOMPLETE`. Do
     not build a candidate with missing or unverified photos, and do not substitute
     template demo imagery.
 
 **Ledger.** Record for each image: candidate slot, section, exact image URL, its
 individual photo-page URL, source type (`business_source`, `pexels`, or `unsplash`),
-creator, rights basis, and discovery method. Keep the ledger in the
-`IMAGE-ASSET-LEDGER` comment the validator reads. The validator checks the photo-page
-URL for each stock image, so it must come from search or fetch results.
+creator, licence line as shown on the page, retrieval date, and discovery method.
+Keep the ledger in the `IMAGE-ASSET-LEDGER` comment the validator reads. The
+validator checks the photo-page URL for each stock image, so it must come from
+search or fetch results.
+
+**What has been tested (2026-12-28).**
+
+- Fetching an Unsplash photo page with `web_fetch` returns its image URL and
+  licence line. Three free photos were verified this way: `bsld7GjQwjI` (Michael
+  Smith), `iFaH7ZPcbyM` (Erik Mclean) and `zRCNMoW-goc` (Jeremy Boley). Their page
+  and image URLs were both confirmed.
+- Pexels photo pages block `web_fetch` with a bot-detection error. Pexels images
+  appear only as listing-page snippets, so they fail step 5 unless a photo page is
+  verified another way.
+- Article pages (for example, Ace Hardware, Bob Vila, LawnStarter, Angi) show images
+  on third-party hosts without photo-page URLs. They fail step 5.
+- Targeted searches for aeration and hedge-trimming returned collection pages,
+  Unsplash+ items, or paid stock listings. None produced a usable free photo.
+- The sandbox cannot reach the customer's site or the image hosts, so the Claude
+  build cannot download, embed, or visually check the images.
+- The Naturescape Indianapolis South page has no usable business photos. It shows
+  only an award badge and a social logo, both excluded by step 3.
+- Current yield: three usable free photos, against six needed per candidate.
+  Candidates cannot be built until more verified photos are found, so the run stops
+  with `IMAGE_SET_INCOMPLETE`.
