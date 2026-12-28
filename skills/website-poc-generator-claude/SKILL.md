@@ -1,0 +1,142 @@
+---
+name: website-poc-generator-claude
+description: Claude-runtime sibling of website-poc-generator. Produces the same two Forty and Story candidates plus native-qa.json for the live private queue assignment, using Claude's GitHub connector and bash sandbox. Fails closed before taking any lock if integrity or publication capability is missing.
+---
+
+# Website POC Generator (Claude runtime)
+
+This skill is the Claude-runtime equivalent of `skills/website-poc-generator`. It
+produces the same deliverables under the same queue, lock, evidence, and nonce
+contracts. It differs only where Claude's tools differ from the ChatGPT session.
+
+## 1. Status and gates
+
+This skill is inactive until its preflight in section 4 passes in a live run.
+If any gate in section 4 cannot be satisfied, the run stops before it takes the
+lock and writes nothing to production state.
+
+The recurring ChatGPT `Website POC Worker` schedule is not changed by this skill.
+Do not pause, edit, or reschedule it. Do not add a Claude schedule here; the
+schedule is configured by the owner outside this repository.
+
+## 2. What is shared and what is replaced
+
+Shared, read at the same pinned commit as the ChatGPT skill, and binding here:
+
+- `skills/website-poc-generator/references/worker-lock-protocol.md`
+- `skills/website-poc-generator/references/evidence-contracts.md`, with the
+  transport overrides in section 5 applied
+- `skills/website-poc-generator/references/recovery-procedures.md`
+- `skills/website-poc-generator/references/source-research.md`
+- `skills/website-poc-generator/references/template-specifications.md`
+- `skills/website-poc-generator/references/design-system.md`
+- `skills/website-poc-generator/references/qa-requirements.md`
+- `skills/website-poc-generator/references/image-policy.md`
+- `skills/website-poc-generator/references/fallback-image-pools.json`
+- `chatgpt_worker/GENERATION_WORKER_CONTRACT.md` (ordering and boundaries)
+
+Replaced by this skill:
+
+- `skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md` is
+  replaced by `references/claude-runtime-matrix.md` in this folder.
+- The ChatGPT `SKILL.md` sections on Python cells, the Files Library bridge, and
+  ChatGPT download roots do not apply.
+- `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md` remains the scheduled-entry
+  reference for invocation rules. Its integrity procedure is replaced by
+  section 3 below, and its integrity requirements are not met by that procedure
+  unless the owner approves the downgrade described in section 3.
+
+Where a shared reference says "ChatGPT session," "Files bridge," or "Python Run,"
+read it as this runtime's equivalent in section 5.
+
+## 3. Refresh and integrity gate
+
+Before reading the assignment, lock, or any production state:
+
+1. Resolve the head of `hometownredesign/git-content:chatgpt-worker` with the
+   connector's branch listing and record its `sha` as the pinned commit.
+2. Read each file in section 2 with the connector's file read at `ref` set to
+   that pinned commit SHA. Record the blob SHA the connector reports for each.
+3. Read the containing directories at the same pinned SHA to confirm every
+   required path exists.
+
+**Owner decision required.** The ChatGPT entrypoint verifies each file against a
+complete recursive Git tree. The connector used here may not expose a
+recursive-tree read. If it cannot, this skill can only confirm per-file blob SHAs
+and directory presence at one commit. That is weaker than the ChatGPT gate. It
+should not be used for unattended production writes until the owner accepts it
+in writing.
+
+Stop before reading production state if any read fails, a required path is
+missing, or the pinned commit cannot be resolved. Never fall back to cached or
+remembered instructions.
+
+Then read the private documentation at `hometownredesign/git-content-private`,
+branch `chatgpt-worker`, using the same pinned-read rule:
+
+- `private_automation/queue/generation/README.md`
+- `private_automation/queue/generation/schemas/job.schema.json`
+- `private_automation/queue/generation/schemas/assignment.schema.json`
+- `private_automation/queue/generation/schemas/in-progress.schema.json`
+
+## 4. Preflight (read-only, before any lock)
+
+All of these must pass in the current run:
+
+1. **Assignment.** Read `current-todo/assignment.json`. If it is absent or not
+   `assigned`, report that and stop. Record its `job_id`, `customer_key`, and
+   blob SHA. Process only this job.
+2. **Runtime.** `bash_tool` works and a fresh run directory under
+   `/home/claude/` can be created, written, read back, and removed. Record it.
+   The run directory is local only.
+3. **Browser.** Check for a Chromium executable and Python Playwright as described
+   in `claude-runtime-matrix.md`. If either is missing, browser checks are
+   BLOCKED. Delivery may still proceed as PARTIAL under the shared rules, but only
+   if every delivery-safety check passes.
+4. **Publication capability.** Confirm the connector can write a multi-file
+   change as one commit (not one commit per file) and can read back blob SHAs.
+   Per `claude-runtime-matrix.md`, the single-commit write must be proven
+   before the lock is taken. If it cannot be proven, stop here with
+   `PUBLICATION_CAPABILITY_UNAVAILABLE`. Do not take the lock.
+5. **Lock tree integrity.** The lock commit must preserve every other path in the
+   private branch. If the connector cannot read the complete tree before and after
+   the change, the lock cannot be verified. Stop with `LOCK_INTEGRITY_UNVERIFIABLE`.
+
+Only after all five pass may the run acquire or resume the lock under
+`worker-lock-protocol.md`.
+
+## 5. Transport and publication overrides
+
+These replace the Base64 and Files-bridge rules in `evidence-contracts.md` for
+this runtime:
+
+- Candidate and report content is written first to the local run directory with
+  `bash_tool`, byte-exact. Its Git blob SHA-1 is computed locally as
+  `sha1("blob " + byte_length + NUL + bytes)`.
+- The same exact content is then passed to the connector's multi-file commit.
+  The connector's returned blob SHA must equal the locally computed one for each
+  file. Any mismatch is an integrity failure: no commit, no nonce.
+- The three files (`candidate-forty.html`, `candidate-story.html`,
+  `native-qa.json`) are committed together under
+  `results/<result_slug>/run-<job-id>-lock-<lock-id>/`. A per-file commit is not
+  permitted.
+- The Files Base64 bridge is not available here. If direct transfer fails, do not
+  retry with a different encoding or split the payload. Stop with
+  `PUBLICATION_TRANSFER_FAILED` and keep verified local work.
+- Temporary Files staging cleanup does not apply.
+
+## 6. Hard rules inherited from the shared contract
+
+- Forty (slot 1) and Story (slot 3) only. Never Landed or a third candidate.
+- Never send the nonce before every committed file is read back and verified and
+  the live assignment and lock are rechecked.
+- Never extend, clear, or reclaim a lock outside `worker-lock-protocol.md`.
+- Never fabricate facts, image provenance, QA results, hashes, or tool results.
+- Report the exact stop code, last successful phase, and a safe resume point when
+  stopping.
+
+## 7. Lock identity
+
+Use a fresh UUID for `worker_id` and a separate fresh UUID for `lock_id`. Set the
+display name to `Claude (scheduled)`. Set email to `null` because it is not
+exposed; do not guess one.
