@@ -33,6 +33,8 @@ Shared, read at the same pinned commit as the ChatGPT skill, and binding here:
 - `skills/website-poc-generator/references/qa-requirements.md`
 - `skills/website-poc-generator/references/image-policy.md`
 - `skills/website-poc-generator/references/fallback-image-pools.json`
+- `website-poc-generator/assets/html5up/` (the Forty, Landed, and Story template
+  sources, with their `SOURCE.md` and `LICENSE.txt` files)
 - `chatgpt_worker/GENERATION_WORKER_CONTRACT.md` (ordering and boundaries)
 
 Replaced by this skill:
@@ -42,34 +44,35 @@ Replaced by this skill:
 - The ChatGPT `SKILL.md` sections on Python cells, the Files Library bridge, and
   ChatGPT download roots do not apply.
 - `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md` remains the scheduled-entry
-  reference for invocation rules. Its integrity procedure is replaced by
-  section 3 below, and its integrity requirements are not met by that procedure
-  unless the owner approves the downgrade described in section 3.
+  reference for invocation rules. Its integrity procedure is replaced by the
+  gate in section 3.
 
 Where a shared reference says "ChatGPT session," "Files bridge," or "Python Run,"
 read it as this runtime's equivalent in section 5.
 
-## 3. Refresh and integrity gate
+## 3. Integrity gate
 
-Before reading the assignment, lock, or any production state:
+Before reading the assignment, lock, or any production state, clone the public
+repository and verify it with git:
 
-1. Resolve the head of `hometownredesign/git-content:chatgpt-worker` with the
-   connector's branch listing and record its `sha` as the pinned commit.
-2. Read each file in section 2 with the connector's file read at `ref` set to
-   that pinned commit SHA. Record the blob SHA the connector reports for each.
-3. Read the containing directories at the same pinned SHA to confirm every
-   required path exists.
+1. Clone with `git clone --branch chatgpt-worker --single-branch
+   https://github.com/hometownredesign/git-content.git`.
+2. Record the commit with `git rev-parse HEAD` and the root tree with
+   `git rev-parse HEAD^{tree}`. The commit must match the branch head that the
+   connector reports. Use that commit as the pinned commit for the whole run.
+3. For each required path (every file and folder listed in section 2, plus
+   `skills/website-poc-generator-claude/`), compare `git rev-parse HEAD:<path>`
+   with the tree or blob SHA the connector reports for that path at the pinned
+   commit. Every path must match.
+4. Read the required files from the clone at the pinned commit, not from
+   memory or from a cached copy.
 
-**Owner decision required.** The ChatGPT entrypoint verifies each file against a
-complete recursive Git tree. The connector used here may not expose a
-recursive-tree read. If it cannot, this skill can only confirm per-file blob SHAs
-and directory presence at one commit. That is weaker than the ChatGPT gate. It
-should not be used for unattended production writes until the owner accepts it
-in writing.
+If the clone fails, the commit does not match the connector's branch head, or any
+required path differs, stop with `REFRESH_UNVERIFIED`. Do not fall back to a
+connector-only check, and do not proceed with partial data.
 
-Stop before reading production state if any read fails, a required path is
-missing, or the pinned commit cannot be resolved. Never fall back to cached or
-remembered instructions.
+The pinned commit also covers the template sources. Templates are read from the
+clone, never from a stored copy.
 
 Then read the private documentation at `hometownredesign/git-content-private`,
 branch `chatgpt-worker`, using the same pinned-read rule:
@@ -79,30 +82,35 @@ branch `chatgpt-worker`, using the same pinned-read rule:
 - `private_automation/queue/generation/schemas/assignment.schema.json`
 - `private_automation/queue/generation/schemas/in-progress.schema.json`
 
+The private repository cannot be cloned from the sandbox. Read those files through
+the connector, and confirm each returned blob SHA is the value the connector
+reports for that path at the pinned commit.
+
 ## 4. Preflight (read-only, before any lock)
 
 All of these must pass in the current run:
 
-1. **Assignment.** Read `current-todo/assignment.json`. If it is absent or not
+1. **Integrity.** Section 3 passes.
+2. **Assignment.** Read `current-todo/assignment.json`. If it is absent or not
    `assigned`, report that and stop. Record its `job_id`, `customer_key`, and
    blob SHA. Process only this job.
-2. **Runtime.** `bash_tool` works and a fresh run directory under
+3. **Runtime.** `bash_tool` works and a fresh run directory under
    `/home/claude/` can be created, written, read back, and removed. Record it.
    The run directory is local only.
-3. **Browser.** Check for a Chromium executable and Python Playwright as described
+4. **Browser.** Check for a Chromium executable and Python Playwright as described
    in `claude-runtime-matrix.md`. If either is missing, browser checks are
    BLOCKED. Delivery may still proceed as PARTIAL under the shared rules, but only
    if every delivery-safety check passes.
-4. **Publication capability.** Confirm the connector can write a multi-file
+5. **Publication capability.** Confirm the connector can write a multi-file
    change as one commit (not one commit per file) and can read back blob SHAs.
    Per `claude-runtime-matrix.md`, the single-commit write must be proven
    before the lock is taken. If it cannot be proven, stop here with
    `PUBLICATION_CAPABILITY_UNAVAILABLE`. Do not take the lock.
-5. **Lock tree integrity.** The lock commit must preserve every other path in the
+6. **Lock tree integrity.** The lock commit must preserve every other path in the
    private branch. If the connector cannot read the complete tree before and after
    the change, the lock cannot be verified. Stop with `LOCK_INTEGRITY_UNVERIFIABLE`.
 
-Only after all five pass may the run acquire or resume the lock under
+Only after all six pass may the run acquire or resume the lock under
 `worker-lock-protocol.md`.
 
 ## 5. Transport and publication overrides
