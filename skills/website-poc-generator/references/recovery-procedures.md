@@ -1,6 +1,6 @@
 ## Current candidate set
 
-Only Forty (slot 1) and Story (slot 3) are supported. Landed (slot 2) is retired: never recover, generate, repair, QA, or publish it, including for legacy assignments. A standard checkpoint contains exactly `candidate-forty.html`, `candidate-story.html`, and `native-qa.json`.
+Only Forty (slot 1) and Story (slot 3) are supported for Phase 1. Landed (slot 2) is retired for Phase 1: never recover, generate, repair, QA, or publish it in a Phase 1 run. This does not rewrite or reject immutable legacy three-candidate assignments already held by content-post Phase 2; that repository's own assignment and template_id contract governs them. A standard Phase 1 checkpoint contains exactly `candidate-forty.html`, `candidate-story.html`, and `native-qa.json`.
 
 ### 6.4.0 Remote checkpoint recovery: preserve before regenerate
 
