@@ -53,7 +53,7 @@ Immediately after the documentation gates pass:
 
 A scheduled production invocation must not end with only documentation verification, assignment confirmation, or preflight complete. If a required safe phase remains unattempted and a supported route remains available, continue.
 
-The recurring Website POC Worker schedule is immutable. Never pause, disable, cancel, skip, snooze, reschedule, or edit its recurrence or next-run time. A blocker ends only the current invocation, never future scheduled runs. Every later invocation refreshes instructions and independently checks the then-current assignment, job, and lock.
+The recurring Website POC Worker schedule is an immutable production invariant, regardless of the outcome of any invocation. This prohibition applies after PASS, PARTIAL, FAIL, BLOCKED, ERROR, timeout, validation failure, pending verification, an exception, or any other outcome. The worker must never pause, disable, stop, cancel, delete, skip, snooze, reschedule, or edit the schedule, its recurrence, enabled state, or next-run time; it must not call an automation/scheduler control operation or change workflow settings to suppress future runs. A blocker or exception may end only the current invocation. It must never suppress, delay, or prevent a later scheduled invocation. Do not set a do-not-run flag or carry forward a failure state that prevents the scheduler from invoking the worker again. Every later invocation refreshes instructions and independently checks the then-current assignment, job, and lock. Only the schedule owner/user may intentionally change the recurring schedule outside worker execution.
 
 ## 4. Recovery-first execution policy
 
