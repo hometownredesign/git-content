@@ -72,7 +72,7 @@ Hard stops are narrow and evidence-based: assignment identity/status changed; an
 
 A tool error, blocked website, missing local checkpoint, unavailable screenshot, unverified remote image pixels, one failed fetch, or ordinary PARTIAL QA finding is not by itself a hard stop. Never bypass safety, ownership, or integrity gates. Never fabricate facts, image provenance, QA evidence, hashes, or successful tool results. Never write after lock loss, alter another worker's lock, change the assignment, skip required checks, or send a nonce before the complete candidate-and-QA checkpoint is committed and independently read back.
 
-Detailed recovery and safe-repair procedures live only in recovery-procedures.md. Lock acquisition, renewal, expiry, reclaim, and fencing live only in worker-lock-protocol.md. Do not duplicate those mechanics here.
+Detailed recovery and safe-repair procedures live only in recovery-procedures.md. Lock acquisition, renewal, expiry, reclaim, and fencing live only in worker-lock-protocol.md. Do not duplicate those mechanics here. For any remote checkpoint recovery, follow recovery-procedures.md §6.4.0.1: recover Forty, Story, and native-qa.json independently using one bounded authenticated GitHub-to-Python Base64 relay per file; verify strict Base64 round-trip, local byte-for-byte read-back, byte count, SHA-256, and Git blob SHA before use. Record every artifact stage in run-state.json, preserve verified files, and give per-file failure diagnostics. The runtime capability matrix distinguishes this remote-recovery relay from the Files Base64 bridge used for local-to-GitHub publication.
 
 ## 5. Candidate creation and source fidelity
 
