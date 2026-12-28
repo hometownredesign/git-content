@@ -13,8 +13,7 @@ skip, snooze, reschedule, or edit its recurrence or next-run time.
 
 The canonical execution, recovery, hard-stop, and quality policy lives in
 [the Website POC generator skill](../skills/website-poc-generator/SKILL.md),
-under **Execution authority, recovery, and schedule** and **Phase progression
-and recovery**. Follow that policy for every failure: recover through the
+under **Recovery-first execution policy**. The skill's specialized references own the detailed operation procedures. Follow that policy for every failure: recover through the
 operation's authoritative procedure, preserve verified work, and continue
 every safe required phase. A blocker ends only the current invocation; it
 never suppresses a future scheduled run.
@@ -206,12 +205,14 @@ duplicate their retry or hard-stop rules.
    while a required safe phase remains. Stop only the current invocation for a
    genuine hard blocker (such as lost ownership, unsafe candidate content,
    unavailable required storage after bounded recovery, or an unresolved
-   publication-integrity failure after the mandatory Files Base64 bridge has
-   been attempted). A cross-runtime Base64 argument truncation alone is not a
-   terminal blocker: follow the evidence contract's mandatory Files Base64
-   upload/read bridge and exact-byte verification. A synthetic pre-lock
-   publication test is not required; test writes using actual deliverables after
-   ownership is valid. Files cleanup errors are never hard blockers. Preserve
+   publication-integrity failure after the applicable documented transfer
+   routes and bounded recovery have been attempted). For remote checkpoint
+   recovery (GitHub to Python), follow the authenticated per-file model-mediated
+   Base64 relay and exact-byte verification in the runtime capability matrix
+   and recovery-procedures.md. Do not confuse this with the Files Base64
+   upload/read bridge, which is a local-to-GitHub publication fallback defined
+   in evidence-contracts.md. A synthetic pre-lock publication test is not
+   required; test writes using actual deliverables after ownership is valid. Files cleanup errors are never hard blockers. Preserve
    verified work and report the exact blocker and resumable phase. Never pause,
    disable, stop, cancel, or reschedule the recurring automation; stopping this
    invocation is not schedule control. Never select another job, alter queue
