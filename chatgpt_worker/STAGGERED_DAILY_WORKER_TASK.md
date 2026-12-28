@@ -198,6 +198,7 @@ duplicate their retry or hard-stop rules.
      post-nonce validator self-repair](../skills/website-poc-generator/references/evidence-contracts.md)
    - [Candidate repair and bounded regeneration](../skills/website-poc-generator/references/recovery-procedures.md)
    - [Runtime preflight and tool recovery](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md)
+   - [Business/source research, contact/forms, image sourcing, and provenance](../skills/website-poc-generator/references/source-research.md)
 5. Process the assigned job through the complete authorized lifecycle in the
    generation worker contract: preflight, lock-safe generation and QA,
    candidate-and-QA publication, committed-file read-back, optional best-effort Files
