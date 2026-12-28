@@ -113,3 +113,26 @@ A candidate counts as **delivered** when its latest HTML bytes pass the delivery
 **Failure and stopping behavior**
 
 For every unsuccessful attempt, record a concise actionable failure summary and preserve the original QA/repair evidence. Separate generation/tool/access failures from candidate-quality failures. Do not treat an access gate, sign-in requirement, quota cap, or service error as an HTML defect. Follow the runtime capability matrix: after a momentary rate limit, continue safe read-only preparation and retry the minimal preflight within its three-attempt cap; never retry during an explicit account-quota reset window. A fresh scheduled invocation must perform a new current preflight instead of treating an earlier worker's error as current. If a quota prevents preflight, do not acquire a new lock or ask another worker to repair that attempt; leave the unclaimed assignment available. At the cap, return the retained candidates plus a clear list of missing slots and unresolved findings. If either supported candidate fails the delivery-safety gate, report the run as incomplete/failed—not as a completed two-candidate deliverable set—and do not substitute a different template. If both candidates pass delivery safety but one or more do not pass quality QA, set `delivered_count: 2`, retain both delivery slots, set the run/ledger terminal status to PARTIAL, publish a PARTIAL report and nonce, and do not mislabel them as quality PASS.
+
+
+## Durable worker failure events
+
+Failure-event records are best-effort observability only. They are never part of the production success/failure gate and must never block, delay, reverse, or otherwise influence the worker's primary workflow. The original job outcome and original failure always remain authoritative. A PARTIAL result is a successful candidate delivery with outstanding quality findings; do not write a failure event solely because quality checks failed, were blocked, or remain unverified.
+
+For a terminal BLOCKED or FAIL outcome caused by a delivery blocker, make one bounded, best-effort attempt to write a failure-event JSON record to the private hometownredesign/git-content-private repository on branch chatgpt-worker at:
+
+private_automation/queue/generation/failure-events/<job-id>/<occurred-at>-<event-id>.json
+
+Use a UTC timestamp in a filesystem-safe form and a fresh UUID for event_id. Never overwrite an earlier event. A retry or second distinct failure gets a new event ID, retaining the same job_id and adding related_event_id or retry_of_event_id when applicable. Do not commit routine successful lifecycle events under this failure-only path.
+
+Each event is UTF-8 JSON with schema_version 1, event_id, event_type worker_failure, occurred_at_utc, provider chatgpt-worker, job_id, lock_id or null, assigned customer, result_slug or null, actual outcome, specific stage and stop_code, sanitized error type/message, last_successful_phase, artifact run_id/result_path, and source repository/branch/commit. Include a concise sanitized error, attempt count, and next safe action when available. Never include credentials, tokens, private keys, authentication headers, or unnecessary personal data.
+
+The failure-event write is telemetry, not a prerequisite for stopping safely, lock fencing/cleanup, reporting the original outcome, or completing other authorized work. Use a unique append-only path and a create-only GitHub write operation. Do not read the current branch head or an existing file SHA just to prepare this telemetry write. Do not use update-in-place, branch rewrites, force pushes, or a read/modify/write loop. Do not perform a post-write read, blob lookup, branch-head lookup, SHA comparison, commit verification, or confirmation step. A successful create call's immediate response is sufficient.
+
+If the create call errors, conflicts, times out, is unavailable, or its result is ambiguous, record the observed telemetry-write problem in the local checkpoint if possible and move on. Do not retry, poll, or wait for a SHA. If the tool requires a pre-existing-file SHA or branch-head confirmation for this create-only operation, abandon the telemetry write rather than adding those dependencies. Bound the attempt to the current runtime's supported call behavior.
+
+Do not change assignment, job status, lock identity, lease, retry behavior, candidate/evidence publication, or the original outcome because telemetry succeeded or failed. Do not claim that an event was committed unless the create call returned success and a commit SHA. For PARTIAL, record the accurate delivery and quality outcome in native-qa.json and the local checkpoint; do not create a failure event solely for incomplete quality checks.
+
+## Same-customer requeue
+
+A deliberate requeue for a customer with a completed historical job must set both retry_of_job_id to the exact completed predecessor job ID and a nonempty requeue_reason describing the quality defect or requested regeneration. The dispatcher permits that queued record despite completed-customer suppression only when the referenced predecessor exists, is completed, and has the same normalized customer key. Ordinary duplicate intake records remain suppressed. Do not copy prior HTML or QA artifacts into the retry; it is a fresh Phase 1 generation assignment.
