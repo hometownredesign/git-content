@@ -22,11 +22,13 @@ Every job contains exactly two candidates: Forty (slot 1) and Story (slot 3). La
 | Concern | Sole detailed authority |
 | --- | --- |
 | Scheduled invocation and instruction refresh | [Staggered worker task](STAGGERED_DAILY_WORKER_TASK.md) |
-| Candidate generation, design requirements, static/browser QA | [Website POC generator skill](../skills/website-poc-generator/SKILL.md) |
+| Candidate objective, fixed Forty/Story set, and execution sequence | [Website POC generator skill](../skills/website-poc-generator/SKILL.md) |
+| Business/source research, contact/form evidence, image sourcing, image ledger, and provenance | [Source research and image policy](../skills/website-poc-generator/references/source-research.md) |
+| Runtime preflight, native static/browser QA, template palette, and design-quality rubric | [Runtime and QA matrix](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md) |
 | Assignment ownership, lock schema, 90-minute lease, resume, reclaim, fencing, concurrency | [Single-lock protocol](../skills/website-poc-generator/references/worker-lock-protocol.md) |
 | Candidate checkpoint, worker QA report publication, SHA-256, Git blob SHA, upload ordering, retry rules, and nonce authorization | [Evidence contract](../skills/website-poc-generator/references/evidence-contracts.md) |
 | Candidate repair, retest, and bounded regeneration | [Recovery procedures](../skills/website-poc-generator/references/recovery-procedures.md) |
-| Output/Python/browser preflight, tool capability, transient runtime recovery | [Runtime capability matrix](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md) |
+| Output/Python/browser preflight, native QA, design rubric, tool capability, and transient runtime recovery | [Runtime and QA matrix](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md) |
 
 Do not copy a detailed procedure into this contract or the scheduled entrypoint.
 If a rule changes, update its authoritative document and only adjust the
