@@ -72,6 +72,19 @@ Hard stops are narrow and evidence-based: assignment identity/status changed; an
 
 A tool error, blocked website, missing local checkpoint, unavailable screenshot, unverified remote image pixels, one failed fetch, or ordinary PARTIAL QA finding is not by itself a hard stop. Never bypass safety, ownership, or integrity gates. Never fabricate facts, image provenance, QA evidence, hashes, or successful tool results. Never write after lock loss, alter another worker's lock, change the assignment, skip required checks, or send a nonce before the complete candidate-and-QA checkpoint is committed and independently read back.
 
+### Explicit fresh-regeneration decision
+
+The recovery-first default does not require recovering or repairing old candidates when the live job record or an explicit authorized instruction specifically directs fresh regeneration because the existing candidates fail a mandatory delivery requirement (for example, a required image set is materially incomplete). In that case:
+
+1. Record the stated regeneration reason and confirm it applies to the current job and candidate set.
+2. Revalidate the live assignment and active lock. Inspect the complete, pinned private results tree and all prior publication/checkpoint records before choosing an output path.
+3. Preserve every historical candidate, QA report, digest, and publication record unchanged. Do not use unverified or corrupted local copies as inputs.
+4. Generate both Forty and Story from scratch through the normal source-research, candidate-generation, native-QA, atomic-publication, read-back, nonce, and Actions workflow. Do not copy or reconstruct the old candidate HTML.
+5. Use the canonical lock-scoped results-path convention for the active lock. A different active lock may provide a clean, isolated output directory; use it only after verifying the path is canonical and does not overwrite historical artifacts. Do not invent a directory convention, overwrite the previous lock's files, create another branch, or add a recovery workflow.
+6. If the checkpoint/state transition or canonical path cannot be established safely, stop before writes and report the exact conflict.
+
+This is a narrow, evidence-based exception—not general permission to regenerate whenever local files, screenshots, notebook state, or other recoverable local evidence are missing. Those cases remain governed by the normal recovery procedure. Preserve and reuse valid remote candidate bytes unless fresh regeneration is explicitly authorized for a documented reason.
+
 Detailed recovery and safe-repair procedures live only in recovery-procedures.md. Lock acquisition, renewal, expiry, reclaim, and fencing live only in worker-lock-protocol.md. Do not duplicate those mechanics here. For any remote checkpoint recovery, follow recovery-procedures.md §6.4.0.1: recover Forty, Story, and native-qa.json independently using one bounded authenticated GitHub-to-Python Base64 relay per file; verify strict Base64 round-trip, local byte-for-byte read-back, byte count, SHA-256, and Git blob SHA before use. Record every artifact stage in run-state.json, preserve verified files, and give per-file failure diagnostics. The runtime capability matrix distinguishes this remote-recovery relay from the Files Base64 bridge used for local-to-GitHub publication.
 
 ## 5. Candidate creation and source fidelity
@@ -83,6 +96,8 @@ Generate both candidates from the same verified business-fact brief, while prese
 Each candidate is a complete standalone HTML5 document with embedded CSS and no required external stylesheet, build step, sibling asset, analytics, storage, or remote script dependency. Use only verified contact actions. Do not create a form when source form presence is absent or unverified. Reproduce captured inquiry fields only when their source schema is established, and make any preview form an explicitly disclosed no-op demonstration; no information may be sent or stored. Never include file-upload controls, newsletter signups, or marketing forms.
 
 Each candidate must meet the six-photograph image contract in source-research.md: at least six distinct meaningful photographs, one unique hero, and at least three candidate-exclusive images including that hero. Source-site-first selection, targeted stock fallback, image ledger, image identity, and evidence-level rules are mandatory. An incomplete image set is a delivery blocker; inability to inspect remote pixels is not.
+
+Keep image evidence dimensions distinct in the ledger and QA narrative: source URL/host, creator or provider attribution, provenance, image identity/uniqueness, candidate allocation, and pixel/semantic review are separate claims. Verify and report each only to the level actually established. A blocked remote image request during local browser testing means live image delivery was not verified; it does not negate independently verified provenance, uniqueness, or allocation, and does not by itself fail native QA when the mandatory image-set contract is otherwise met. Do not claim that remote images rendered successfully or that their pixels were visually inspected unless those observations actually occurred.
 
 Follow the template-specific structure, palette identity, text contrast, accessibility, and interaction standards in the runtime capability matrix. Exact template attribution is a pre-publication requirement defined in evidence-contracts.md.
 
