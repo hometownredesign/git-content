@@ -169,22 +169,31 @@ are in section 8.13.
 
 **Finding stock photos (Pexels and Unsplash).**
 
-4. Search with `web_search` using one targeted query per subject the business needs
-   (for example, `unsplash photo snow shovel driveway` or
-   `unsplash photo tree trimming arborist`). Broad queries return collection and
-   article pages that do not qualify. Subjects that have produced usable results are
-   tree care and snow removal. Subjects that have not are aeration, fertilizer,
-   and hedge trimming (see section 8.13).
+4. Discover candidates with listing pages first. For each subject the business
+   needs, fetch one Unsplash subject listing page with `web_fetch`, using the
+   hyphenated subject as the path (`https://unsplash.com/s/photos/<subject>`, for
+   example `snow-shovel-driveway` or `tree-trimming`). One listing fetch returned
+   about fifteen free photos with photographer names, photo-page URLs and image
+   URLs, so this replaces most one-search-per-photo work. Record each entry marked
+   free (not Unsplash+) as a candidate only. Listing entries are not usable until
+   step 5 passes. If a listing page is empty or returns only Unsplash+ entries, run
+   one targeted `web_search` for that subject (for example
+   `unsplash photo snow shovel driveway`) and fall back to the photo-page check.
+   Subjects that have produced usable results are tree care and snow removal.
+   Subjects that have not are aeration, fertilizer, and hedge trimming (see section
+   8.13). Plan for more subjects than the minimum, so one dead subject does not stop
+   the run.
 5. A stock image is usable only when all of these hold, each shown by search or fetch
-   results:
+   results. Every listing candidate must have its own photo page fetched before use:
    - its own individual photo page (`unsplash.com/photos/<slug>-<id>` or
      `pexels.com/photo/<id>/` for that image alone);
    - its exact image URL (`images.unsplash.com/...` or `images.pexels.com/...`);
    - a licence that is free to use, shown on that photo page (for Unsplash, the
      `Free to use under the Unsplash License` line).
    Grouped, collection, search, category, and article pages never count, even if
-   they display the image. Never build a URL by pattern, and never pair an image URL
-   with a page that does not show it.
+   they display the image. Never build an image URL by pattern, and never pair an image URL
+   with a page that does not show it. A listing page's image URL counts only when
+   the photo's own page confirms it.
 6. **Unsplash+ is excluded.** Reject any Unsplash photo whose page says
    `Licensed under the Unsplash+ License`, shows a plus-sign or lock icon, or is
    credited to a paid collection contributor such as Getty Images. Only the free
@@ -218,6 +227,8 @@ Do not use them unless this section is amended.
 10. Browser checks may report images as not loaded in the sandbox. Record them as
     `remote_images: UNAVAILABLE_SANDBOX_NETWORK` and do not treat them as layout
     failures.
+    A placeholder-image stub may be used to check layout offline. It is not image
+    verification and does not replace step 5.
 
 **Minimum set and uniqueness.**
 
@@ -227,7 +238,8 @@ Do not use them unless this section is amended.
     The remaining images may be shared only when they are exceptionally relevant to
     both candidates. The minimum for both candidates is nine distinct photos; twelve
     are preferred.
-12. If the usable set cannot reach that minimum, stop with `IMAGE_SET_INCOMPLETE`. Do
+12. If the usable set cannot reach that minimum after listing discovery and targeted
+    searches, stop with `IMAGE_SET_INCOMPLETE`. Do
     not build a candidate with missing or unverified photos, and do not substitute
     template demo imagery or fallback pool URLs.
 
