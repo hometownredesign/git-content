@@ -169,35 +169,43 @@ overrides below.
 **Fallback.**
 
 4. When source photos are fewer than six usable images, search Pexels first and
-   Unsplash second with `web_search`, one query per missing subject. Record only
-   photo-page URLs that appear in search results. Do not call the Pexels or
-   Unsplash APIs; the sandbox cannot reach them.
-5. Creator and licence data often cannot be read from search snippets. Record
+   Unsplash second with `web_search`, one query per missing subject. Do not call the
+   Pexels or Unsplash APIs; the sandbox cannot reach them.
+5. A stock image is usable only when both of these were found in search or fetch
+   results:
+   - its exact image URL (for example `images.pexels.com/...` or `images.unsplash.com/...`), and
+   - its own individual photo-page URL (for example `pexels.com/photo/<id>/` or `unsplash.com/photos/<slug>`), which shows that image.
+   A grouped, collection, search, or category page never counts as a photo page, even
+   if it displays the image. If either URL is missing, the image is not usable.
+   Never build a URL by pattern, and never pair an image URL with a page that does not
+   show it.
+6. Creator and licence data often cannot be read from search snippets. Record
    `creator: not credited on source page` unless the photo page itself was fetched
    and shows it. Never guess a creator or licence.
 
 **Hotlinking.**
 
-6. Candidates reference each image by its absolute URL. Do not embed image bytes,
+7. Candidates reference each image by its absolute URL. Do not embed image bytes,
    and do not download images into the run directory.
-7. Production pages therefore load their photos from third-party hosts. This is
+8. Production pages therefore load their photos from third-party hosts. This is
    the same approach the ChatGPT worker takes, and it is an approved exception to
    standalone output for image URLs only. Scripts, stylesheets, and fonts remain
    self-contained.
-8. Browser checks may report images as not loaded in the sandbox. Record them as
+9. Browser checks may report images as not loaded in the sandbox. Record them as
    `remote_images: UNAVAILABLE_SANDBOX_NETWORK` and do not treat them as layout
    failures.
 
 **Minimum set and uniqueness.**
 
-9. Each candidate needs six image URLs in total, its hero included, with at least
-   three candidate-exclusive URLs. Do not reuse one candidate's exclusive URL in the
-   other candidate.
-10. If the usable set cannot reach six URLs, stop with `IMAGE_SET_INCOMPLETE`. Do
-    not build a candidate with missing photos, and do not substitute template demo
-    imagery.
+10. Each candidate needs six usable images in total, its hero included, with at least
+    three candidate-exclusive images. Count only images that meet step 5. Do not reuse
+    one candidate's exclusive image in the other candidate.
+11. If the usable set cannot reach six images, stop with `IMAGE_SET_INCOMPLETE`. Do
+    not build a candidate with missing or unverified photos, and do not substitute
+    template demo imagery.
 
-**Ledger.** Record for each image: candidate slot, section, exact URL, page URL,
-source type (`business_source`, `pexels`, or `unsplash`), creator, and discovery
-method. Keep the ledger in the `IMAGE-ASSET-LEDGER` comment the validator reads.
-Where the validator requires an absolute HTTP(S) URL, the hotlinked URL satisfies it.
+**Ledger.** Record for each image: candidate slot, section, exact image URL, its
+individual photo-page URL, source type (`business_source`, `pexels`, or `unsplash`),
+creator, rights basis, and discovery method. Keep the ledger in the
+`IMAGE-ASSET-LEDGER` comment the validator reads. The validator checks the photo-page
+URL for each stock image, so it must come from search or fetch results.
