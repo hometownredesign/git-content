@@ -98,21 +98,13 @@ The authenticated GitHub connector and the Python execution tool do not share me
 
 A small fixture transfer was verified in this runtime: authenticated `fetch_file(encoding="base64")` content was relayed into Python, written to `/mnt/data`, and read back with exact Base64 round-trip and Git blob SHA equality. Python filesystem writes work, but direct authenticated GitHub API access from Python is not available in this runtime profile (no GitHub credential is exposed and external DNS/network access failed in the probe). The GitHub connector's repository-file and blob methods return strings, not local paths or reusable Files file IDs. `files__materialize` only accepts an existing Files file ID; it cannot ingest an arbitrary connector response. GitHub user-attachment and Actions-artifact download methods can return reusable file references, but they are not generic repository-file export routes; the worker contract prohibits use of the Actions artifact API. Do not invoke those routes to transfer candidate files.
 
-### GitHub publication recovery
+### GitHub publication and nonce authority
 
-The worker publishes exactly two candidate files in one lock-scoped checkpoint: candidate-forty.html and candidate-story.html, together with native-qa.json. Never create or publish candidate-landed.html. The report is generated locally from the exact final candidate bytes and QA actually performed.
-
-Before lock acquisition, complete the read-only runtime and GitHub tool/schema preflight described above. Do not create synthetic fixtures or test blobs. After ownership is valid, publish every actual deliverable required by the live assignment using the evidence contract: direct Base64 blob creation, exact read-back verification, one tree/commit, non-forced ref update, and committed-file verification. The Files Base64 fallback is mandatory and bounded whenever direct Base64 tool-argument transport is demonstrably unavailable; cleanup is best-effort.
-
-For each submitted candidate and native-qa.json, compute raw byte count and SHA-256, Base64-encode the exact saved bytes without line wrapping or a terminal newline, and pass that string directly to `create_blob(encoding:"base64")`. Fetch the blob, decode according to the actual response contract, and require exact original-byte equality, byte count, SHA-256, and Git blob identity. When direct tool-argument transport is demonstrably unavailable or size-limited, use the required Files Base64 upload/read bridge; a temporary Files throttle must not block an available direct route, and is handled under the bounded retry policy. For native-qa.json also require duplicate-key-safe parsing and semantic equality with the locally validated report, including schema, job/lock identity, candidate references, and improvement-log completeness. Commit all submitted candidates and native-qa.json in one tree/commit. After updating the branch, read back every published file and independently repeat the decoded-byte and JSON checks. The worker sends the nonce only after every assigned candidate and native-qa.json pass and the live assignment/lock remains current.
-
-If blob creation, tree creation, commit creation, ref update, or read-back fails, classify the actual failing stage and preserve all successful Git object IDs. Resume from the last verified object; do not regenerate verified candidates or publish the report separately. A local call-construction error is not a GitHub API rejection. Use one bounded corrected attempt only when the actual exception identifies a correctable argument/construction issue; do not repeat an unchanged failed call.
-
-The existing post-nonce validator independently checks the worker QA report and every candidate required by the live assignment from the private results commit. It verifies the report byte count and SHA-256, candidate byte counts and SHA-256 against report metadata, HTML5 structure, report schema, delivery-safety attestations, and improvement-log completeness, then continues its existing manifest/evidence-package publication and verifier handoff. The worker verifies Git blob IDs and exact read-back before nonce delivery. Do not create a separate pre-nonce QA finalizer, polling workflow, or continuation worker.
+Publication mechanics, transfer routes, per-file ledgers, atomic commit, exact-byte read-back, nonce authorization, and post-nonce Actions observation are defined only in references/evidence-contracts.md. Follow that reference; do not reproduce its publication sequence here.
 
 ## Known Wix image limitation
 
-This ChatGPT runtime has previously discovered Wix image URLs but failed to display or load their pixels through the tested image-open and Chromium paths. Follow [image policy](image-policy.md): do not repeat thumbnail, DNS, HTTP, APIRequestContext, or Chromium image probes for the same runtime profile unless capabilities materially change or the user asks for a diagnostic. Do not ask the user to reconfirm this limitation. Keep canonical source URLs in production HTML, use alt text and source context only as relevance hints, and report image-content status as UNVERIFIED. This does not block the native structural/layout QA pass.
+Use the image-specific runtime rule in source-research.md. Do not repeat known failed image probes for an unchanged runtime profile; keep image pixels/load/relevance/resolution UNVERIFIED when they cannot be observed.
 
 ## Result vocabulary
 
@@ -133,3 +125,197 @@ The worker-authored `native-qa.json` field `runtime_profile` is a machine-valida
 - `browser_github_limited`: the explicitly supported limited-GitHub browser runtime was used.
 
 Do not emit `full_parity`, `full-parity`, `partial`, `PASS`, or any other value as `runtime_profile`. In particular, `full_parity` is not a runtime profile and must not be used to describe successful full native browser QA. Record QA completeness separately in `native_qa_status`, and record observed browser capabilities in the `browser` object. Do not infer a runtime profile from the QA outcome. Select the profile from the actual execution environment and preserve that exact value in the published report.
+
+## Native QA requirements
+
+## Native QA requirements
+
+Assess functional, visual, and experience quality using the rubric below. These dimensions are quality assessments, not delivery-safety gates. Record non-PASS findings accurately; use PARTIAL when delivery safety passes. The six-image and image-ledger contract is defined only in source-research.md.
+
+## Exact-byte static checks
+
+Run against each final saved HTML file and retain its byte count and SHA-256:
+
+- Complete HTML5 document with doctype, `html`, `head`, `body`, closing tags, language, nonempty title, viewport metadata, exactly one `main`, exactly one nonempty `h1`, and a nonempty embedded stylesheet.
+- No required external stylesheet, script, build step, sibling asset, or unresolved local file reference. IDs are unique and same-page fragments resolve.
+- Required Forty or Story template structure is present. All nine root palette tokens must exactly match the assigned template palette. The rendered page must also satisfy the mandatory palette-identity check: Forty is predominantly light/green; Story is predominantly dark/charcoal. A dark/navy Forty canvas or predominantly light Story canvas is a palette-identity failure, not a minor token deviation. Record the rendered non-photographic area measurement and contrast evidence. No visible template demo copy remains.
+- HTML5 UP/template and CC BY 3.0 credit is present in source comments in the HTML document and embedded stylesheet, but absent from visible page text/UI. Do not use a visible attribution footer.
+- All buttons have an accessible name. Every form field has a label or accessible name. Collapsed mobile navigation uses an accessible real button, accurate `aria-expanded` state, and working open/close behavior. Do not require a particular hamburger DOM structure.
+- Contact-form behavior follows captured source evidence. If the source form is `PRESENT` and its field schema is captured, preserve its identifiable non-upload fields and use a clearly disclosed non-submitting demo Send control. If form presence is `PRESENT` but the schema remains `UNVERIFIED` after the bounded alternate-source attempt, preserve all identifiable fields; do not invent unidentified controls. If none are identifiable, omit the form and inquiry fields, use verified contact actions, and record the source-fidelity limitation and lack of full form parity. This documented limitation alone does not fail native QA; the candidate must still pass every executable check and must not claim form parity. If `ABSENT`, keep the candidate form-free. If presence is `UNVERIFIED`, follow the source-research safe fallback: do not add a form or inquiry fields, use only verified contact actions, and record the source-form status as `UNVERIFIED`. A candidate that adds an unsupported form or contradicts an identified source field fails this check.
+- No candidate offers file upload: reject file inputs, upload/attachment labels or controls, drop zones, and file-picker UI. Record each omitted source upload as `POLICY_NO_FILE_UPLOAD` with source position and evidence.
+- Every Wix production image URL is canonicalized to the observed original `/media/<asset-id>` URL. Preserve the discovered transformed URL and source location in evidence. Do not embed image bytes.
+
+A failed static check is a quality finding unless it violates the delivery-safety gate: truthful source-grounded content, safe core contact actions, no unsafe forms/file uploads, or standalone HTML document integrity. Never mark an unchecked condition as PASS. The worker may publish PARTIAL when those four delivery-safety checks pass even if other static checks fail or remain unverified.
+
+The QA harness is part of the runtime and must be validated before its
+results are used. Follow the harness-construction, smoke-test, bounded-cell,
+error-isolation, and recovery requirements in
+[the runtime capability matrix](#one-time-session-preflight).
+A harness exception is neither a candidate pass nor a candidate failure;
+preserve completed results, identify affected checks, and rerun them only
+after correcting and smoke-testing the harness. This document defines the
+required QA checks and result interpretation, not a second implementation
+manual for the Python/JavaScript harness.
+
+An `asyncio.CancelledError` or notebook-level cancellation means the QA matrix was interrupted. Record it as incomplete, not as a candidate pass/failure. Close browser resources in `finally`, do not present partial outputs as complete evidence, and resume only with a bounded clean rerun after addressing the interruption cause.
+
+## In-session Chromium checks
+
+Preflight Chromium once, then run the full browser check set on the exact final HTML bytes at **1440×900** and **390×844**. Also render at **768×900** for the contact/form fit measurements below, near a common layout breakpoint. Use `page.set_content()` when supported and do not wait for network idle.
+
+At desktop and mobile viewports, measure and record:
+
+- Hero, main, and required section geometry; viewport-edge hero width; and horizontal overflow.
+- Hero coverage and composition. Record geometry and any uncovered bands or awkward cropping. The 2 CSS pixel edge tolerance is a precision quality target, not a candidate-delivery gate. A CSS/color hero treatment is valid when no suitable photo is available.
+- Visibility and placement of the H1 and primary CTA; the CTA must fit in the first viewport.
+- Computed text/background contrast for visible CTAs, including the header/navigation **Contact** link. Record contrast below 4.5:1 or unmeasurable contrast as a visual-quality finding. Preserve basic readability and a usable core contact action; do not block delivery solely on a contrast measurement.
+- Header navigation counts and link limit; mobile menu initial hidden state, open/close by click, Enter and Space, Escape close, focus return, and visible focus indicator.
+- CTA arrow absence, form non-submission behavior, and console/runtime errors relevant to the candidate.
+- Contact layout at all three widths: measure the contact container, form, labels, and controls; confirm no horizontal clipping, overlap, or unexpected narrow columns. If a two-column form grid is active, each input must be at least 160 CSS pixels wide; otherwise the form fields must stack. Do not allow nested section/container padding to collapse the form's usable width. Record the form and field-grid dimensions in evidence.
+
+Capture a desktop and mobile viewport PNG per candidate when supported, plus a focused contact-section screenshot at desktop and mobile sizes whenever the source has a contact form. These screenshots are local QA artifacts only: record browser/version, viewport size, local screenshot path, and candidate digest; inspect the contact screenshots for cramped controls, doubled gutters, clipped labels, and awkward stacking. The worker must never upload screenshots or include them in its publication set. If the session cannot expose saved PNG pixels, say screenshot pixel inspection was unavailable; geometry and interaction measurements may still pass independently.
+
+## Remote images and screenshots
+
+Remote Wix image retrieval and image-pixel inspection are not required QA checks in this runtime. Do not retry the known Wix limitation on every run, and do not treat missing remote image loads as candidate layout failures. If Chromium reports image elements incomplete, record `remote_images: UNAVAILABLE_KNOWN_RUNTIME_LIMIT` and classify the screenshots `layout_only_missing_remote_images`. Do not claim image relevance, crop, alt accuracy, decoded dimensions, resolution, or reuse terms were visually approved. Keep `image_content_status: UNVERIFIED`; it does not block `native_qa_status`.
+
+Source-research uncertainty is reported separately from native rendering and interaction QA. An unverified source form must trigger the form-free safe fallback above; record the source-fidelity limitation in `evidence/index.md`. It is not itself a native QA failure. Native QA still fails if the candidate invents a form, inquiry field, contact detail, or submission behavior.
+
+Use image URLs and observed alt text only as source-grounded placement hints. Do not invent substitute assets, embed image bytes, or create an external review request unless the user specifically asks for one.
+
+## Pass rule and repair loop
+
+`native_qa_status: PASS` requires every required static and executable browser check above to pass for both exact final HTML digests. Use `PARTIAL` whenever the delivery-safety checks pass but any other static, browser, visual, or experience check fails, is blocked, or remains unverified. Browser preflight failure is therefore a PARTIAL outcome, not a reason to withhold the candidates or nonce. If a check fails, repair only delivery-safety defects or obvious, inexpensive issues; recompute the digest and rerun checks affected by changed bytes. Do not repeat identical repairs or claim results for superseded bytes.
+
+
+## Design system and quality rubric
+
+## Required quality dimensions
+
+Every candidate must meet all three dimensions below. They are equally
+required; a strong result in one dimension does not compensate for a weak
+result in another. Evaluate the finished experience in the context of the
+business, its source material, audience, and chosen template.
+
+### Functional quality
+
+The site must be usable and dependable: navigation, links, CTAs, responsive
+behavior, accessible controls, and any represented interactions must work as
+intended. Forms must follow the source-evidence and no-submission rules. Do
+not include inert controls, misleading affordances, broken destinations, or
+behavior that depends on unavailable services.
+
+### Visual quality
+
+Evaluate the rendered page using the observable rubric below. Each indicator
+must be satisfied; a strong result elsewhere does not offset a visible
+defect.
+
+- **Hierarchy and scanability:** The business identity, primary message, and
+  primary action are immediately distinguishable. Heading levels and section
+  emphasis guide the eye in a logical order. PASS: the hero communicates who
+  the business serves and what to do next. FAIL: several elements compete
+  equally, the main message is buried, or headings look like unrelated styles.
+- **Typography and spacing:** Type sizes, weights, line lengths, and spacing
+  form a consistent system; text is readable without crowding or arbitrary
+  gaps. PASS: related sections share spacing logic and body copy is
+  comfortably readable. FAIL: inconsistent scales, cramped text, awkward
+  line breaks, or large unexplained empty areas.
+- **Color and contrast:** Colors have deliberate roles and text remains legible against its actual surface. Required CTA contrast checks must pass.
+  PASS: accent colors consistently identify actions and supporting surfaces.
+  FAIL: low-contrast text, random accent use, or controls that visually
+  disappear into their backgrounds.
+  Apply WCAG 2.2 AA to all text, not only CTAs: 4.5:1 for normal text and
+  3:1 for qualifying large text (24 CSS px regular or 18.66 CSS px bold).
+  Check small uppercase eyebrow/section labels, captions, metadata, links,
+  navigation, and form text against their actual rendered backgrounds.
+  Measure after opacity, overlays, gradients, image treatments, and state
+  styling. For text over images or variable backgrounds, maintain the required
+  ratio across the full text area or add a stable contrast overlay/surface.
+  Do not use muted gold or other low-luminance accent shades for small text on
+  dark green/dark surfaces; use a lighter accessible shade or light neutral,
+  and reserve muted accents for non-text decoration. Preserve the palette's
+  overall character while repairing failing foreground/background pairs.
+  Record the role, colors, measured ratio, threshold, and repair for each
+  failure. A visible text contrast failure prevents visual-quality PASS.
+- **Composition and finish:** Sections have purposeful proportions and
+  alignment, with coherent transitions between backgrounds, images, and
+  content. PASS: sections feel composed as one site and key content aligns
+  consistently. FAIL: accidental gaps, clipped/crowded elements, repetitive
+  blocks without hierarchy, or visibly unfinished sections.
+- **Visual relevance and template identity:** Imagery, when used, has a
+  defensible relationship to the business and section based on available
+  source provenance, category mapping, and surrounding context. When image
+  pixels are actually observable, assess the depicted subject and crop too.
+  If pixels are unavailable, do not claim visual inspection or mark image
+  content approved; record that limitation separately as UNVERIFIED. Lack of
+  pixel access alone does not fail this indicator when the asset's provenance
+  and intended section fit are defensible. When suitable imagery is
+  unavailable, CSS, color, and typography must form an intentional visual
+  treatment. The two supported candidates retain recognizable template identities
+  and meaningful structural/content differences. PASS: a considered six-image set with defensible provenance, a unique hero,
+  and at least three candidate-exclusive images supports the brand. FAIL:
+  knowingly unrelated imagery, a stretched thumbnail, unsupported claims
+  about unseen pixels, missing image count/uniqueness, or two near-identical
+  layouts; the two templates may intentionally share the same palette.
+
+### Mandatory template palette identity
+
+Treat the assigned Forty/Story palette as a template identity requirement, not merely a color suggestion. Forty must read as a light, green-led design: pale sage/off-white page canvas, white surfaces, forest-green accents, and dark readable typography. Story must read as a dark, charcoal-led design: charcoal page canvas and broad content bands, dark elevated surfaces, light typography, restrained grey/charcoal accents, and its required full-bleed photographic hero. Do not allow original scaffold defaults to override these directions. Forty retaining the original dark navy canvas or Story retaining a predominantly white canvas is a visual-identity failure.
+
+Assess the rendered page, not only CSS variable declarations. Excluding photographic pixels and the photographic hero, at least 70% of the remaining page area must use the assigned light or dark background family. Record the measurement method, viewport(s), and observed percentage. A correct token table with incorrect rendered surfaces is not a pass. Palette identity failure prevents visual-quality PASS and must be recorded as a failed `color_and_contrast` and `visual_relevance_and_template_identity` finding; it is not waived as a minor token deviation. Delivery may remain PARTIAL only under the existing delivery-safety policy, with the failure explicitly recorded.
+
+### Experience quality
+
+Evaluate the complete journey, not the number of effects. Each indicator
+must be satisfied in the context of the business and the chosen design.
+
+- **Orientation and next steps:** Visitors can tell where they are, what the
+  business offers, and how to take the next useful step. PASS: navigation,
+  section labels, and primary CTA reinforce a clear path. FAIL: visitors must
+  guess where key information or contact actions are.
+- **Content flow:** Information appears in a useful order, with sections
+  answering likely visitor questions and transitions that make the page
+  coherent. PASS: service/value information leads naturally to proof or
+  details and then contact. FAIL: abrupt topic jumps, duplicated content, or
+  important information stranded in an unexpected place.
+- **Affordance and feedback:** Interactive elements look actionable and
+  communicate their state or result; controls do not imply unsupported
+  behavior. PASS: a menu opens/closes accessibly and a CTA clearly navigates
+  to its destination. FAIL: inert buttons, ambiguous click targets, or
+  interactions with no understandable outcome.
+- **Responsive continuity:** The same essential content and actions remain
+  discoverable and comfortable across desktop, tablet, and mobile. PASS:
+  navigation, reading order, and contact actions adapt without clipping or
+  awkward stacking. FAIL: hidden key content, horizontal overflow, cramped
+  controls, or mobile layouts that lose the page's intent.
+- **Motion and interaction restraint:** Any motion or transition serves
+  orientation, comprehension, feedback, or brand expression and remains
+  unobtrusive. A calm/static page passes when its hierarchy and flow are
+  complete. PASS: no motion is needed, or a subtle effect improves feedback
+  without delaying access. FAIL: effects distract, obscure content, slow
+  interaction, or exist only to decorate an otherwise unresolved layout.
+  Motion must respect reduced-motion preferences and must not impair
+  accessibility, performance, readability, or core usability.
+
+Scroll reveals, animation, hover states, micro-interactions, video, and WebGL
+are optional techniques, not acceptance criteria. Do not award a pass merely
+for including them or fail a candidate for omitting them.
+
+A candidate receives a quality PASS only when all three dimensions are independently reviewed and meet the quality bar. Record concise, observable evidence for each indicator and any repair made in the candidate's QA result. If an indicator fails, repair it when a narrow, safe, inexpensive correction is available and reassess the affected dimension. Otherwise record the finding and use PARTIAL when delivery safety passes. Do not claim PASS when a dimension was not meaningfully assessed.
+
+### 5. Generate candidates
+Create two distinct complete documents (Forty and Story) from the same verified source brief. Each must include:
+- `<!doctype html>`, `<html>`, `<head>`, and `<body>`; useful title and meta description; semantic sections and logical heading hierarchy.
+- Exactly one embedded `<style>` element; no external CSS or build dependencies. Inline, dependency-free JavaScript is permitted only for the accessible mobile navigation, a clearly disclosed non-submitting form demonstration, or small progressive-enhancement motion. Keep content and core navigation usable without JavaScript, honor reduced-motion preferences, and do not add external scripts, analytics, storage, or network submission behavior.
+- A full-bleed, edge-to-edge photographic hero using that candidate's unique hero image from its six-image set. The hero image must not be used by another candidate in the same run. Prefer business-owned source imagery; use a relevant Pexels or Unsplash image when the source site does not provide a suitable hero. Use deliberate `cover` cropping and focal positioning, a readable contrast treatment, and a primary CTA visible in the first viewport on desktop and mobile. An observed source URL remains usable when the runtime cannot fetch it; report image-load status honestly. For Story, override the scaffold's `image-position-right` split-banner CSS: its unique hero photograph must cover the complete viewport-height banner, with headline, supporting copy, and primary CTA layered over the image. Do not put the image below a separate text-only hero or use an image-free color panel.
+- The verified source logo when available, with sensible sizing and preserved proportions.
+- Source-grounded copy, contact details, and form schema supported by the source brief. Record image validation limits as specified in the image policy; unavailable image pixels do not block native QA.
+- Primary CTA labels and icons without arrow glyphs or arrow icons. Every visible CTA, including the header/navigation Contact CTA, must measure at least 4.5:1 text contrast against its rendered background at desktop and mobile.
+- Responsive navigation. When navigation collapses on mobile, implement a working accessible hamburger/menu interaction (inline, dependency-free JavaScript is allowed for this interaction). Use a real button with an accessible name, `aria-controls`, and synchronized `aria-expanded`; start with the menu hidden/collapsed; support keyboard activation and touch; allow closing by the toggle and Escape; return focus appropriately; preserve visible focus; and ensure menu links work. Do not create inert controls. A no-script alternative is acceptable only if it provides equivalent discoverable open/close and keyboard behavior and passes the same browser checks.
+- Responsive layout, accessible labels, visible keyboard focus, and reduced-motion support.
+- Contact layout must have one horizontal content gutter per edge. Do not put a padded `.section-pad` contact section inside a template wrapper that already supplies horizontal padding. Let the contact copy/form columns and the form's field grid stack before their available widths become cramped. When a two-column field grid is used, each input must have at least 160 CSS pixels of rendered width; otherwise switch the field grid to one column. Keep labels and controls inside the form box without overlap or horizontal clipping.
+- Meaningful layout and content differences that satisfy each template's defining structure—not merely different colors or typography.
+
+Never include fictional contact information or a placeholder that could be mistaken for real information. Avoid adding interactive controls that do not work. The six-image, source-first, uniqueness, and provenance requirements are defined only in the Candidate image sourcing and provenance section of source-research.md.
+
