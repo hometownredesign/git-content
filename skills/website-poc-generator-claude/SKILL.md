@@ -148,3 +148,56 @@ this runtime:
 Use a fresh UUID for `worker_id` and a separate fresh UUID for `lock_id`. Set the
 display name to `Claude (scheduled)`. Set email to `null` because it is not
 exposed; do not guess one.
+
+## 8. Images (approved: hotlinked URLs, partial discovery)
+
+This section applies after the lock is taken, during candidate generation. It
+follows `source-research.md` and `image-policy.md` for selection rules, with the
+overrides below.
+
+**Discovery.**
+
+1. Read the business's source pages with `web_fetch`. Only URLs that appeared in an
+   earlier search or fetch result can be fetched.
+2. Record every `<img>` URL found in the page markdown as a source image, with its
+   page URL and alt text. This route misses `srcset`, lazy-load, Open Graph, and
+   CSS background images. Record the limitation in the evidence:
+   `discovery: web_fetch-markdown-img-only`.
+3. Exclude logos, icons, social badges, award graphics, and tracking pixels. Do not
+   use them as photographs.
+
+**Fallback.**
+
+4. When source photos are fewer than six usable images, search Pexels first and
+   Unsplash second with `web_search`, one query per missing subject. Record only
+   photo-page URLs that appear in search results. Do not call the Pexels or
+   Unsplash APIs; the sandbox cannot reach them.
+5. Creator and licence data often cannot be read from search snippets. Record
+   `creator: not credited on source page` unless the photo page itself was fetched
+   and shows it. Never guess a creator or licence.
+
+**Hotlinking.**
+
+6. Candidates reference each image by its absolute URL. Do not embed image bytes,
+   and do not download images into the run directory.
+7. Production pages therefore load their photos from third-party hosts. This is
+   the same approach the ChatGPT worker takes, and it is an approved exception to
+   standalone output for image URLs only. Scripts, stylesheets, and fonts remain
+   self-contained.
+8. Browser checks may report images as not loaded in the sandbox. Record them as
+   `remote_images: UNAVAILABLE_SANDBOX_NETWORK` and do not treat them as layout
+   failures.
+
+**Minimum set and uniqueness.**
+
+9. Each candidate needs six image URLs in total, its hero included, with at least
+   three candidate-exclusive URLs. Do not reuse one candidate's exclusive URL in the
+   other candidate.
+10. If the usable set cannot reach six URLs, stop with `IMAGE_SET_INCOMPLETE`. Do
+    not build a candidate with missing photos, and do not substitute template demo
+    imagery.
+
+**Ledger.** Record for each image: candidate slot, section, exact URL, page URL,
+source type (`business_source`, `pexels`, or `unsplash`), creator, and discovery
+method. Keep the ledger in the `IMAGE-ASSET-LEDGER` comment the validator reads.
+Where the validator requires an absolute HTTP(S) URL, the hotlinked URL satisfies it.
