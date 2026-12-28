@@ -35,21 +35,21 @@ Use these signatures as minimum structural and rendered-layout requirements. Pre
 
 Apply the palette assigned to the candidate slot, not a palette chosen ad hoc for the business. Define these nine CSS custom properties in `:root` and use them throughout the page:
 
-| Token | Forty · slot 1 — light/green | Story · slot 3 — dark/charcoal |
+| Token | Forty · slot 1 — light/green | Story · slot 3 — light/charcoal |
 |---|---|---|
-| `--ink` | `#202b29` | `#f3f4f3` |
-| `--ink-soft` | `#52615c` | `#c3c9c7` |
-| `--paper` | `#f4f6f1` | `#242628` |
-| `--surface` | `#ffffff` | `#303638` |
+| `--ink` | `#202b29` | `#242628` |
+| `--ink-soft` | `#52615c` | `#5d6062` |
+| `--paper` | `#f4f6f1` | `#f3f4f3` |
+| `--surface` | `#ffffff` | `#ffffff` |
 | `--accent` | `#285144` | `#45484b` |
-| `--accent-dark` | `#1a352d` | `#1b1e20` |
-| `--accent-soft` | `#adc0a7` | `#3b4142` |
+| `--accent-dark` | `#1a352d` | `#252729` |
+| `--accent-soft` | `#adc0a7` | `#d6d8d8` |
 | `--accent-warm` | `#795f25` | `#86543f` |
-| `--line` | `#d3ddd4` | `#50575a` |
+| `--line` | `#d3ddd4` | `#d3d5d5` |
 
 Normalize recognized template color-variable aliases to these tokens rather than allowing the original template's color names to bypass the assigned palette. The workflow's `palette.py` aliases include text/foreground → `ink`; muted/text-muted → `ink-soft`; background/bg → `paper`; cream → `surface`; olive/forest/brand/primary → `accent`; olive-dark/forest-dark/brand-dark/primary-dark → `accent-dark`; sage/sand/tint → `accent-soft`; copper/rust/brass → `accent-warm`; and border → `line` (including the corresponding `color-*` aliases defined in that script). Apply aliases according to each candidate's assigned palette; do not let the original Forty navy background (`#242943`) or Story's original white/light scaffold backgrounds survive as page-level surfaces.
 
-**Palette identity is mandatory, not an optional stylistic preference.** Forty is the light/green design: the page canvas and broad content bands must be predominantly pale sage/off-white (`--paper`) or white (`--surface`), with forest-green accents and dark readable text. Green may be used for buttons, navigation, selected bands, borders, and emphasis; do not turn most of the page into dark green/charcoal panels. Story is the dark/charcoal design: the page canvas and broad content bands must be predominantly charcoal (`--paper`), with dark elevated surfaces (`--surface`), light text, and restrained charcoal/grey accents. Its photographic hero remains full-bleed, with an overlay that preserves readable light text. Do not render Story as a predominantly white/light page. Across each rendered page, at least 70% of non-photographic page area (excluding the photographic hero and image pixels) must use the assigned light or dark background family. Small accent bands and controls do not redefine the overall page identity.
+**Palette identity is mandatory, not an optional stylistic preference.** Forty is the light/green design: the page canvas and broad content bands must be predominantly pale sage/off-white (`--paper`) or white (`--surface`), with forest-green accents and dark readable text. Green may be used for buttons, navigation, selected bands, borders, and emphasis; do not turn most of the page into dark green/charcoal panels. Story is the light/charcoal editorial design: the page canvas and broad content bands must be predominantly soft neutral grey/off-white (`--paper`) or white (`--surface`), with charcoal text, restrained charcoal accents, and warm terracotta details. Do not render Story as a predominantly dark page. Its photographic hero remains full-bleed, with an overlay that preserves readable text appropriate to the selected image and overlay treatment. Across each rendered page, at least 70% of non-photographic page area (excluding the photographic hero and image pixels) must use the assigned light background family. Small accent bands and controls do not redefine the overall page identity.
 
 Verify that all nine root token values exactly match the assigned table and that each token is used where its semantic role applies. Measure actual rendered text/background pairs: normal text ≥4.5:1 and qualifying large text ≥3:1. At minimum measure `ink` on `paper`, `ink` on `accent-soft`, `ink-soft` on `paper`, white on `accent`, white on `accent-dark`, and white on `accent-warm`; also measure every additional text pair introduced by section/surface variants. If a nominal pair is not used for text, record N/A and the actual replacement pair tested. Record token values, usage, rendered-area identity measurement, contrast ratios, and result in evidence. Repair palette usage/foreground treatment without changing assigned values. Do not claim validation unless calculations and rendered-area review were performed.
 
