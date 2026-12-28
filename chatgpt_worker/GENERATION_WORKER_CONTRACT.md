@@ -15,7 +15,7 @@ logic, or interruption-recovery steps.
 
 ## Candidate-set transition
 
-Every job contains exactly two candidates: Forty (slot 1) and Story (slot 3). Landed is retired and unsupported. Generate, recover, QA, publish, and validate only Forty and Story; reject stale assignments that request Landed or any third candidate.
+Every job contains exactly two candidates: Forty (slot 1) and Story (slot 3). Landed is retired and unsupported. Generate, recover, QA, publish, and validate only Forty and Story; reject stale assignments that request Landed or any third candidate. At the downstream content-post boundary, assignments may use compact keys 1/2 or transitional keys 1/3 for Forty and Story; immutable legacy 1/2/3 batches remain supported by Phase 2 only. The exact assignment keys and template_id values govern downstream numbering. This compatibility does not permit Phase 1 to generate Landed.
 
 ## Document authority
 
@@ -24,11 +24,10 @@ Every job contains exactly two candidates: Forty (slot 1) and Story (slot 3). La
 | Scheduled invocation and instruction refresh | [Staggered worker task](STAGGERED_DAILY_WORKER_TASK.md) |
 | Candidate objective, fixed Forty/Story set, and execution sequence | [Website POC generator skill](../skills/website-poc-generator/SKILL.md) |
 | Business/source research, contact/form evidence, image sourcing, image ledger, and provenance | [Source research and image policy](../skills/website-poc-generator/references/source-research.md) |
-| Runtime preflight, native static/browser QA, template palette, and design-quality rubric | [Runtime and QA matrix](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md) |
-| Assignment ownership, lock schema, 90-minute lease, resume, reclaim, fencing, concurrency | [Single-lock protocol](../skills/website-poc-generator/references/worker-lock-protocol.md) |
-| Candidate checkpoint, worker QA report publication, SHA-256, Git blob SHA, upload ordering, retry rules, and nonce authorization | [Evidence contract](../skills/website-poc-generator/references/evidence-contracts.md) |
-| Candidate repair, retest, and bounded regeneration | [Recovery procedures](../skills/website-poc-generator/references/recovery-procedures.md) |
-| Output/Python/browser preflight, native QA, design rubric, tool capability, and transient runtime recovery | [Runtime and QA matrix](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md) |
+| Runtime preflight, native QA, template palette, design-quality rubric, and runtime_profile | [Runtime and QA matrix](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md) |
+| Assignment ownership, lock schema, lease, resume, reclaim, fencing, and concurrency | [Single-lock protocol](../skills/website-poc-generator/references/worker-lock-protocol.md) |
+| Candidate checkpoint, report schema, publication, exact-byte read-back, nonce, and Actions observation | [Evidence contract](../skills/website-poc-generator/references/evidence-contracts.md) |
+| Candidate repair, bounded retries, terminal accounting, failure telemetry, and same-customer requeue | [Recovery procedures](../skills/website-poc-generator/references/recovery-procedures.md) |
 
 Do not copy a detailed procedure into this contract or the scheduled entrypoint.
 If a rule changes, update its authoritative document and only adjust the
