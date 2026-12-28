@@ -153,8 +153,8 @@ exposed; do not guess one.
 
 This section applies after the lock is taken, during candidate generation. It
 follows `source-research.md` and `image-policy.md` for selection rules, with the
-overrides below. The methods in this section were tested in the sandbox; the
-results are recorded in section 8.12.
+overrides below. The methods in this section were tested in the sandbox; results
+are in section 8.13.
 
 **Discovery of source-site images.**
 
@@ -170,8 +170,11 @@ results are recorded in section 8.12.
 **Finding stock photos (Pexels and Unsplash).**
 
 4. Search with `web_search` using one targeted query per subject the business needs
-   (for example, `unsplash photo lawn aeration` or `pexels photo hedge trimming`).
-   Broad queries return collection and article pages that do not qualify.
+   (for example, `unsplash photo snow shovel driveway` or
+   `unsplash photo tree trimming arborist`). Broad queries return collection and
+   article pages that do not qualify. Subjects that have produced usable results are
+   tree care and snow removal. Subjects that have not are aeration, fertilizer,
+   and hedge trimming (see section 8.13).
 5. A stock image is usable only when all of these hold, each shown by search or fetch
    results:
    - its own individual photo page (`unsplash.com/photos/<slug>-<id>` or
@@ -196,6 +199,14 @@ results are recorded in section 8.12.
 page describes. Unsplash fetches may return a stored copy with an older retrieval
 date; record the `retrieved_at` value.
 
+**Fixed fallback pools are not used.** `fallback-image-pools.json` states that it
+applies "no licensing verification." Step 5 requires a verified free licence on each
+photo page, so pool URLs cannot satisfy it. Do not use them in this runtime.
+
+**Other public-domain sources are not used.** Public-domain government photos (for
+example CDC/PHIL) are outside the Pexels and Unsplash sourcing this skill defines.
+Do not use them unless this section is amended.
+
 **Hotlinking.**
 
 8. Candidates reference each image by its absolute URL. Do not embed image bytes,
@@ -213,9 +224,12 @@ date; record the `retrieved_at` value.
 11. Each candidate needs six usable images in total, its hero included, with at least
     three candidate-exclusive images. Count only images that meet step 5 and are not
     Unsplash+. Do not reuse one candidate's exclusive image in the other candidate.
-12. If the usable set cannot reach six images, stop with `IMAGE_SET_INCOMPLETE`. Do
+    The remaining images may be shared only when they are exceptionally relevant to
+    both candidates. The minimum for both candidates is nine distinct photos; twelve
+    are preferred.
+12. If the usable set cannot reach that minimum, stop with `IMAGE_SET_INCOMPLETE`. Do
     not build a candidate with missing or unverified photos, and do not substitute
-    template demo imagery.
+    template demo imagery or fallback pool URLs.
 
 **Ledger.** Record for each image: candidate slot, section, exact image URL, its
 individual photo-page URL, source type (`business_source`, `pexels`, or `unsplash`),
@@ -224,23 +238,34 @@ Keep the ledger in the `IMAGE-ASSET-LEDGER` comment the validator reads. The
 validator checks the photo-page URL for each stock image, so it must come from
 search or fetch results.
 
-**What has been tested (2026-12-28).**
+**8.13 What has been tested (2026-12-28).**
 
-- Fetching an Unsplash photo page with `web_fetch` returns its image URL and
-  licence line. Three free photos were verified this way: `bsld7GjQwjI` (Michael
-  Smith), `iFaH7ZPcbyM` (Erik Mclean) and `zRCNMoW-goc` (Jeremy Boley). Their page
-  and image URLs were both confirmed.
-- Pexels photo pages block `web_fetch` with a bot-detection error. Pexels images
-  appear only as listing-page snippets, so they fail step 5 unless a photo page is
-  verified another way.
-- Article pages (for example, Ace Hardware, Bob Vila, LawnStarter, Angi) show images
-  on third-party hosts without photo-page URLs. They fail step 5.
-- Targeted searches for aeration and hedge-trimming returned collection pages,
-  Unsplash+ items, or paid stock listings. None produced a usable free photo.
-- The sandbox cannot reach the customer's site or the image hosts, so the Claude
-  build cannot download, embed, or visually check the images.
-- The Naturescape Indianapolis South page has no usable business photos. It shows
-  only an award badge and a social logo, both excluded by step 3.
-- Current yield: three usable free photos, against six needed per candidate.
-  Candidates cannot be built until more verified photos are found, so the run stops
-  with `IMAGE_SET_INCOMPLETE`.
+- **Verified usable (six, all free Unsplash License, each with its own page, image
+  URL and photographer):**
+
+  | Photo page ID | Photographer | Subject | Retrieval note |
+  |---|---|---|---|
+  | `bsld7GjQwjI` | Michael Smith | Man mowing lawn | live fetch, 2026-12-11 |
+  | `iFaH7ZPcbyM` | Erik Mclean | Ride-on mower on grass | stored copy, 2026-12-15 |
+  | `zRCNMoW-goc` | Jeremy Boley | Mower on dry field | stored copy, 2026-11-09 |
+  | `hrppkmnDjs` | Nellie Adamyan | Person shovelling snow | stored copy, 2026-12-06 |
+  | `PKDwV90qna8` | Zack Masters | Arborist climbing ladder | stored copy, 2026-12-02 |
+  | `C-g9MSA8dZ8` | Zack Masters | Arborist rappelling | stored copy, 2026-12-02 |
+
+- **Yield by subject.** Tree care and snow removal produced free photo pages.
+  Lawn mowing produced them too, mostly through the Pexels and Unsplash results
+  already logged. Aeration, fertilizer spreading and hedge trimming produced none:
+  their results were editorial articles, Unsplash+ items, or paid stock listings.
+- **Rejected sources.** Unsplash+ photos (including a snow-removal series and a
+  tree-care series credited to Getty Images), Pexels photo pages (blocked to
+  `web_fetch` by bot detection), article pages, collection pages, the fixed fallback
+  pools, and public-domain CDC photos.
+- **Yield per search.** About one free photo page per targeted search. Most
+  searches returned none.
+- **Sandbox limits.** The sandbox cannot reach the customer's site or the image
+  hosts, so the Claude build cannot download, embed, or visually check the images.
+- **Customer site.** The Naturescape Indianapolis South page has no usable business
+  photos. It shows only an award badge and a social logo, both excluded by step 3.
+- **Current status.** Six of the nine distinct photos needed for the minimum. Three
+  more are needed, from subjects not yet covered, such as mowing or landscaping
+  variety, and the run stops with `IMAGE_SET_INCOMPLETE` until they are found.
