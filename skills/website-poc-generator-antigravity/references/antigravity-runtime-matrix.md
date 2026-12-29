@@ -194,7 +194,7 @@ via web/browser tools.
 | `git ls-tree -r HEAD` | Recursive directory walks via `get_file_contents` (`path`, `size`, `sha`) |
 | `git diff --name-status HEAD~1..HEAD` | `get_commit(detail="stats")` on the lock commit |
 | Read added/new private file (e.g. `assignment.json`) | `list_commits(path=...)` + `get_commit(detail="full_patch")` |
-| Read unchanged older private file (`README.md`, `*.schema.json`) | `get_commit(detail="full_patch")` on the file's original creation commit |
+| Read modified older private file (`README.md`, `*.schema.json`) | Chronological patch replay + Git blob SHA-1 check via `scripts/replay_patch_file.py` (verified byte-exact on `assignment.schema.json`: `863` B, SHA `1b9bf9ce...`) |
 | Read public `git-content` file verbatim | Browser agent on the exact `html_url` returned by the GitHub MCP Server |
 | Atomic `git commit` + `git push` | Multi-file commit via GitHub MCP Server `push_files` |
 | Post-push remote read-back | Directory `get_file_contents` (Git blob SHA-1 + byte size) + `get_commit(detail="full_patch")` |
@@ -203,10 +203,11 @@ via web/browser tools.
 ### Known limitations in Gemini App workspace
 
 - Single-file `get_file_contents` calls return a download confirmation/SHA
-  without inline text; always use the `full_patch` or public-browser
-  workarounds above.
-- Commits that only *modify* an existing private file return only the latest
-  diff hunk, not the full file.
+  without inline text; always use `full_patch`, patch replay
+  (`scripts/replay_patch_file.py`), or the public browser workaround above.
+- Patch replay fails closed when GitHub omits a `patch` field (very large
+  files, binary files, or massive single-commit rewrites) or when the final
+  Git blob SHA-1 does not match the live remote SHA.
 - Raw GitHub Actions step logs require signing in; pass/fail status, step
   checkmarks, and step summaries are visible publicly, and `validator_failure`
   JSON reports are written to `failure-events/` on failure (not yet tested

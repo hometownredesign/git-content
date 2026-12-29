@@ -240,13 +240,20 @@ the `Gemini App workspace fallback` section of
      `get_commit(detail="stats")` on the lock commit.
    - Where `get_file_contents` on a single file returns only a download
      confirmation/SHA without the inline text body:
-     - **Added/newly created private files** (such as `current-todo/assignment.json`
-       and freshly committed result files): read exact inline text via
-       `list_commits` (scoped to `path`) + `get_commit(detail="full_patch")`.
-     - **Unchanged older private files** (`README.md`, `*.schema.json`): read
-       from their original creation commit via `get_commit(detail="full_patch")`.
-       Note that commits that only *modify* an existing file return only the
-       latest diff hunk, not the full file.
+     - **Added/newly created private files** (such as `current-todo/assignment.json`,
+       `validator_failure` reports, and freshly committed result files): read
+       exact inline text via `list_commits` (scoped to `path`) +
+       `get_commit(detail="full_patch")`.
+     - **Modified older private files** (`README.md`, `*.schema.json`, etc.):
+       reconstruct the exact full file using chronological **patch replay +
+       Git blob SHA-1 verification** via
+       `scripts/replay_patch_file.py --patches-json <file> --expected-sha <live-sha>`:
+       call `list_commits(path=..., sha="chatgpt-worker")` back to the file's
+       creation commit (`status: "added"`), collect `get_commit(detail="full_patch")`
+       for each commit affecting that file, and replay them in chronological
+       order. A matching Git blob SHA-1 proves byte-for-byte equality with the
+       live remote file; if GitHub omits a `patch` field (large/binary files or
+       massive rewrites) or the SHA mismatches, fail closed rather than guessing.
      - **Public `git-content` files:** read verbatim via the browser agent on
        the exact `html_url` returned by the GitHub MCP Server.
 2. **Local workspace & output canary.** Use a fresh scratch subdirectory inside
