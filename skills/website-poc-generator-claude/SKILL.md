@@ -226,3 +226,70 @@ photos), retrieval date, discovery method and any resolution or rights flag. Kee
 the ledger in the `IMAGE-ASSET-LEDGER` comment the validator reads. The validator
 checks the photo-page URL for each stock image, so it must come from search or fetch
 results.
+
+## 9. Candidate build and QA checklist
+
+This section was added after two candidates were shipped without a header menu and
+with a broken in-page link. Every item below must be checked and recorded in
+`native-qa.json` before a candidate is committed. A check that was not run is
+recorded as `NOT_RUN`, never as a pass.
+
+**A. Layout signatures.** Build from the template's own layout selectors, as
+`template-specifications.md` requires.
+
+1. **Forty:** a full-screen hero (height equal to the viewport), a two-column tile
+   grid of at least three tiles (`.tiles`), a separate story section, and a contact
+   band.
+2. **Story:** a full-bleed photographic hero filling the viewport, followed by
+   spotlight sections (`banner`, `spotlight`), a gallery (`gallery`, `items`), and
+   a contact section.
+3. A candidate built without these signatures is not a candidate. Stop with
+   `LAYOUT_SIGNATURE_MISSING` rather than submitting it.
+
+**B. Navigation (mandatory on both candidates).**
+
+4. **Header menu.** A header with the business name, no more than five links
+   including the Contact call-to-action, and a visible Contact call-to-action. The
+   nav must appear on the page; a page with no `<nav>` element fails this check.
+5. **Mobile menu.** At widths of 760 px and below, the menu collapses behind an
+   accessible toggle button. The button has `aria-expanded`, and the menu starts
+   hidden. Test each of these in the browser:
+   - click opens and closes the menu;
+   - Escape closes it and returns focus to the toggle;
+   - focus is visible on the toggle and links.
+6. **Link targets.** Every `href="#x"` on the page has a matching `id="x"`. Run this
+   check on the final HTML, not on the template. Any unmatched target fails.
+
+**C. Palette and contrast.**
+
+7. The rendered tokens match the slot's table in `template-specifications.md`
+   exactly. No template default colour from the source remains as a page surface.
+8. Measure the text contrast of every visible call-to-action, including the header
+   Contact link. Each must reach 4.5:1 or it fails.
+
+**D. Automated checks (run every time, in this order).**
+
+9. Run `validate_candidates.py` on the pair and save its full output. Its findings go
+   into `native-qa.json` as-is.
+10. Render each candidate at 1440×900, 768×900 and 390×844. Record horizontal
+    overflow (must be 0), hero height against the viewport, the mobile menu test
+    from B5, the link-target check from B6, and any page or console errors.
+11. Record `remote_images: UNAVAILABLE_SANDBOX_NETWORK` for photos that do not load.
+    Do not treat those as layout failures.
+
+**E. Failure handling.**
+
+12. A failure in B, C or the layout signatures is repaired in the candidate and the
+    whole checklist is run again. A repaired candidate is not reported as passing
+    until the rerun is recorded.
+13. If a failure remains after two repair passes, deliver the candidate only as
+    PARTIAL, and only if every delivery-safety check passes. List each remaining
+    failure in `native-qa.json`. If delivery-safety fails, stop with
+    `CANDIDATE_QA_FAILED`.
+14. A validator finding is never hidden or removed to make a check pass. The
+    template's `overflow-x: hidden` finding stays in `native-qa.json` until the owner
+    decides how to handle the shared template CSS.
+
+**F. Pre-delivery review.** Before the candidate is committed, the rendered
+screenshots are checked by eye for the header menu, the hero, the palette and the
+section order. Anything missing is recorded as a failure under section E.
