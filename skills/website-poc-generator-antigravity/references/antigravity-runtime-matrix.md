@@ -215,7 +215,25 @@ via web/browser tools.
 - Record actual `selenium` / Chromium `156.0.8078.114` details in the
   `browser` object while keeping `runtime_profile` within the validator
   allowlist (`chatgpt_native` or `browser_github_limited`).
-- **Turn-1 capability gate:** Fresh Gemini App chats may attach the GitHub
-  MCP connector *without* the bash/Python sandbox VM. Confirm both are
-  available before starting a run and fail closed if either is missing. Treat
-  Canvas file preview as optional unless local visual previews are requested.
+
+### Turn-1 tool discovery & tiered execution (fresh chats)
+
+1. **Discover available tools first:** Check both directly declared tools and
+   deferred tools (`retriever:expand_tools`) before concluding anything is
+   unavailable. Specifically look for:
+   - GitHub MCP Server (`list_branches`, `get_file_contents`, `list_commits`,
+     `get_commit`, `push_files`)
+   - Shell / Python sandbox (`execute_bash`, `write_to_file`, `view_file`)
+   - File preview (`google:show_file` / Canvas)
+   - Web/browser tools (`google:search`, `web_browser_agent:actuate`)
+2. **Use what is available (do not abort read-only phases prematurely):**
+   - **GitHub MCP + sandbox VM:** Execute the full run (integrity, assignment,
+     local HTML generation, WCAG contrast checks, headless Chromium/Selenium QA
+     at `1440×900` and `390×844`, SHA-256 / Git blob SHA-1, plus Canvas preview
+     when available).
+   - **GitHub MCP only (no sandbox VM):** Complete all read-only GitHub phases
+     (pin branch heads, verify `assignment.json` + lock status, audit sibling
+     vs. canonical docs) and clearly report which local build/QA phases were
+     skipped due to the missing sandbox. Never fabricate hashes or browser QA.
+   - **No GitHub MCP:** Stop before claiming any live repo state, SHAs, or lock
+     status.
