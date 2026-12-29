@@ -138,3 +138,77 @@ image-set check passes.
 
 Each stop ends only the current run. It never pauses or modifies any recurring
 schedule.
+
+## Gemini App workspace fallback (verified 2026-12-29)
+
+When executing this skill inside the Gemini App workspace rather than the
+Antigravity VM, apply the following verified substitutions (see `SKILL.md`
+section 9 for governing rules):
+
+### Verified environment
+
+- **OS & Python:** Debian GNU/Linux 12 (bookworm), `Python 3.11.2`.
+  - `jsonschema`: installed.
+  - `playwright`: **not installed** (and `/opt/ms-playwright/` is absent).
+  - `selenium`: installed (`/usr/lib/python3/dist-packages/selenium/`).
+- **Pre-cloned repos & `gh` CLI:** Absent (`/home/antigravity/hometownredesign/`
+  and `/opt/antigravity/bin/gh` do not exist). Outbound internet and package
+  installs are disabled inside the sandbox VM.
+- **Browser binaries:**
+  - `/usr/bin/chromium` (`Chromium 156.0.8078.114`)
+  - `/usr/bin/google-chrome` (`Chromium 156.0.8078.114`)
+  - `/usr/bin/chromedriver` (symlink to `../lib/chromium/chromedriver`)
+
+### Selenium browser QA workaround
+
+Standalone `chromium --headless=new` hangs without `--disable-dev-shm-usage`.
+Use Python `selenium` with explicit binary/driver paths and flags:
+
+```python
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.chrome.service import Service
+
+opts = Options()
+opts.binary_location = "/usr/bin/chromium"
+opts.add_argument("--headless=new")
+opts.add_argument("--no-sandbox")
+opts.add_argument("--disable-dev-shm-usage")
+opts.set_capability("goog:loggingPrefs", {"browser": "ALL"})
+
+driver = webdriver.Chrome(service=Service("/usr/bin/chromedriver"), options=opts)
+```
+
+Verified capabilities: viewport resizing (`set_window_size`), DOM/overflow JS
+evaluation (`execute_script`), console log capture (`get_log("browser")`), and
+PNG screenshot capture (`save_screenshot`). Because outbound internet is
+disabled in the sandbox VM, remote image URLs cannot be fetched by Selenium;
+mark live remote image pixel delivery as unverified unless confirmed externally
+via web/browser tools.
+
+### GitHub MCP Server mapping
+
+| Native Antigravity action | Gemini App workspace workaround |
+| --- | --- |
+| `gh api .../branches/chatgpt-worker` | `list_branches` |
+| `git ls-tree -r HEAD` | Recursive directory walks via `get_file_contents` (`path`, `size`, `sha`) |
+| `git diff --name-status HEAD~1..HEAD` | `get_commit(detail="stats")` on the lock commit |
+| Read added/new private file (e.g. `assignment.json`) | `list_commits(path=...)` + `get_commit(detail="full_patch")` |
+| Read unchanged older private file (`README.md`, `*.schema.json`) | `get_commit(detail="full_patch")` on the file's original creation commit |
+| Read public `git-content` file verbatim | Browser agent on the exact `html_url` returned by the GitHub MCP Server |
+| Atomic `git commit` + `git push` | Multi-file commit via GitHub MCP Server `push_files` |
+| Post-push remote read-back | Directory `get_file_contents` (Git blob SHA-1 + byte size) + `get_commit(detail="full_patch")` |
+| `gh run list` / `gh run view` | **Unavailable (hard blocker):** report Actions observation as unverified |
+
+### Known limitations in Gemini App workspace
+
+- Single-file `get_file_contents` calls return a download confirmation/SHA
+  without inline text; always use the `full_patch` or public-browser
+  workarounds above.
+- Commits that only *modify* an existing private file return only the latest
+  diff hunk, not the full file.
+- No GitHub Actions workflow-run observation tools are exposed via the GitHub
+  MCP Server.
+- Record actual `selenium` / Chromium `156.0.8078.114` details in the
+  `browser` object while keeping `runtime_profile` within the validator
+  allowlist (`chatgpt_native` or `browser_github_limited`).

@@ -221,3 +221,62 @@ Source research and image sourcing follow `source-research.md` and
 6. **Incomplete image set.** If the usable set cannot reach the minimum after
    source-site extraction and stock fallback, stop with `IMAGE_SET_INCOMPLETE`.
    Do not substitute demo imagery or unverified URLs.
+
+## 9. Gemini App workspace fallback
+
+Use this section **only** when running inside the Gemini App workspace instead
+of the Antigravity VM (no `/home/antigravity/hometownredesign/` checkouts, no
+`gh` CLI, no `playwright`, and no outbound internet in the local sandbox VM).
+All queue, lock, evidence, and nonce rules from sections 1–8 still apply. See
+the `Gemini App workspace fallback` section of
+`references/antigravity-runtime-matrix.md` for verified paths and flags.
+
+1. **Integrity & private file reads via GitHub MCP Server.**
+   - Pin branch heads with `list_branches` on both `git-content` and
+     `git-content-private` (`chatgpt-worker`).
+   - Replace `git ls-tree -r HEAD` with recursive directory walks via
+     `get_file_contents` (capturing each entry's `path`, `size`, and Git blob
+     `sha`), and replace `git diff --name-status HEAD~1..HEAD` with
+     `get_commit(detail="stats")` on the lock commit.
+   - Where `get_file_contents` on a single file returns only a download
+     confirmation/SHA without the inline text body:
+     - **Added/newly created private files** (such as `current-todo/assignment.json`
+       and freshly committed result files): read exact inline text via
+       `list_commits` (scoped to `path`) + `get_commit(detail="full_patch")`.
+     - **Unchanged older private files** (`README.md`, `*.schema.json`): read
+       from their original creation commit via `get_commit(detail="full_patch")`.
+       Note that commits that only *modify* an existing file return only the
+       latest diff hunk, not the full file.
+     - **Public `git-content` files:** read verbatim via the browser agent on
+       the exact `html_url` returned by the GitHub MCP Server.
+2. **Local workspace & output canary.** Use a fresh scratch subdirectory inside
+   the active sandbox workspace (`artifacts/file_generation/ttl=63d/intermediate/`
+   or equivalent) for the `.canary` test, `evidence/run-state.json`, and local
+   screenshots. Never commit or publish local scratch artifacts.
+3. **Browser QA via Selenium (Playwright replacement).** When `playwright` is
+   missing, do not treat browser QA as unavailable if `/usr/bin/chromium`,
+   `/usr/bin/chromedriver`, and Python `selenium` are present. Launch headless
+   Chromium with `--headless=new`, `--no-sandbox`, and `--disable-dev-shm-usage`
+   (required; standalone `chromium --headless=new` hangs without
+   `--disable-dev-shm-usage`). Record the actual browser path, version, and
+   `selenium` runner details in the `browser` object of `native-qa.json`.
+   Because outbound internet is disabled inside the Gemini App sandbox VM,
+   Selenium verifies local HTML/CSS layout, overflow, console logs, and
+   screenshots only; mark live remote image pixel delivery as unverified unless
+   inspected externally via web/browser tools.
+4. **Atomic remote publication & read-back.** Replace local `git add` /
+   `git commit` / `git push` with a single multi-file commit via the GitHub MCP
+   Server `push_files` tool containing only `candidate-forty.html`,
+   `candidate-story.html`, and `native-qa.json` on `chatgpt-worker`. Immediately
+   before pushing, re-check the live `assignment.json` and lock state via
+   `list_commits` / `get_file_contents`. Immediately after pushing, verify all
+   three committed files using directory `get_file_contents` (matching exact
+   Git blob SHA-1 and byte size against local Python `hashlib` calculations)
+   plus `get_commit(detail="full_patch")` for exact text read-back. Any mismatch
+   stops with `PUBLICATION_TRANSFER_FAILED`.
+5. **Hard blocker — GitHub Actions observation.** Because the Gemini App
+   workspace has no `gh` CLI and the GitHub MCP Server exposes no Actions
+   workflow-run tools, post-nonce Actions observation (`gh run list` /
+   `gh run view`) cannot be executed here. Report Actions observation as
+   unavailable/unverified instead of fabricating a run status. Never execute
+   repo validator scripts locally.
