@@ -51,7 +51,95 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python worker-code/chatgpt_worker/scripts/discover_worker_qa.py --private-root private-worker --private-commit "$(git -C private-worker rev-parse HEAD)" --github-output "$GITHUB_OUTPUT"
+          python worker-code/chatgpt_worker/scripts/discover_worker_qa.py --private-root private-worker --private-commit "$(git -C private-worker rev-parse HEAD)" --github-output "$GITHUB_OUTPUT" 2>&1 | tee /tmp/validator-stage.log
+
+      - name: Report validator failure (discover_evidence)
+        if: failure()
+        env:
+          STAGE: discover_evidence
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PRIVATE_ROOT: private-worker
+          LOG_PATH: /tmp/validator-stage.log
+          JOB_ID: ${{ matrix.job_id || '' }}
+          LOCK_ID: ${{ matrix.lock_id || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import datetime, json, os, subprocess, uuid
+
+          private_root = os.environ["PRIVATE_ROOT"]
+          stage = os.environ["STAGE"]
+          run_id = os.environ["RUN_ID"]
+          run_url = os.environ["RUN_URL"]
+          log_path = os.environ["LOG_PATH"]
+
+          job_id = os.environ.get("JOB_ID") or "discovery"
+          lock_id = os.environ.get("LOCK_ID") or None
+          if job_id == "discovery":
+              assignment = os.path.join(private_root, "private_automation/queue/generation/current-todo/assignment.json")
+              if os.path.isfile(assignment):
+                  try:
+                      with open(assignment, "r", encoding="utf-8") as f:
+                          data = json.load(f)
+                      if data.get("job_id"):
+                          job_id = str(data["job_id"])
+                  except Exception:
+                      pass
+          tail = ""
+          if os.path.isfile(log_path):
+              with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+                  lines = f.read().splitlines()
+              tail = "\n".join(lines[-120:])[-6000:]
+
+          now = datetime.datetime.now(datetime.timezone.utc)
+          ts = now.strftime("%Y-%m-%dT%H-%M-%SZ")
+          event_id = str(uuid.uuid4())
+          rel_path = f"private_automation/queue/generation/failure-events/{job_id}/{ts}-{event_id}.json"
+          abs_path = os.path.join(private_root, rel_path)
+          os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+
+          private_commit = subprocess.check_output(["git", "-C", private_root, "rev-parse", "HEAD"], text=True).strip()
+          payload = {
+              "schema_version": 1,
+              "event_id": event_id,
+              "event_type": "validator_failure",
+              "occurred_at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "provider": "chatgpt-worker",
+              "job_id": job_id,
+              "lock_id": lock_id,
+              "outcome": "FAILED",
+              "stage": stage,
+              "run_id": run_id,
+              "run_url": run_url,
+              "private_commit": private_commit,
+              "error_tail": tail,
+          }
+          with open(abs_path, "w", encoding="utf-8") as f:
+              json.dump(payload, f, indent=2)
+              f.write("\n")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as s:
+                  s.write(f"### Validator failure ({stage})\n\n")
+                  s.write(f"- **Job ID:** `{job_id}`\n")
+                  if lock_id:
+                      s.write(f"- **Lock ID:** `{lock_id}`\n")
+                  s.write(f"- **Report:** `{rel_path}`\n\n")
+                  if tail:
+                      s.write("```text\n" + tail + "\n```\n")
+
+          subprocess.check_call(["git", "-C", private_root, "config", "user.name", "github-actions[bot]"])
+          subprocess.check_call(["git", "-C", private_root, "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
+          subprocess.check_call(["git", "-C", private_root, "add", "--", rel_path])
+          subprocess.check_call(["git", "-C", private_root, "commit", "-m", f"validator: record {stage} failure for {job_id}"])
+          rc = subprocess.call(["git", "-C", private_root, "push", "origin", "HEAD:refs/heads/chatgpt-worker"])
+          if rc != 0:
+              print("Warning: non-forced push of validator failure report failed; report remains in step summary.")
+          PY
+
 
   verify-upload:
     needs: discover_evidence
@@ -97,7 +185,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python worker-code/chatgpt_worker/scripts/build_evidence_artifact.py --private-root private-worker --evidence-root private-evidence --job-id "$JOB_ID" --lock-id "$LOCK_ID" --expected-qa-sha256 "$QA_SHA256"
+          python worker-code/chatgpt_worker/scripts/build_evidence_artifact.py --private-root private-worker --evidence-root private-evidence --job-id "$JOB_ID" --lock-id "$LOCK_ID" --expected-qa-sha256 "$QA_SHA256" 2>&1 | tee /tmp/validator-stage.log
       - name: Retain verifier evidence as a seven-day Actions artifact
         uses: actions/upload-artifact@v4
         with:
@@ -106,6 +194,83 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 6
+
+      - name: Report validator failure (verify-upload)
+        if: failure()
+        env:
+          STAGE: verify-upload
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PRIVATE_ROOT: private-worker
+          LOG_PATH: /tmp/validator-stage.log
+          JOB_ID: ${{ matrix.job_id || '' }}
+          LOCK_ID: ${{ matrix.lock_id || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import datetime, json, os, subprocess, uuid
+
+          private_root = os.environ["PRIVATE_ROOT"]
+          stage = os.environ["STAGE"]
+          run_id = os.environ["RUN_ID"]
+          run_url = os.environ["RUN_URL"]
+          log_path = os.environ["LOG_PATH"]
+
+          job_id = os.environ.get("JOB_ID") or "discovery"
+          lock_id = os.environ.get("LOCK_ID") or None
+          tail = ""
+          if os.path.isfile(log_path):
+              with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+                  lines = f.read().splitlines()
+              tail = "\n".join(lines[-120:])[-6000:]
+
+          now = datetime.datetime.now(datetime.timezone.utc)
+          ts = now.strftime("%Y-%m-%dT%H-%M-%SZ")
+          event_id = str(uuid.uuid4())
+          rel_path = f"private_automation/queue/generation/failure-events/{job_id}/{ts}-{event_id}.json"
+          abs_path = os.path.join(private_root, rel_path)
+          os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+
+          private_commit = subprocess.check_output(["git", "-C", private_root, "rev-parse", "HEAD"], text=True).strip()
+          payload = {
+              "schema_version": 1,
+              "event_id": event_id,
+              "event_type": "validator_failure",
+              "occurred_at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "provider": "chatgpt-worker",
+              "job_id": job_id,
+              "lock_id": lock_id,
+              "outcome": "FAILED",
+              "stage": stage,
+              "run_id": run_id,
+              "run_url": run_url,
+              "private_commit": private_commit,
+              "error_tail": tail,
+          }
+          with open(abs_path, "w", encoding="utf-8") as f:
+              json.dump(payload, f, indent=2)
+              f.write("\n")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as s:
+                  s.write(f"### Validator failure ({stage})\n\n")
+                  s.write(f"- **Job ID:** `{job_id}`\n")
+                  if lock_id:
+                      s.write(f"- **Lock ID:** `{lock_id}`\n")
+                  s.write(f"- **Report:** `{rel_path}`\n\n")
+                  if tail:
+                      s.write("```text\n" + tail + "\n```\n")
+
+          subprocess.check_call(["git", "-C", private_root, "config", "user.name", "github-actions[bot]"])
+          subprocess.check_call(["git", "-C", private_root, "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
+          subprocess.check_call(["git", "-C", private_root, "add", "--", rel_path])
+          subprocess.check_call(["git", "-C", private_root, "commit", "-m", f"validator: record {stage} failure for {job_id}"])
+          rc = subprocess.call(["git", "-C", private_root, "push", "origin", "HEAD:refs/heads/chatgpt-worker"])
+          if rc != 0:
+              print("Warning: non-forced push of validator failure report failed; report remains in step summary.")
+          PY
 
   finalize:
     needs: [discover_evidence, verify-upload]
@@ -204,4 +369,81 @@ jobs:
           export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
           export GIT_CONFIG_VALUE_0="$auth_header"
           unset auth_header
-          python worker-code/chatgpt_worker/scripts/finalize_verified_job.py --private-root private-worker --evidence-root private-evidence --job-id "$JOB_ID" --lock-id "$LOCK_ID" --expected-manifest-sha256 "$MANIFEST_SHA256" --artifact-name "$EVIDENCE_ARTIFACT_NAME" --artifact-id "$EVIDENCE_ARTIFACT_ID" --artifact-url "$EVIDENCE_ARTIFACT_URL" --artifact-created-at "$EVIDENCE_ARTIFACT_CREATED_AT" --artifact-expires-at "$EVIDENCE_ARTIFACT_EXPIRES_AT"
+          python worker-code/chatgpt_worker/scripts/finalize_verified_job.py --private-root private-worker --evidence-root private-evidence --job-id "$JOB_ID" --lock-id "$LOCK_ID" --expected-manifest-sha256 "$MANIFEST_SHA256" --artifact-name "$EVIDENCE_ARTIFACT_NAME" --artifact-id "$EVIDENCE_ARTIFACT_ID" --artifact-url "$EVIDENCE_ARTIFACT_URL" --artifact-created-at "$EVIDENCE_ARTIFACT_CREATED_AT" --artifact-expires-at "$EVIDENCE_ARTIFACT_EXPIRES_AT" 2>&1 | tee /tmp/validator-stage.log
+
+      - name: Report validator failure (finalize)
+        if: failure()
+        env:
+          STAGE: finalize
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PRIVATE_ROOT: private-worker
+          LOG_PATH: /tmp/validator-stage.log
+          JOB_ID: ${{ matrix.job_id || '' }}
+          LOCK_ID: ${{ matrix.lock_id || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import datetime, json, os, subprocess, uuid
+
+          private_root = os.environ["PRIVATE_ROOT"]
+          stage = os.environ["STAGE"]
+          run_id = os.environ["RUN_ID"]
+          run_url = os.environ["RUN_URL"]
+          log_path = os.environ["LOG_PATH"]
+
+          job_id = os.environ.get("JOB_ID") or "discovery"
+          lock_id = os.environ.get("LOCK_ID") or None
+          tail = ""
+          if os.path.isfile(log_path):
+              with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+                  lines = f.read().splitlines()
+              tail = "\n".join(lines[-120:])[-6000:]
+
+          now = datetime.datetime.now(datetime.timezone.utc)
+          ts = now.strftime("%Y-%m-%dT%H-%M-%SZ")
+          event_id = str(uuid.uuid4())
+          rel_path = f"private_automation/queue/generation/failure-events/{job_id}/{ts}-{event_id}.json"
+          abs_path = os.path.join(private_root, rel_path)
+          os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+
+          private_commit = subprocess.check_output(["git", "-C", private_root, "rev-parse", "HEAD"], text=True).strip()
+          payload = {
+              "schema_version": 1,
+              "event_id": event_id,
+              "event_type": "validator_failure",
+              "occurred_at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "provider": "chatgpt-worker",
+              "job_id": job_id,
+              "lock_id": lock_id,
+              "outcome": "FAILED",
+              "stage": stage,
+              "run_id": run_id,
+              "run_url": run_url,
+              "private_commit": private_commit,
+              "error_tail": tail,
+          }
+          with open(abs_path, "w", encoding="utf-8") as f:
+              json.dump(payload, f, indent=2)
+              f.write("\n")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as s:
+                  s.write(f"### Validator failure ({stage})\n\n")
+                  s.write(f"- **Job ID:** `{job_id}`\n")
+                  if lock_id:
+                      s.write(f"- **Lock ID:** `{lock_id}`\n")
+                  s.write(f"- **Report:** `{rel_path}`\n\n")
+                  if tail:
+                      s.write("```text\n" + tail + "\n```\n")
+
+          subprocess.check_call(["git", "-C", private_root, "config", "user.name", "github-actions[bot]"])
+          subprocess.check_call(["git", "-C", private_root, "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
+          subprocess.check_call(["git", "-C", private_root, "add", "--", rel_path])
+          subprocess.check_call(["git", "-C", private_root, "commit", "-m", f"validator: record {stage} failure for {job_id}"])
+          rc = subprocess.call(["git", "-C", private_root, "push", "origin", "HEAD:refs/heads/chatgpt-worker"])
+          if rc != 0:
+              print("Warning: non-forced push of validator failure report failed; report remains in step summary.")
+          PY
