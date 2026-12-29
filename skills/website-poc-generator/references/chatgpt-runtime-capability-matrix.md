@@ -130,7 +130,7 @@ Run against each final saved HTML file and retain its byte count and SHA-256:
 
 - Complete HTML5 document with doctype, `html`, `head`, `body`, closing tags, language, nonempty title, viewport metadata, exactly one `main`, exactly one nonempty `h1`, and a nonempty embedded stylesheet.
 - No required external stylesheet, script, build step, sibling asset, or unresolved local file reference. IDs are unique and same-page fragments resolve.
-- Required Forty or Story template structure is present. All nine root palette tokens must exactly match the assigned template palette. The rendered page must also satisfy the mandatory palette-identity check: Forty is predominantly light/green; Story is predominantly dark/charcoal. A dark/navy Forty canvas or predominantly light Story canvas is a palette-identity failure, not a minor token deviation. Record the rendered non-photographic area measurement and contrast evidence. No visible template demo copy remains.
+- Required Forty or Story template structure is present. All nine root palette tokens must exactly match the assigned template palette. The rendered page must also satisfy the mandatory palette-identity check: Forty is predominantly light/green; Story is predominantly light/charcoal. A dark/navy Forty canvas or predominantly dark Story canvas is a palette-identity failure, not a minor token deviation. Record the rendered non-photographic area measurement and contrast evidence. No visible template demo copy remains.
 - HTML5 UP/template and CC BY 3.0 credit is present in source comments in the HTML document and embedded stylesheet, but absent from visible page text/UI. Do not use a visible attribution footer.
 - All buttons have an accessible name. Every form field has a label or accessible name. Collapsed mobile navigation uses an accessible real button, accurate `aria-expanded` state, and working open/close behavior. Do not require a particular hamburger DOM structure.
 - Contact-form behavior follows captured source evidence. If the source form is `PRESENT` and its field schema is captured, preserve its identifiable non-upload fields and use a clearly disclosed non-submitting demo Send control. If form presence is `PRESENT` but the schema remains `UNVERIFIED` after the bounded alternate-source attempt, preserve all identifiable fields; do not invent unidentified controls. If none are identifiable, omit the form and inquiry fields, use verified contact actions, and record the source-fidelity limitation and lack of full form parity. This documented limitation alone does not fail native QA; the candidate must still pass every executable check and must not claim form parity. If `ABSENT`, keep the candidate form-free. If presence is `UNVERIFIED`, follow the source-research safe fallback: do not add a form or inquiry fields, use only verified contact actions, and record the source-form status as `UNVERIFIED`. A candidate that adds an unsupported form or contradicts an identified source field fails this check.
@@ -253,9 +253,23 @@ defect.
 
 ### Mandatory template palette identity
 
-Treat the assigned Forty/Story palette as a template identity requirement, not merely a color suggestion. Forty must read as a light, green-led design: pale sage/off-white page canvas, white surfaces, forest-green accents, and dark readable typography. Story must read as a dark, charcoal-led design: charcoal page canvas and broad content bands, dark elevated surfaces, light typography, restrained grey/charcoal accents, and its required full-bleed photographic hero. Do not allow original scaffold defaults to override these directions. Forty retaining the original dark navy canvas or Story retaining a predominantly white canvas is a visual-identity failure.
+Treat the assigned Forty/Story palette as a mandatory template identity, not a stylistic suggestion. The exact nine `:root` custom-property values are:
 
-Assess the rendered page, not only CSS variable declarations. Excluding photographic pixels and the photographic hero, at least 70% of the remaining page area must use the assigned light or dark background family. Record the measurement method, viewport(s), and observed percentage. A correct token table with incorrect rendered surfaces is not a pass. Palette identity failure prevents visual-quality PASS and must be recorded as a failed `color_and_contrast` and `visual_relevance_and_template_identity` finding; it is not waived as a minor token deviation. Delivery may remain PARTIAL only under the existing delivery-safety policy, with the failure explicitly recorded.
+| Token | Forty · slot 1 — light/green | Story · slot 3 — light/charcoal |
+|---|---|---|
+| `--ink` | `#202b29` | `#242628` |
+| `--ink-soft` | `#52615c` | `#5d6062` |
+| `--paper` | `#f4f6f1` | `#f3f4f3` |
+| `--surface` | `#ffffff` | `#ffffff` |
+| `--accent` | `#285144` | `#45484b` |
+| `--accent-dark` | `#1a352d` | `#252729` |
+| `--accent-soft` | `#adc0a7` | `#d6d8d8` |
+| `--accent-warm` | `#795f25` | `#86543f` |
+| `--line` | `#d3ddd4` | `#d3d5d5` |
+
+Forty must use a predominantly pale sage/off-white or white canvas and broad content bands, forest-green accents, and dark readable typography. Story must use a predominantly soft neutral grey/off-white or white canvas and broad content bands, charcoal text, restrained charcoal accents, and warm terracotta details. Story is **light/charcoal**, not dark/charcoal. Its full-bleed photographic hero remains mandatory; use an overlay that maintains readable text over the actual image. Do not allow original scaffold defaults to override the assigned tokens or identity. A dark/navy Forty canvas or predominantly dark Story page is a visual-identity failure.
+
+Assess rendered surfaces, not only CSS declarations. Excluding photographic pixels and the photographic hero, at least 70% of the remaining non-photographic page area must use the assigned **light** background family for both candidates. Record the measurement method, viewport(s), and observed percentage. A correct token table with incorrect rendered surfaces is not a pass. Palette identity failure prevents visual-quality PASS and must be recorded as a failed `color_and_contrast` and `visual_relevance_and_template_identity` finding; it is not waived as a minor token deviation. Delivery may remain PARTIAL only under the existing delivery-safety policy, with the failure explicitly recorded.
 
 ### Experience quality
 
