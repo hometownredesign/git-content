@@ -215,3 +215,7 @@ via web/browser tools.
 - Record actual `selenium` / Chromium `156.0.8078.114` details in the
   `browser` object while keeping `runtime_profile` within the validator
   allowlist (`chatgpt_native` or `browser_github_limited`).
+- **Turn-1 capability gate:** Fresh Gemini App chats may attach the GitHub
+  MCP connector *without* the bash/Python sandbox VM. Confirm both are
+  available before starting a run and fail closed if either is missing. Treat
+  Canvas file preview as optional unless local visual previews are requested.
