@@ -198,7 +198,7 @@ via web/browser tools.
 | Read public `git-content` file verbatim | Browser agent on the exact `html_url` returned by the GitHub MCP Server |
 | Atomic `git commit` + `git push` | Multi-file commit via GitHub MCP Server `push_files` |
 | Post-push remote read-back | Directory `get_file_contents` (Git blob SHA-1 + byte size) + `get_commit(detail="full_patch")` |
-| `gh run list` / `gh run view` | **Unavailable (hard blocker):** report Actions observation as unverified |
+| `gh run list` / `gh run view` | Poll public `git-content/actions` via browser agent for pass/fail + step checkmarks; on failure, read `validator_failure` JSON from `failure-events/<job-id>/` via `list_commits` + `get_commit(detail="full_patch")` (committed in `bdc54995cc28abae7986cfed14734ca6df1f6c94`, pending first live failure test) |
 
 ### Known limitations in Gemini App workspace
 
@@ -207,8 +207,10 @@ via web/browser tools.
   workarounds above.
 - Commits that only *modify* an existing private file return only the latest
   diff hunk, not the full file.
-- No GitHub Actions workflow-run observation tools are exposed via the GitHub
-  MCP Server.
+- Raw GitHub Actions step logs require signing in; pass/fail status, step
+  checkmarks, and step summaries are visible publicly, and `validator_failure`
+  JSON reports are written to `failure-events/` on failure (not yet tested
+  against a live failing run).
 - Record actual `selenium` / Chromium `156.0.8078.114` details in the
   `browser` object while keeping `runtime_profile` within the validator
   allowlist (`chatgpt_native` or `browser_github_limited`).

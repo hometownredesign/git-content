@@ -274,9 +274,26 @@ the `Gemini App workspace fallback` section of
    Git blob SHA-1 and byte size against local Python `hashlib` calculations)
    plus `get_commit(detail="full_patch")` for exact text read-back. Any mismatch
    stops with `PUBLICATION_TRANSFER_FAILED`.
-5. **Hard blocker — GitHub Actions observation.** Because the Gemini App
-   workspace has no `gh` CLI and the GitHub MCP Server exposes no Actions
-   workflow-run tools, post-nonce Actions observation (`gh run list` /
-   `gh run view`) cannot be executed here. Report Actions observation as
-   unavailable/unverified instead of fabricating a run status. Never execute
-   repo validator scripts locally.
+5. **Closed-loop Actions observation & retry.** Raw GitHub Actions step logs
+   require signing in, and no `gh` CLI is available here, so observe the public
+   validator workflow (`Verify worker evidence and finalize job` in
+   `hometownredesign/git-content`, triggered by `worker-evidence-ready`) using
+   this two-step loop:
+   - Poll `https://github.com/hometownredesign/git-content/actions` via the
+     browser agent for the matching `worker-evidence-ready` commit SHA until
+     completed (pass/fail conclusion and failing step checkmarks are visible
+     without signing in).
+   - On failure, read the structured `validator_failure` JSON report written by
+     `.github/workflows/verify-worker-evidence.yml` (commit
+     `bdc54995cc28abae7986cfed14734ca6df1f6c94`, `if: failure()` steps in
+     `discover_evidence`, `verify-upload`, and `finalize`) from
+     `private_automation/queue/generation/failure-events/<job-id>/` using
+     `list_commits` + `get_commit(detail="full_patch")`.
+   - Re-check live `assignment.json` and lock state, fix only the failing
+     file(s), re-run local Selenium QA and Git blob SHA-1 checks, commit via
+     `push_files`, and resend a fresh nonce on `worker-evidence-ready`.
+   - Note: commit `bdc54995cc28abae7986cfed14734ca6df1f6c94` has been committed
+     but not yet exercised by a controlled failing run; if no
+     `validator_failure` report appears after a failure, fall back to reading
+     the public Actions step summary or signing in via the browser agent for
+     raw logs. Never execute repo validator scripts locally.
