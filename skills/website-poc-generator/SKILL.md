@@ -137,13 +137,21 @@ After the authorized nonce, actively observe only the exact GitHub Actions run a
 
 If validation fails, follow the actual diagnostic and bounded repair rules in evidence-contracts.md. Repair only the proven defect, republish the complete three-file checkpoint, read it back, revalidate ownership, and send a fresh authorized nonce. Do not weaken validator criteria or republish unchanged files merely to retrigger discovery.
 
+### Validator failure reports (GitHub Actions-owned)
+
+The `verify-worker-evidence.yml` workflow owns structured reporting for failures in its `discover_evidence`, `verify-upload`, and `finalize` jobs. Each job has a failure-only reporter that attempts to write an append-only JSON event with `event_type: "validator_failure"` under `private_automation/queue/generation/failure-events/<job_id>/` in the private `chatgpt-worker` branch. The event identifies the stage, job and lock where available, Actions run, private checkout commit, and a bounded diagnostic tail. The reporter also appends the failure details and diagnostic tail to the public Actions run's step summary.
+
+When an Actions job fails, inspect the exact run's summary and correlate any available private failure event using its stage, job_id, lock_id, run_id, run_url, and private_commit. The log tail is limited to the last 120 lines and 6,000 characters; it may be empty when failure occurs before a tee-captured validator command or when no log file exists. Never infer that a private event was pushed merely because the reporter ran: if the non-forced push is rejected, the reporter emits a warning and the Actions summary remains the diagnostic fallback.
+
+These events are diagnostic records, not proof of successful validation, finalization, job completion, or inbox advancement. The worker must not create, replay, copy, or independently push `validator_failure` events; GitHub Actions owns that event type and reporting path. Use the actual diagnostics to identify a proven defect, then follow the existing bounded repair, complete-checkpoint republication, read-back, ownership revalidation, and fresh-nonce procedure above. Do not weaken validation requirements or bypass the Actions validator/finalizer boundary.
+
 The Actions validator owns independent certification, manifest/evidence-artifact creation, and handoff to the separate finalizer. The finalizer owns authoritative job completion and inbox advancement. Nonce delivery or candidate publication is not completion. VERIFIER_COMPLETED is the only completed lifecycle state. If the exact run/finalizer remains pending after the prescribed observation, report VALIDATION_PENDING with its identifiers and observed state.
 
 ## 9. Terminal reporting and telemetry
 
 Report the actual assignment/job/lock identity; pinned public/private commits and verified document counts; runtime capabilities; source research status; both candidate generation and image-set results; native QA status and every remaining limitation; publication commit and exact read-back; nonce status; exact Actions run, validator/finalizer results; authoritative job completion; and inbox advancement. Never claim a phase that was not attempted and verified.
 
-For terminal BLOCKED or FAIL outcomes caused by a delivery blocker, make one best-effort failure-event write under the append-only telemetry rules in recovery-procedures.md. Telemetry must never delay safe cleanup, alter the original outcome, or become a delivery gate. PARTIAL quality findings do not create failure events.
+For terminal BLOCKED or FAIL outcomes caused by a delivery blocker, make one best-effort worker-owned failure-event write under the append-only telemetry rules in recovery-procedures.md. This worker telemetry is distinct from the GitHub Actions-owned `validator_failure` events described in §8: never emit or duplicate that event type from the worker. Telemetry must never delay safe cleanup, alter the original outcome, or become a delivery gate. PARTIAL quality findings do not create failure events.
 
 ## 10. Authoritative references
 
