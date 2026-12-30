@@ -117,7 +117,15 @@ The source-first requirement applies to the actual selected images in both candi
 5. Use the selected source photographs in the actual candidate HTML, not just in the ledger or research notes. For each candidate, report counts for (a) source-site photographs selected, (b) source-site photographs available but not selected and why, and (c) stock/fixed-pool photographs used to fill remaining gaps. The image ledger's `source_type: "business_source"` must match the rendered image element. A candidate with available suitable first-party images left unused while stock fills equivalent sections requires correction before publication.
 6. If a source page exposes an image but its original asset URL cannot be recovered, preserve the exact observed URL and record the limitation. Do not silently replace it with stock. If image pixels cannot be inspected in this runtime, retain the URL/provenance evidence and mark pixel relevance/resolution UNVERIFIED; that limitation does not erase the source-first selection requirement.
 
-This policy does not authorize bypassing access controls, hotlink protections, watermarks, or site restrictions. It does not claim that the business owns every photograph displayed on its site or provide a legal rights determination. Preserve provenance and use the workflow's existing rights/safety rules; do not invent permission or attribution.
+### Customer-owned source photographs: same-customer redesign use
+
+Photographs that the customer owns or is authorized to use may be reused in the redesigned website concepts for that same customer. The project is improving the customer's own website; it is not extracting the photographs for resale, relicensing, redistribution as standalone assets, or use for an unrelated customer. A general copyright notice on the source website is not, by itself, a prohibition against using the customer's own photographs in that customer's redesign.
+
+Apply this rule only when customer ownership or authorization is reasonably established by the source context or explicitly confirmed by the user/customer. Do not assume that every image appearing on the business website is customer-owned. Distinguish third-party credited, embedded, syndicated, manufacturer, supplier, stock, and otherwise externally sourced images; assess those separately under the applicable provider/rights rules. If ownership is unclear, preserve the exact source and credit/provenance evidence, record the uncertainty, and do not silently classify the image as customer-owned.
+
+For eligible customer-owned photographs, retain the normal source-page and asset-URL provenance in the image ledger and use them where relevant before filling gaps with stock. Do not require a separate license-page review or treat the site's general copyright notice alone as a reason to reject them. This is a workflow authorization rule, not a legal opinion or a grant of rights over third-party content.
+
+This policy does not authorize bypassing access controls, hotlink protections, watermarks, or site restrictions. Preserve provenance and do not invent ownership, permission, creator identity, or attribution.
 
 ### 2. Prepare and validate source assets
 
