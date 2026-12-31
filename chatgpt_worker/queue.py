@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 import re
 from typing import Any
 from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
+from urllib.parse import urlsplit
 
 
 LOCK_TTL = timedelta(minutes=90)
@@ -36,16 +37,45 @@ def timestamp(value: datetime) -> str:
     return value.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+def normalized_website(value: Any) -> str:
+    """Return a stable host identity for a business website."""
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    raw = value.strip()
+    parsed = urlsplit(raw if "://" in raw else "//" + raw)
+    host = (parsed.hostname or "").casefold().rstrip(".")
+    if host.startswith("www."):
+        host = host[4:]
+    try:
+        return host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return ""
+
+
+def customer_identity(job: dict[str, Any]) -> str:
+    """Prefer normalized website identity; retain a legacy label fallback."""
+    row = job.get("row") if isinstance(job.get("row"), dict) else {}
+    website = normalized_website(row.get("website"))
+    if website:
+        return website
+    label = row.get("business") or row.get("company") or row.get("name") or job.get("result_slug", "")
+    normalized = re.sub(r"[^a-z0-9]+", "-", str(label).casefold()).strip("-")
+    return normalized or str(job.get("result_slug", ""))
+
+
 def stable_job_id(source_job_id: str) -> str:
     UUID(source_job_id)
     return str(uuid5(NAMESPACE_URL, JOB_NAMESPACE + source_job_id))
 
 
 def reconcile_sources(source_jobs: list[dict[str, Any]], existing: dict[str, dict[str, Any]], now: datetime) -> tuple[dict[str, dict[str, Any]], dict[str, int]]:
-    """Import only opted-in worker jobs; repeated intake scans are idempotent."""
+    """Import opted-in jobs with website-level, retry-aware duplicate protection."""
     current = deepcopy(existing)
     created = ignored = 0
-    for source in source_jobs:
+    completed_by_id = {job.get("job_id"): job for job in current.values()
+                       if job.get("status") == "completed" and isinstance(job.get("job_id"), str)}
+    ordered_sources = sorted(source_jobs, key=lambda item: str(item.get("job_id", "")))
+    for source in ordered_sources:
         if source.get("provider") != "chatgpt-worker" or not isinstance(source.get("job_id"), str):
             ignored += 1
             continue
@@ -62,6 +92,58 @@ def reconcile_sources(source_jobs: list[dict[str, Any]], existing: dict[str, dic
         except (ValueError, TypeError):
             ignored += 1
             continue
+        retry_of = source.get("retry_of_job_id")
+        retry_reason = source.get("requeue_reason")
+        if retry_of is not None or retry_reason is not None:
+            try:
+                UUID(retry_of)
+            except (ValueError, TypeError) as error:
+                raise QueueConflict("A retry must name one completed predecessor job.") from error
+            if not isinstance(retry_reason, str) or not retry_reason.strip():
+                raise QueueConflict("A retry must include a non-empty reason.")
+        identity = customer_identity({"row": row, "result_slug": slug})
+        if not identity:
+            raise QueueConflict("A queue intake record has no stable customer identity.")
+        same_customer = [job for job in current.values() if customer_identity(job) == identity]
+        if any(job.get("status") in {"queued", "assigned"} for job in same_customer):
+            raise QueueConflict(f"A queued or assigned generation already exists for website identity {identity}.")
+
+        if retry_of is not None:
+            predecessor = completed_by_id.get(retry_of)
+            if not predecessor or customer_identity(predecessor) != identity:
+                raise QueueConflict("A retry must reference a completed predecessor for the same website.")
+            prior_attempts = [job for job in same_customer if job.get("retry_of_job_id") == retry_of]
+            if prior_attempts:
+                if all(isinstance(job.get("requeue_reason"), str)
+                       and job["requeue_reason"].strip() == retry_reason.strip() for job in prior_attempts):
+                    continue
+                raise QueueConflict("This completed predecessor already has a different retry intent recorded.")
+            # Reject a second, unreconciled source row for this website. Exact
+            # same-predecessor/reason replays collapse deterministically to one.
+            duplicate_source = None
+            for pending in ordered_sources:
+                if pending.get("job_id") == source.get("job_id") or pending.get("provider") != "chatgpt-worker":
+                    continue
+                pending_row = pending.get("row") if isinstance(pending.get("row"), dict) else {}
+                if customer_identity({"row": pending_row, "result_slug": pending.get("result_slug", "")}) != identity:
+                    continue
+                try:
+                    pending_id = stable_job_id(pending.get("job_id"))
+                except (ValueError, TypeError):
+                    continue
+                if pending_id in current:
+                    continue
+                if (pending.get("retry_of_job_id") == retry_of
+                        and pending.get("requeue_reason") == retry_reason
+                        and str(pending.get("job_id", "")) < str(source.get("job_id", ""))):
+                    duplicate_source = pending
+                    break
+                raise QueueConflict(f"An unreconciled intake already exists for website identity {identity}.")
+            if duplicate_source is not None:
+                continue
+        elif same_customer:
+            raise QueueConflict(f"Website identity {identity} already has generation history; a new run must explicitly reference its completed predecessor.")
+
         stamp = timestamp(now)
         record = {
             "schema_version": 1, "job_id": job_id, "source_job_id": source["job_id"],
@@ -70,17 +152,7 @@ def reconcile_sources(source_jobs: list[dict[str, Any]], existing: dict[str, dic
             "updated_at_utc": stamp, "result": None,
             "handoff": {"status": "not_ready", "content_post_batch_id": None, "handed_off_at_utc": None},
         }
-        retry_of = source.get("retry_of_job_id")
-        retry_reason = source.get("requeue_reason")
-        if retry_of is not None or retry_reason is not None:
-            try:
-                UUID(retry_of)
-            except (ValueError, TypeError):
-                ignored += 1
-                continue
-            if not isinstance(retry_reason, str) or not retry_reason.strip():
-                ignored += 1
-                continue
+        if retry_of is not None:
             record["retry_of_job_id"] = retry_of
             record["requeue_reason"] = retry_reason.strip()
         current[job_id] = record

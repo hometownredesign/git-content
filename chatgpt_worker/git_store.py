@@ -24,10 +24,7 @@ IN_PROGRESS = PurePosixPath("private_automation/queue/generation/current-todo/in
 
 
 def _customer_key(job: dict[str, Any]) -> str:
-    row = job.get("row") if isinstance(job.get("row"), dict) else {}
-    label = row.get("business") or row.get("company") or row.get("website") or job.get("result_slug", "")
-    normalized = re.sub(r"[^a-z0-9]+", "-", str(label).casefold()).strip("-")
-    return normalized or str(job.get("result_slug", ""))
+    return customer_identity(job)
 
 
 def _is_explicit_retry(job: dict[str, Any], completed_by_id: dict[str, dict[str, Any]]) -> bool:
