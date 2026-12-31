@@ -59,3 +59,4 @@ jobs:
           python worker-code/chatgpt_worker/scripts/reconcile_and_dispatch.py
 
 # Queue refresh trigger for private image-policy requeue batch 4f0638aa-a239-53d8-b90e-67474e2a547c (2026-12-20).
+# Queue refresh trigger for Ace One Phase 1 regeneration batch a7c3d9e2-5b61-4f08-8a42-6d1e9b7c3f50 (2026-12-31).
