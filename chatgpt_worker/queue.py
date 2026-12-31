@@ -115,16 +115,17 @@ def reconcile_sources(source_jobs: list[dict[str, Any]], existing: dict[str, dic
                        and job["requeue_reason"].strip() == retry_reason.strip() for job in prior_attempts):
                     continue
                 raise QueueConflict("This completed predecessor already has a different retry intent recorded.")
-        if any(job.get("status") in {"queued", "assigned"} for job in same_customer):
-            raise QueueConflict(f"A queued or assigned generation already exists for website identity {identity}.")
-            # Reject a second, unreconciled source row for this website. Exact
-            # same-predecessor/reason replays collapse deterministically to one.
+            if any(job.get("status") in {"queued", "assigned"} for job in same_customer):
+                raise QueueConflict(f"A queued or assigned generation already exists for website identity {identity}.")
+            # Source records without a generation record are unreconciled intents.
+            # Same predecessor + reason is a replay; a different intent is rejected.
             duplicate_source = None
             for pending in ordered_sources:
                 if pending.get("job_id") == source.get("job_id") or pending.get("provider") != "chatgpt-worker":
                     continue
                 pending_row = pending.get("row") if isinstance(pending.get("row"), dict) else {}
-                if customer_identity({"row": pending_row, "result_slug": pending.get("result_slug", "")}) != identity:
+                pending_identity = customer_identity({"row": pending_row, "result_slug": pending.get("result_slug", "")})
+                if pending_identity != identity:
                     continue
                 try:
                     pending_id = stable_job_id(pending.get("job_id"))
@@ -132,7 +133,7 @@ def reconcile_sources(source_jobs: list[dict[str, Any]], existing: dict[str, dic
                     continue
                 if pending_id in current:
                     continue
-                if (pending.get("retry_of_job_id") == retry_of and pending.get("requeue_reason") == retry_reason):
+                if pending.get("retry_of_job_id") == retry_of and pending.get("requeue_reason") == retry_reason:
                     if str(pending.get("job_id", "")) < str(source.get("job_id", "")):
                         duplicate_source = pending
                         break
