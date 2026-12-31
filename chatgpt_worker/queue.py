@@ -105,9 +105,6 @@ def reconcile_sources(source_jobs: list[dict[str, Any]], existing: dict[str, dic
         if not identity:
             raise QueueConflict("A queue intake record has no stable customer identity.")
         same_customer = [job for job in current.values() if customer_identity(job) == identity]
-        if any(job.get("status") in {"queued", "assigned"} for job in same_customer):
-            raise QueueConflict(f"A queued or assigned generation already exists for website identity {identity}.")
-
         if retry_of is not None:
             predecessor = completed_by_id.get(retry_of)
             if not predecessor or customer_identity(predecessor) != identity:
@@ -118,6 +115,8 @@ def reconcile_sources(source_jobs: list[dict[str, Any]], existing: dict[str, dic
                        and job["requeue_reason"].strip() == retry_reason.strip() for job in prior_attempts):
                     continue
                 raise QueueConflict("This completed predecessor already has a different retry intent recorded.")
+        if any(job.get("status") in {"queued", "assigned"} for job in same_customer):
+            raise QueueConflict(f"A queued or assigned generation already exists for website identity {identity}.")
             # Reject a second, unreconciled source row for this website. Exact
             # same-predecessor/reason replays collapse deterministically to one.
             duplicate_source = None
