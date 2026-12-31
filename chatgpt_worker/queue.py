@@ -133,11 +133,11 @@ def reconcile_sources(source_jobs: list[dict[str, Any]], existing: dict[str, dic
                     continue
                 if pending_id in current:
                     continue
-                if (pending.get("retry_of_job_id") == retry_of
-                        and pending.get("requeue_reason") == retry_reason
-                        and str(pending.get("job_id", "")) < str(source.get("job_id", ""))):
-                    duplicate_source = pending
-                    break
+                if (pending.get("retry_of_job_id") == retry_of and pending.get("requeue_reason") == retry_reason):
+                    if str(pending.get("job_id", "")) < str(source.get("job_id", "")):
+                        duplicate_source = pending
+                        break
+                    continue
                 raise QueueConflict(f"An unreconciled intake already exists for website identity {identity}.")
             if duplicate_source is not None:
                 continue
