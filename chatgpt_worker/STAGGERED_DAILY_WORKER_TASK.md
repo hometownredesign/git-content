@@ -262,9 +262,12 @@ duplicate their retry or hard-stop rules.
    required; test writes using actual deliverables after ownership is valid. Files cleanup errors are never hard blockers. Preserve
    verified work and report the exact blocker and resumable phase. Never pause,
    disable, stop, cancel, or reschedule the recurring automation; stopping this
-   invocation is not schedule control. Never select another job, alter queue
-   completion state, clear another worker's lock, or perform downstream
-   verification, promotion, deployment, or content-post handoff.
+   invocation is not schedule control. Never select another job, alter queue completion state, clear another
+   worker's lock, execute or replace the downstream validator/finalizer,
+   perform promotion or deployment, or perform the content-post handoff.
+   **Read-only observation of the exact matching Actions run and finalizer,
+   plus read-only verification of the authoritative completed job/inbox state,
+   is required by the evidence contract and is not downstream execution.**
 
 ## Authority and change control
 
