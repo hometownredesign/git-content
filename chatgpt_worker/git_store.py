@@ -15,7 +15,7 @@ from uuid import UUID
 
 from chatgpt_worker.queue import (
     FINAL_FILES, QueueConflict, complete, make_lock, mark_handed_off, parse_time, valid_candidate_slots,
-    reconcile_sources, reserve_handoff, timestamp,
+    customer_identity, reconcile_sources, reserve_handoff, timestamp,
 )
 
 
