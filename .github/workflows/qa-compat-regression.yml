@@ -7,6 +7,7 @@ on:
       - "chatgpt_worker/qa_compat.py"
       - "chatgpt_worker/scripts/build_evidence_artifact.py"
       - "chatgpt_worker/test_qa_compat.py"
+      - "skills/website-poc-generator/references/native-qa.schema.json"
       - "chatgpt_worker/test_website_host_equivalence.py"
       - "website-poc-generator/evidence.schema.json"
       - "chatgpt_worker/test_image_contract.py"
@@ -27,6 +28,7 @@ on:
       - "chatgpt_worker/qa_compat.py"
       - "chatgpt_worker/scripts/build_evidence_artifact.py"
       - "chatgpt_worker/test_qa_compat.py"
+      - "skills/website-poc-generator/references/native-qa.schema.json"
       - "chatgpt_worker/test_website_host_equivalence.py"
       - ".github/workflows/qa-compat-regression.yml"
 
