@@ -13,12 +13,13 @@ At the start of every scheduled or explicitly authorized production invocation, 
 - chatgpt_worker/GENERATION_WORKER_CONTRACT.md
 - skills/website-poc-generator/SKILL.md
 - skills/website-poc-generator/references/evidence-contracts.md
+- skills/website-poc-generator/references/native-qa.schema.json
 - skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md
 - skills/website-poc-generator/references/worker-lock-protocol.md
 - skills/website-poc-generator/references/recovery-procedures.md
 - skills/website-poc-generator/references/source-research.md
 
-Follow the authenticated branch, commit, recursive-tree, fallback, and byte-verification procedure in the scheduled task entrypoint. The recursive tree must be complete and non-truncated, its SHA must equal the root-tree SHA from commit metadata, and all eight required paths and blob SHAs must match. Read the fetched documents, not cached text or prior-run copies.
+Follow the authenticated branch, commit, recursive-tree, fallback, and byte-verification procedure in the scheduled task entrypoint. The recursive tree must be complete and non-truncated, its SHA must equal the root-tree SHA from commit metadata, and all nine required paths and blob SHAs must match. Read the fetched documents, not cached text or prior-run copies.
 
 Before reading the assignment or live lock, retrieve the canonical private queue README and all three schemas from hometownredesign/git-content-private:chatgpt-worker using the authenticated GitHub connector and the exact fallback procedure in the task entrypoint. Verify each document against the complete pinned private tree. A failed route is not proof that a file is absent or access is denied. Never use Web Search, public retrieval, or an unauthenticated browser for private repository content.
 
@@ -31,7 +32,7 @@ The production objective is exactly two distinct, high-quality, source-grounded 
 1. Forty — candidate-forty.html
 2. Story — candidate-story.html
 
-The only valid candidate files are `candidate-forty.html` and `candidate-story.html`: Candidate 1 is Forty and Candidate 2 is Story. The handoff assignment must contain exactly keys `1` and `2`, with matching `template_id` values `forty` and `story`. Reject any other candidate key set, candidate number, or template identity. Never generate, recover, repair, QA, publish, or accept a third candidate.
+The only valid candidate files are `candidate-forty.html` and `candidate-story.html`: Candidate 1 is Forty and Candidate 2 is Story. The handoff assignment must contain exactly keys `1` and `2`, with matching `template_id` values `forty` and `story`. This assignment-only `template_id` field is not the native-QA report field; do not copy it into `native-qa.json`. Reject any other candidate key set, candidate number, or template identity. Never generate, recover, repair, QA, publish, or accept a third candidate.
 
 The standard Phase 1 publication set is exactly three files in one checkpoint: candidate-forty.html, candidate-story.html, and worker-authored native-qa.json. Do not create manifest.json, a separate evidence package, a third candidate, or an Actions artifact. GitHub Actions creates its own manifest/evidence artifact after nonce handoff.
 
@@ -177,6 +178,10 @@ Phase 1 MUST design, implement, and inspect usable mobile navigation in **both F
 
 Browser availability remains governed by the runtime capability matrix: if the native browser cannot be used, record browser-dependent menu checks as BLOCKED/NOT CHECKED with the exact reason, continue all independent static checks, and use the existing PARTIAL outcome rules. Do not claim PASS or invent interaction evidence. Browser unavailability alone does not waive the implementation requirement or become a new delivery-safety blocker.
 
+## Native QA candidate identity is exact
+
+For each entry in `candidate_results`, serialize the required `template` field as a plain string with the exact case-sensitive value assigned to that slot: `Forty` for `slot_id: "forty"` and `Story` for `slot_id: "story"`. The matching `filename` must be `candidate-forty.html` or `candidate-story.html`, respectively. The report must contain exactly one record for each slot. Do not use `template_id` or `template_name` as the report field, and do not rely on a nested `{ "name": ... }` object. `template_id` belongs only to the separate handoff assignment (`forty` / `story`); it is not a native-QA candidate property. Validate the completed report against `references/native-qa.schema.json` before checkpoint publication. A missing, aliased, nested, mis-cased, or slot-mismatched `template` is a report defect: correct the report metadata only when candidate bytes and their digests remain unchanged, then rerun schema validation.
+
 ## 6. Native QA and release decision
 
 Perform native QA against the exact final saved candidate bytes. The runtime capability matrix is the sole authority for output/Python/Chromium preflight, test harness behavior, static and browser checks, quality dimensions, palette measurement, and QA status interpretation. The source-research reference governs the image-ledger audit.
@@ -191,11 +196,11 @@ The only allowed runtime_profile values are chatgpt_native and browser_github_li
 
 ## 7. Atomic publication, read-back, and nonce
 
-The evidence-contracts.md reference is the sole authority for native-qa.json schema, template-attribution strings, improvement-log reconciliation, Base64 transport, blob verification, atomic tree/commit, non-forced ref update, exact-byte read-back, bounded publication recovery, and nonce authorization.
+The `references/native-qa.schema.json` file is the machine-readable, normative schema for `native-qa.json`; evidence-contracts.md explains its production use and validation. template-attribution strings, improvement-log reconciliation, Base64 transport, blob verification, atomic tree/commit, non-forced ref update, exact-byte read-back, bounded publication recovery, and nonce authorization.
 
 Publish candidate-forty.html, candidate-story.html, and native-qa.json together in one commit to the assigned lock-scoped results path in the private git-content-private:chatgpt-worker repository. Never split the set, publish a report later, write to the private temp branch, or create a separate manifest/evidence package.
 
-After publication, read back all three committed files and verify exact candidate bytes, byte counts, SHA-256, Git blob identities, QA report schema and semantic equality, job/lock identity, candidate references/digests, delivery-safety attestations, and improvement_log completeness. Revalidate the live assignment and lock immediately before sending the evidence-ready nonce. If any required check fails, do not send the nonce.
+After publication, read back all three committed files and verify exact candidate bytes, byte counts, SHA-256, Git blob identities, QA report against `references/native-qa.schema.json` and semantic equality, job/lock identity, candidate references/digests, delivery-safety attestations, and improvement_log completeness. Revalidate the live assignment and lock immediately before sending the evidence-ready nonce. If any required check fails, do not send the nonce.
 
 ## 8. Actions verification and completion
 
