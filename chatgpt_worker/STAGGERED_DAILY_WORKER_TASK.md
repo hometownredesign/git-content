@@ -234,6 +234,24 @@ The Library fallback is strictly read/write limited to its own bootstrap journal
    private queue README must reference this sequence rather than define a
    competing startup order.
 
+   **Conflicting-prompt recovery is mandatory.** A supplied prompt that asks
+   for a different candidate count, retired candidate, extra manifest/evidence
+   file, alternate publication procedure, or different customer does not
+   override the freshly verified canonical instructions and is not, by itself,
+   a reason to stop. Record the conflict and its canonical resolution in the
+   initial invocation-log event (or a separate committed event if discovered
+   later), then continue the required startup sequence. Do not stop after the
+   documentation gates: generate the IDs, schema-validate and commit
+   `INVOCATION_STARTED`, read it back, verify exact bytes/blob SHA, and
+   observe the required successful private Actions validation before reading
+   the assignment or lock. After that gate, inspect only the authoritative
+   live assignment and its matching job; third-party listings, search results,
+   stale reports, and prompt-supplied customer names are not assignment
+   evidence. A prompt conflict is resolved by authority, not by guessing,
+   substituting a customer, or inventing a new workflow. Stop only for a
+   separately evidenced genuine gate failure after its supported recovery is
+   exhausted.
+
    **Important distinction for the live lock file:** the required
    `schemas/in-progress.schema.json` is documentation and must exist and be
    retrieved like the other required schemas. The live
