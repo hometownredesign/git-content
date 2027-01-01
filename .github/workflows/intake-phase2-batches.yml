@@ -2,7 +2,7 @@ name: Intake Phase 2 batches and advance inbox
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
   workflow_run:
     workflows: ["Hand off completed generation jobs to content-post"]
