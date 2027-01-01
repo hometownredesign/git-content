@@ -55,5 +55,15 @@ class WorkerExecutionLogSchemaTests(unittest.TestCase):
     def test_rejects_wrong_repository_or_branch(self):
         record = valid_record(); record["branch"] = "other"; self.assert_invalid(record)
 
+
+    def test_rejects_malformed_blob_sha(self):
+        record = valid_record(); record["events"][0]["blob_shas"][0]["sha"] = "xyz"; self.assert_invalid(record)
+
+    def test_rejects_missing_event_branch(self):
+        record = valid_record(); del record["events"][0]["branch"]; self.assert_invalid(record)
+
+    def test_rejects_empty_event_repository(self):
+        record = valid_record(); record["events"][0]["repository"] = ""; self.assert_invalid(record)
+
 if __name__ == "__main__":
     unittest.main()
