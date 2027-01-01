@@ -277,7 +277,7 @@ class CandidateImageContractTests(unittest.TestCase):
         self.assertTrue(all(item["source_type"] == "business_source" for item in inspected["entries"]))
         self.assertTrue(all(not item["warnings"] for item in inspected["entries"]))
 
-    def test_stock_image_on_business_source_page_requires_provider_credit_only(self):
+    def test_stock_image_on_business_source_page_requires_provider_credit_and_provenance(self):
         entries = []
         for index in range(6):
             image_id = f"stock{index}"
