@@ -167,6 +167,53 @@ duplicate their retry or hard-stop rules.
    production data; report the exact path, branch/head, methods, and errors.
    Never substitute cached/stale documentation.
 
+   **Canonical startup order — the only authoritative ordering for every worker invocation.**
+   No assignment, job, lock, inbox, or other production queue state may be
+   inspected, and no production write of any kind may occur, until the sequence
+   below reaches its specified stage. In particular, the invocation log is
+   not permission to write before both documentation integrity gates pass.
+
+   1. **Resolve and verify public instructions.** Complete the public
+      `git-content:chatgpt-worker` branch, commit, complete-tree, required-path,
+      and exact-blob verification above. Read the complete pinned instruction
+      set and references.
+   2. **Resolve and verify private queue documentation.** Complete the private
+      `git-content-private:chatgpt-worker` branch/tree/path/blob checks above and
+      read all four required private documentation files. Do not inspect live
+      queue state during this step.
+   3. **Generate the invocation worker ID.** Only after both documentation
+      gates pass, generate one fresh UUID `worker_id` for this invocation.
+      Capture the UTC start time and actual worker display name (or `null` if
+      unavailable). Do not derive the ID from the assignment or lock.
+   4. **Commit and read back the initial invocation log.** Create
+      `private_automation/queue/generation/worker-logs/<YYYY-MM-DD-UTC>/<worker_id>.json`
+      with `current_status: "STARTED"`,
+      `current_stage: "documentation_verified"`, and the
+      `INVOCATION_STARTED` event. Include the verified public/private head SHAs
+      and documentation-gate evidence. Commit only this log path to the
+      existing private branch using the documented tree-preserving,
+      non-forced compare-and-swap procedure. Read it back and verify its exact
+      content and blob SHA. Do not read the assignment or lock until this
+      read-back succeeds. If the log cannot be committed and verified after
+      documented bounded recovery, stop with assignment and lock untouched.
+   5. **Read the assignment.** After successful log read-back, resolve the
+      latest private `chatgpt-worker` head again (the log commit advanced it),
+      then read and verify `current-todo/assignment.json` and its job record
+      from that post-log head. Validate against the already verified schema.
+      Do not choose another job. If the assignment is absent, report no
+      assignment only when a complete verified tree proves absence.
+   6. **Perform preflight and lock handling.** Record assignment discovery,
+      complete the read-only runtime/output/GitHub tool-schema preflight, then
+      inspect the live lock from a complete tree at the applicable latest
+      private head and acquire, resume, reclaim, or stand down only under the
+      single-lock protocol. Reuse this invocation's `worker_id` if a lock is
+      acquired or reclaimed; generate a separate `lock_id` as required.
+
+   This six-step order is mandatory for scheduled and manually authorized
+   invocations. The generator skill, worker contract, lock protocol, and
+   private queue README must reference this sequence rather than define a
+   competing startup order.
+
    **Important distinction for the live lock file:** the required
    `schemas/in-progress.schema.json` is documentation and must exist and be
    retrieved like the other required schemas. The live
@@ -185,8 +232,7 @@ duplicate their retry or hard-stop rules.
    exact failure. Never create a lock merely because a file-fetch request
    failed.
 
-2. Read the live private assignment. If it is missing or not `assigned`,
-   report `no assignment` and stop.
+2. Continue with the canonical startup order above: commit/read back the initial invocation log, then read and validate the live private assignment. If it is missing or not `assigned`, report `no assignment` and stop. Do not read it earlier.
 3. Follow the generation worker contract for the invocation sequence and
    authority boundaries. Follow the generator skill for source research,
    candidate generation, and native QA.
