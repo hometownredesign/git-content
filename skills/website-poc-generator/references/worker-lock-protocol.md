@@ -1,5 +1,12 @@
 # Single in-progress lock
 
+The exact startup order is defined only by
+[the scheduled worker task entrypoint](../../../chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md).
+This protocol is applicable only after both public and private documentation
+integrity gates pass, the initial `INVOCATION_STARTED` log is committed and
+read back, and the assignment has been read and validated. Do not interpret
+lock procedures as permission to inspect the assignment or lock earlier.
+
 This document is the sole authority for assignment ownership and the generation
 lock lifecycle. It does not define candidate generation, publication, evidence,
 or nonce mechanics; those belong to the [generator skill](../SKILL.md) and
@@ -32,7 +39,7 @@ The generator skill requires a durable per-invocation log before the worker read
 
 `private_automation/queue/generation/worker-logs/<YYYY-MM-DD-UTC>/<worker_id>.json`
 
-The worker creates the initial `INVOCATION_STARTED` record and commits/read-backs it before assignment/lock inspection. The log's `worker_id` is the fresh invocation UUID and is reused as the lock's `worker_id` if ownership is later acquired. A worker that stands down still leaves a committed log with `LOCK_DENIED` and terminal status `STOOD_DOWN_LOCK_HELD`.
+The worker creates the initial `INVOCATION_STARTED` record only at startup-sequence step 4, after both documentation gates pass, and commits/read-backs it before assignment/lock inspection. The `worker_id` is generated at startup-sequence step 3 and reused as the lock's `worker_id` if ownership is later acquired. A worker that stands down still leaves a committed log with `LOCK_DENIED` and terminal status `STOOD_DOWN_LOCK_HELD`.
 
 Every subsequent lifecycle update appends to that invocation's event array and updates the same file. Use a tree-preserving, single-path commit against the latest private branch head and a non-forced compare-and-swap ref update; verify the exact committed file/blob. On a branch-head race, reread and rebuild from the new head without dropping or duplicating events. A log update never changes the assignment or lock and never grants ownership. The log is last-reported progress, not a heartbeat or proof of process liveness. The generator skill defines the event fields, required milestones, and logging-failure behavior.
 
