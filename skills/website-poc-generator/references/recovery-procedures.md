@@ -1,6 +1,6 @@
 ## Current candidate set
 
-Only Forty (slot 1) and Story (slot 3) are supported for Phase 1. Landed (slot 2) is retired for Phase 1: never recover, generate, repair, QA, or publish it in a Phase 1 run. This does not rewrite or reject immutable legacy three-candidate assignments already held by content-post Phase 2; that repository's own assignment and template_id contract governs them. A standard Phase 1 checkpoint contains exactly `candidate-forty.html`, `candidate-story.html`, and `native-qa.json`.
+Only Candidate 1 / Forty (slot 1) and Candidate 2 / Story (slot 2) are supported for Phase 1. The assignment and evidence must use exactly those two slots; reject other candidate numbers or templates. A standard Phase 1 checkpoint contains exactly `candidate-forty.html`, `candidate-story.html`, and `native-qa.json`.
 
 ### 6.4.0 Remote checkpoint recovery: preserve before regenerate
 
@@ -128,7 +128,7 @@ A candidate counts as **delivered** when its latest HTML bytes pass the delivery
 
 **Slot assignment and retaining successes**
 
-- Slots are fixed: 1 = Forty and 3 = Story. Slot 2 (Landed) is retired and unsupported. Assign each new attempt only to a slot missing a delivery-safe candidate. Among missing slots, prefer the least-attempted slot; break ties in stable slot order, rotating the tie-break start by global attempt number. Do not retry a slot already filled by a retained delivery-safe candidate unless that candidate is later invalidated or its evidence is found inconsistent. Quality-only failures do not make a delivery slot missing.
+- Slots are fixed: 1 = Forty and 2 = Story. Assign each new attempt only to a slot missing a delivery-safe candidate. Among missing slots, prefer the least-attempted slot; break ties in stable slot order, rotating the tie-break start by global attempt number. Do not retry a slot already filled by a retained delivery-safe candidate unless that candidate is later invalidated or its evidence is found inconsistent. Quality-only failures do not make a delivery slot missing.
 - Retain every delivery-safe candidate and its associated local QA and repair records across continuation. The validator Action creates and publishes the final evidence package; the worker does not assemble or retain a worker-generated package. Do not regenerate or overwrite a delivered candidate just to keep attempt numbering sequential. The final set must contain exactly one retained delivery-safe candidate from each slot; quality PASS is reported separately.
 - If a delivery-safety defect requires regeneration, feed the next attempt the concrete blocker and relevant evidence. Preserve source facts, assigned template slot, and approved asset/contact constraints. Do not regenerate merely for a visual/experience quality finding or weaken QA criteria to manufacture a pass.
 - After any repair, apply the automated-repair retest rules in §6.4.1. A failed retest keeps the attempt nonpassing and informs the next generation attempt.
