@@ -26,6 +26,7 @@ Every job contains exactly two candidates: Forty (slot 1) and Story (slot 3). La
 | Business/source research, contact/form evidence, image sourcing, image ledger, and provenance | [Source research and image policy](../skills/website-poc-generator/references/source-research.md) |
 | Runtime preflight, native QA, template palette, design-quality rubric, and runtime_profile | [Runtime and QA matrix](../skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md) |
 | Assignment ownership, lock schema, lease, resume, reclaim, fencing, and concurrency | [Single-lock protocol](../skills/website-poc-generator/references/worker-lock-protocol.md) |
+| Per-invocation lifecycle logging and durable progress status | [Website POC generator skill](../skills/website-poc-generator/SKILL.md) and [single-lock protocol](../skills/website-poc-generator/references/worker-lock-protocol.md) |
 | Candidate checkpoint, report schema, publication, exact-byte read-back, nonce, and Actions observation | [Evidence contract](../skills/website-poc-generator/references/evidence-contracts.md) |
 | Candidate repair, bounded retries, terminal accounting, failure telemetry, and same-customer requeue | [Recovery procedures](../skills/website-poc-generator/references/recovery-procedures.md) |
 
@@ -36,7 +37,8 @@ pointers or high-level sequence elsewhere.
 ## Required execution sequence
 
 1. Refresh the current instructions and private queue documentation.
-2. Read and validate the live assigned job. Do not choose a different job.
+2. Create, commit, and read back the initial per-invocation worker log in the private repository before reading the assignment or lock.
+3. Read and validate the live assigned job. Do not choose a different job.
 3. Complete the current-invocation read-only runtime and GitHub tool/schema
    preflight before acquiring or replacing a production lock. Do not perform
    synthetic GitHub writes; the first actual candidate blob is the write test.
