@@ -28,6 +28,7 @@ Every job contains exactly two candidates: Candidate 1 is Forty (slot 1) and Can
 | Assignment ownership, lock schema, lease, resume, reclaim, fencing, and concurrency | [Single-lock protocol](../skills/website-poc-generator/references/worker-lock-protocol.md) |
 | Per-invocation lifecycle logging and durable progress status | [Website POC generator skill](../skills/website-poc-generator/SKILL.md) and [single-lock protocol](../skills/website-poc-generator/references/worker-lock-protocol.md) |
 | Candidate checkpoint, report schema, publication, exact-byte read-back, nonce, and Actions observation | [Evidence contract](../skills/website-poc-generator/references/evidence-contracts.md) |
+| Normative native-QA JSON schema and exact Forty/Story metadata | [Native QA schema](../skills/website-poc-generator/references/native-qa.schema.json) |
 | Candidate repair, bounded retries, terminal accounting, failure telemetry, and same-customer requeue | [Recovery procedures](../skills/website-poc-generator/references/recovery-procedures.md) |
 
 Do not copy a detailed procedure into this contract or the scheduled entrypoint.
@@ -154,7 +155,13 @@ and publishes it in the same commit as the submitted candidate HTML files. The
 worker verifies exact decoded bytes, byte counts, SHA-256 values, and Git blob IDs
 for every published file; native-qa.json additionally passes duplicate-key-safe
 parsing, semantic equality, report schema, job/lock identity, candidate
-references, and improvement-log completeness. Production-transfer Files Library staging cleanup is best-effort housekeeping,
+references, and improvement-log completeness.
+Each `candidate_results` record must serialize `template` as the exact plain string
+`Forty` or `Story` matching `slot_id` and `filename`; `template_id` is reserved
+for the separate handoff assignment and is never a native-QA field. Validate
+against `skills/website-poc-generator/references/native-qa.schema.json` before
+publication. Do not substitute `template_id`, `template_name`, or a nested
+`template.name` object. Production-transfer Files Library staging cleanup is best-effort housekeeping,
 recorded separately, and never a prerequisite for the final live assignment/lock
 check or nonce.
 
