@@ -640,10 +640,10 @@ class Audit:
                     input_path, inputs_record = inputs[0]
                     slot = inputs_record.get("slot")
                     template = inputs_record.get("template")
-                    expected = {1: ("Forty", "candidate-forty.html"), 3: ("Story", "candidate-story.html")}
+                    expected = {1: ("Forty", "candidate-forty.html"), 2: ("Story", "candidate-story.html")}
                     if run.get("execution_mode") == "skill":
                         if slot not in expected:
-                            self.error(f"{self.rel(input_path)}: skill slot must be 1 or 3")
+                            self.error(f"{self.rel(input_path)}: skill slot must be 1 or 2")
                         else:
                             expected_template, expected_file = expected[slot]
                             if template != expected_template:
@@ -840,7 +840,7 @@ class Audit:
                 self.error(f"{self.rel(ledger_path)}: duplicate quality-incomplete slots")
             expected_slots = set(delivered_slot_nums)
             if ledger.get("terminal_status") in {"PASS", "PARTIAL"} and (
-                len(expected_slots) != 2 or expected_slots != {1, 3}
+                len(expected_slots) != 2 or expected_slots != {1, 2}
                 or len(delivered_slots) != len(expected_slots)
             ):
                 self.error(f"{self.rel(ledger_path)}: terminal {ledger.get('terminal_status')} requires exactly the verified Forty and Story slots")
