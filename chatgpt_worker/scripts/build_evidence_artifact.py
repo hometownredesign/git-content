@@ -459,8 +459,8 @@ def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: 
         if not image_id or image_id not in elements or not any(el["src"] == url for el in elements[image_id]):
             raise EvidenceError(f"{slot} ledger image {image_id!r} is not rendered by a matching <img data-image-id> and src")
 
-        # Structural/accessibility checks apply to every image. Rights handling
-        # depends on where the actual image bytes are hosted.
+        # Structural/accessibility and provenance checks use the committed
+        # HTML references and worker-authored ledger; no remote image bytes are fetched.
         if not isinstance(item.get("section"), str) or not item["section"].strip():
             raise EvidenceError(f"{slot} image {image_id} is missing required section")
         if not isinstance(item.get("alt"), str) or (not item["alt"].strip() and item.get("decorative") is not True):
