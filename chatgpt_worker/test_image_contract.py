@@ -260,7 +260,7 @@ class CandidateImageContractTests(unittest.TestCase):
         self.assertTrue(first["decorative"])
         self.assertRegex(repaired, r'data-image-id="a1"[^>]*alt=""')
 
-    def test_first_party_business_domain_images_need_no_stock_rights_or_attribution(self):
+    def test_first_party_business_domain_images_need_no_stock_license_paperwork_or_attribution(self):
         entries = []
         for index in range(6):
             image_id = f"owned{index}"
