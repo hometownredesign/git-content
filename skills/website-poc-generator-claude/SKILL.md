@@ -204,7 +204,7 @@ only when the business's pages do not supply enough usable images.
     three candidate-exclusive images. Count only images that pass section A step 8 or
     section B step 12. Do not reuse one candidate's exclusive image in the other
     candidate. Shared images are allowed only when they are exceptionally relevant to
-    both. The minimum for both candidates is nine distinct photos; twelve are
+    both. The six-image minimum applies independently to both candidates. Twelve are
     preferred. Both candidates need distinct heroes.
 15. Candidates reference each image by its absolute URL. Do not embed image bytes or
     download images into the run directory.
