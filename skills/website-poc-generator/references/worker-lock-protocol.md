@@ -26,6 +26,16 @@ display name and email separately, using `null` for values the runtime does
 not expose; never guess them. Do not block lock acquisition when no stable
 account identifier is available.
 
+## Worker invocation log
+
+The generator skill requires a durable per-invocation log before the worker reads the live assignment or lock. Logs live at:
+
+`private_automation/queue/generation/worker-logs/<YYYY-MM-DD-UTC>/<worker_id>.json`
+
+The worker creates the initial `INVOCATION_STARTED` record and commits/read-backs it before assignment/lock inspection. The log's `worker_id` is the fresh invocation UUID and is reused as the lock's `worker_id` if ownership is later acquired. A worker that stands down still leaves a committed log with `LOCK_DENIED` and terminal status `STOOD_DOWN_LOCK_HELD`.
+
+Every subsequent lifecycle update appends to that invocation's event array and updates the same file. Use a tree-preserving, single-path commit against the latest private branch head and a non-forced compare-and-swap ref update; verify the exact committed file/blob. On a branch-head race, reread and rebuild from the new head without dropping or duplicating events. A log update never changes the assignment or lock and never grants ownership. The log is last-reported progress, not a heartbeat or proof of process liveness. The generator skill defines the event fields, required milestones, and logging-failure behavior.
+
 ## Acquire, resume, and reclaim
 
 1. Read the live assignment and job record. If there is no `assigned` job,
