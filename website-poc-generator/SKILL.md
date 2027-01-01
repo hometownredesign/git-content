@@ -9,4 +9,4 @@ This file is intentionally retained only as a compatibility pointer for old link
 
 The sole canonical skill is [`skills/website-poc-generator/SKILL.md`](../skills/website-poc-generator/SKILL.md).
 
-Always fetch and follow that canonical file from the current `chatgpt-worker` branch head. Do not use this file as worker instructions, do not merge it with the canonical skill, and do not rely on its historical three-candidate workflow.
+Always fetch and follow that canonical file from the current `chatgpt-worker` branch head. Do not use this file as worker instructions or merge it with the canonical skill.
