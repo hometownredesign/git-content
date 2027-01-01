@@ -22,8 +22,6 @@ This entrypoint owns invocation refresh, integrity verification, assignment
 discovery, and routing to the specialized procedures below. It must not
 duplicate their retry or hard-stop rules.
 
-## Every run
-
 ## Bootstrap journal fallback in the persistent ChatGPT Library
 
 The normal Phase 1 lifecycle log remains authoritative and must still be committed/read back in `hometownredesign/git-content-private:chatgpt-worker` before any assignment or lock inspection. The persistent ChatGPT Library is a **bootstrap-only fallback**, not a replacement lifecycle log and not a production repository.
@@ -39,6 +37,7 @@ If a GitHub bootstrap operation fails, write and verify a distinct failure event
 The Library fallback is strictly read/write limited to its own bootstrap journal. It MUST NOT inspect or mutate assignments, claims, locks, candidates, inboxes, or production repository state. It grants no authority to bypass either documentation gate, GitHub authentication, API preflight, initial lifecycle-log commit/readback, or post-log documentation pinning. If the Library capability check, upload, or exact readback fails, record the failure in the available execution diagnostic channel; do not claim durable bootstrap logging. If both GitHub and Library logging are unavailable, stop before all production-state operations and report the precise unavailable routes. Never use Dropbox, another repository, an unverified local path, or an unauthenticated public route as an improvised substitute.
 
 
+## Every run
 
 1. **Refresh and verify the complete public instruction set first.** Before
    reading the private assignment, lock, or any production state—and before
