@@ -1,11 +1,9 @@
 """Fail-closed JSON Schema regression tests for Phase 1 worker lifecycle logs."""
-import copy
 import json
 import unittest
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
-SCHEMA = Path(__file__).resolve().parents[1] / "skills" / "website-poc-generator" / "references" / "worker-execution-log.schema.json"
 SCHEMA = (Path(__file__).resolve().parents[1] / "skills/website-poc-generator/references/worker-execution-log.schema.json")
 def valid_record():
     repo = "hometownredesign/git-content-private"
