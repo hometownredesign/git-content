@@ -47,7 +47,7 @@ Every scheduled or explicitly authorized production invocation MUST create and c
 
 - Repository/branch: `hometownredesign/git-content-private:chatgpt-worker`.
 - Path: `private_automation/queue/generation/worker-logs/<YYYY-MM-DD-UTC>/<worker_id>.json`.
-- Generate one fresh UUID `worker_id` at invocation start. If the invocation later acquires, resumes, or reclaims a lock, use this same `worker_id` in the lock. Generate a separate `lock_id` only when the lock protocol requires one.
+- Generate one fresh UUID `worker_id` only after the complete public-instruction and private-queue-documentation integrity gates have both passed, as ordered in `chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md`. If the invocation later acquires, resumes, or reclaims a lock, use this same `worker_id` in the lock. Generate a separate `lock_id` only when the lock protocol requires one.
 - Record the actual worker display name (for example, HR Four) and UTC start time. If the runtime does not expose a trustworthy display name, use `null`; never infer or invent one.
 - Create and commit the initial log with `current_status: "STARTED"`, `current_stage: "documentation_verified"`, and an initial `INVOCATION_STARTED` event before reading `assignment.json` or `in-progress.json`.
 
@@ -72,13 +72,17 @@ A `LOCK_DENIED` event must record the attempted worker identity, job/customer id
 
 The log is a durable **last-reported state**, not a heartbeat or proof that a process is still alive. A stale `updated_at_utc` means no later progress was durably recorded; it does not establish whether the worker is running, crashed, or disconnected. Never fabricate heartbeat events. Git history preserves earlier committed versions of the same per-invocation log.
 
-Immediately after the documentation gates pass:
-
-1. Read private_automation/queue/generation/current-todo/assignment.json from the verified private branch head.
-2. Validate it against the freshly retrieved assignment schema. Record the exact status, job_id, customer_key, source commit/head, path, and blob SHA in the run checkpoint.
-3. If absent, report NO_ASSIGNMENT only when a complete verified tree proves absence. If present but not assigned, report its actual status and stop without changing it.
-4. If retrieval, schema validation, or integrity verification fails, record the exact route, response/error, expected and actual SHA where applicable, and last verified phase. Do not infer absence from a failed fetch.
-5. For a valid assigned job, complete the read-only output/runtime/GitHub tool-schema preflight in the runtime capability matrix. Then inspect and acquire or resume only that job's lock using the lock protocol.
+Follow the exact six-step startup order in
+[the scheduled worker task entrypoint](../../../../chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md).
+That entrypoint is the sole authority for the ordering of public instruction
+verification, private queue documentation verification, worker-ID generation,
+initial `INVOCATION_STARTED` log commit/read-back, assignment discovery,
+preflight, and lock handling. This skill defines the log schema, required
+lifecycle events, and durable update mechanics, but MUST NOT reorder those
+startup stages. In particular, do not read the assignment or live lock until
+the initial log has been committed and read back successfully. After that
+read-back, resolve the latest private branch head again before reading the
+assignment, because the log commit advances the branch.
 
 A scheduled production invocation must not end with only documentation verification, assignment confirmation, or preflight complete. If a required safe phase remains unattempted and a supported route remains available, continue.
 
