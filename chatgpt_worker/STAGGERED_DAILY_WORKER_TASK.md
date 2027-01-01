@@ -216,6 +216,15 @@ The Library fallback is strictly read/write limited to its own bootstrap journal
       content and blob SHA. Do not read the assignment or lock until this
       read-back succeeds. If the log cannot be committed and verified after
       documented bounded recovery, stop with assignment and lock untouched.
+
+      **Actions lookup detail:** The private log validator runs on `push`.
+      Query the exact log commit with event `push` (never rely on a
+      pull-request default). Correlate the run head SHA, inspect the validation
+      job/step logs, and confirm this exact invocation-log path is marked
+      `VALID` with zero failures before reading the assignment. If the
+      commit-scoped lookup is empty, try the explicit push-event lookup and
+      documented read-only run-list fallback before declaring validation
+      unavailable.
    5. **Read the assignment.** After successful log read-back, resolve the
       latest private `chatgpt-worker` head again (the log commit advanced it),
       then read and verify `current-todo/assignment.json` and its job record
