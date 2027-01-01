@@ -286,6 +286,9 @@ class CandidateImageContractTests(unittest.TestCase):
                 "url": f"https://images.pexels.com/photos/{image_id}/photo.jpg",
                 "section": "hero" if index == 0 else "gallery",
                 "source_page": "https://www.example.test/gallery/",
+                "photo_page": f"https://www.pexels.com/photo/{image_id}/",
+                "rights_basis": "Pexels standard platform license accepted by project policy",
+                "attribution_required": True,
                 "creator": "Photographer Name",
                 "attribution_text": "Photo by Photographer Name on Pexels",
                 "alt": "Stock photograph used on business source page",
@@ -302,6 +305,9 @@ class CandidateImageContractTests(unittest.TestCase):
                 "url": f"https://images.pexels.com/photos/{image_id}/photo.jpg",
                 "section": "hero" if index == 0 else "gallery",
                 "source_page": "https://www.example.test/gallery/",
+                "photo_page": f"https://www.pexels.com/photo/{image_id}/",
+                "rights_basis": "Pexels standard platform license accepted by project policy",
+                "attribution_required": True,
                 "creator": "Photographer Name",
                 "alt": "Stock photograph",
             })
@@ -317,6 +323,9 @@ class CandidateImageContractTests(unittest.TestCase):
                 "url": f"https://images.pexels.com/photos/{image_id}/photo.jpg",
                 "section": "hero" if index == 0 else "gallery",
                 "source_page": "https://www.example.test/",
+                "photo_page": f"https://www.pexels.com/photo/{image_id}/",
+                "rights_basis": "Pexels standard platform license accepted by project policy",
+                "attribution_required": True,
                 "creator": "Photographer Name",
                 "attribution_text": "Photo by Photographer Name on Pexels",
                 "alt": "Stock photograph",
@@ -334,6 +343,9 @@ class CandidateImageContractTests(unittest.TestCase):
                 "source_type": "pexels",
                 "section": "hero" if index == 0 else "gallery",
                 "source_page": "https://www.example.test/gallery/",
+                "photo_page": f"https://www.pexels.com/photo/{image_id}/",
+                "rights_basis": "Pexels standard platform license accepted by project policy",
+                "attribution_required": True,
                 "creator": "Photographer Name",
                 "attribution_text": "Photo by Photographer Name on Pexels",
                 "alt": "Stock photograph proxied by the business",
@@ -348,6 +360,32 @@ class CandidateImageContractTests(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, "both"):
             inspect_entries(entries, "a1")
 
+    def test_stock_image_without_required_attribution_does_not_get_invented_credit(self):
+        entries = []
+        tags = []
+        for index in range(6):
+            image_id = f"nocredit{index}"
+            url = f"https://images.pexels.com/photos/{image_id}/photo.jpg"
+            entries.append({
+                "image_id": image_id, "url": url,
+                "section": "hero" if index == 0 else "gallery",
+                "source_page": "https://www.example.test/gallery/",
+                "photo_page": f"https://www.pexels.com/photo/{image_id}/",
+                "rights_basis": "Pexels standard platform license accepted by project policy",
+                "attribution_required": False,
+                "creator": "not credited on source page",
+                "alt": "Stock photograph",
+            })
+            role = ' data-image-role="hero"' if index == 0 else ""
+            tags.append(f'<img data-image-id="{image_id}"{role} src="{url}" alt="Stock photograph">')
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
+        repaired, changes = _repair_candidate_image_attribution(source, "forty")
+        self.assertEqual(changes, [])
+        self.assertEqual(repaired, source)
+        inspected = _inspect_candidate_image_contract(repaired, "forty")
+        self.assertFalse(inspected["entries"][0]["attribution_required"])
+
     def test_missing_stock_attribution_is_generated_from_verified_creator(self):
         entries = []
         tags = []
@@ -357,6 +395,9 @@ class CandidateImageContractTests(unittest.TestCase):
             entries.append({
                 "image_id": image_id, "url": url,
                 "section": "hero" if index == 0 else "gallery",
+                "photo_page": f"https://www.pexels.com/photo/{image_id}/",
+                "rights_basis": "Pexels standard platform license accepted by project policy",
+                "attribution_required": True,
                 "creator": "Known Photographer", "alt": "Stock photograph",
             })
             role = ' data-image-role="hero"' if index == 0 else ""
@@ -378,6 +419,9 @@ class CandidateImageContractTests(unittest.TestCase):
             entries.append({
                 "image_id": image_id, "url": url,
                 "section": "hero" if index == 0 else "gallery",
+                "photo_page": f"https://www.pexels.com/photo/{image_id}/",
+                "rights_basis": "Pexels standard platform license accepted by project policy",
+                "attribution_required": True,
                 "alt": "Stock photograph",
             })
             role = ' data-image-role="hero"' if index == 0 else ""
