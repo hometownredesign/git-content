@@ -31,9 +31,7 @@ The production objective is exactly two distinct, high-quality, source-grounded 
 1. Forty — candidate-forty.html
 2. Story — candidate-story.html
 
-The only candidate files are candidate-forty.html and candidate-story.html. Landed is retired for Phase 1: never generate, recover, repair, QA, publish, or accept a third candidate.
-
-The downstream content-post contract supports compact 1/2 assignments (Forty and Story), transitional 1/3 assignments (Forty and Story), and immutable legacy 1/2/3 assignments (Forty, Landed, Story). This is backward compatibility for already-queued Phase 2 work, not permission for Phase 1 to generate Landed. At the handoff boundary, the exact assignment keys and template_id values are authoritative. A compact key 2 with template_id story is Story, never Landed. Do not renumber an immutable assignment or add a third candidate to a new batch.
+The only valid candidate files are `candidate-forty.html` and `candidate-story.html`: Candidate 1 is Forty and Candidate 2 is Story. The handoff assignment must contain exactly keys `1` and `2`, with matching `template_id` values `forty` and `story`. Reject any other candidate key set, candidate number, or template identity. Never generate, recover, repair, QA, publish, or accept a third candidate.
 
 The standard Phase 1 publication set is exactly three files in one checkpoint: candidate-forty.html, candidate-story.html, and worker-authored native-qa.json. Do not create manifest.json, a separate evidence package, a third candidate, or an Actions artifact. GitHub Actions creates its own manifest/evidence artifact after nonce handoff.
 
