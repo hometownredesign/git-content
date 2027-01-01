@@ -109,6 +109,73 @@ After the candidate-and-QA commit and read-back verification, attempt to delete 
 
 The worker must not send the nonce until all submitted candidate files and native-qa.json are committed and independently read-back verified and the live assignment/lock is still current. Temporary Files Library staging cleanup is best-effort and is not a nonce prerequisite. Then send the nonce once, regardless of a recorded cleanup failure, provided all actual publication, integrity, safety, and ownership gates pass. The existing post-nonce GitHub validator independently retrieves the worker QA report and submitted candidate files from the private results commit. It verifies the QA report's byte count and SHA-256, validates report schema and job/lock identity, reads each candidate's actual bytes, verifies byte count, SHA-256, UTF-8 validity, and HTML5 structure, and compares byte counts and SHA-256 values for every submitted candidate with the report. It checks delivery-safety attestations and improvement-log completeness, records the QA report's own byte count and SHA-256 in the manifest, and uploads the evidence package as a seven-day Actions artifact before finalization. The worker's pre-nonce read-back verifies each returned Git blob ID, exact HTML bytes, and semantic equality of the parsed QA report. The validator does not modify the committed native-qa.json. It may normalize independently observed image-provenance metadata into a separate Actions-owned `image-provenance.json` file in the evidence artifact. The committed worker report remains byte-for-byte unchanged.
 
+### Post-nonce validator, finalizer, and inbox verification
+
+The nonce is a trigger/handoff, not a completion signal. The worker must
+complete the following read-only observation and reconciliation lifecycle
+for the exact job, lock, checkpoint commit, and nonce it submitted:
+
+1. **Confirm nonce publication.** Read back the public
+   `worker-evidence-ready` signal and verify that the authorized nonce and
+   checkpoint identity are the values actually committed. Record the signal
+   commit. If the signal update result was ambiguous, inspect the branch before
+   attempting anything else; do not send a duplicate nonce while the first
+   submission may already have succeeded. A confirmed signal is
+   `NONCE_SENT`, not job completion.
+2. **Identify the exact Actions run.** Locate the run triggered by that signal
+   and correlate its run ID/URL, workflow, signal commit/nonce, job ID, lock
+   ID, and private checkpoint commit. Do not substitute a newer or unrelated
+   run. If no exact matching run can yet be identified, continue bounded
+   read-only observation; do not dispatch or send another nonce merely to
+   create a run.
+3. **Observe validator execution.** Inspect the matching run and its
+   `discover_evidence` and `verify-upload` jobs, including their conclusions,
+   annotations, step summaries, and relevant logs. A queued or in-progress
+   run/job is pending. Validator success requires the actual successful
+   conclusion and successful evidence-artifact creation/upload for this run.
+   An uploaded artifact by itself is not finalization.
+4. **Observe the separate finalizer.** After validator and artifact success,
+   inspect the finalizer job in the same workflow run. Require its actual
+   successful conclusion. Never infer finalizer success from validator
+   success, artifact existence, a green workflow step unrelated to the
+   finalizer, or nonce acceptance.
+5. **Reconcile authoritative private state.** After finalizer success, resolve
+   the latest private `chatgpt-worker` branch head and retrieve a complete,
+   non-truncated tree. Read the exact assigned job record, current inbox
+   assignment, and live lock from that same head. Require all of the following:
+   - the original job record is `completed` and retains the expected QA and
+     delivery outcome plus the evidence-artifact reference/identity;
+   - the current inbox no longer assigns the original `job_id` (it may be
+     empty or may already contain a different next assignment);
+   - the live lock no longer matches the original `job_id` and `lock_id`.
+   Do not require the inbox or lock to remain globally empty after completion:
+   the dispatcher may already have advanced the inbox. Do not modify any of
+   these records. If the finalizer job reports success but the authoritative
+   private state does not satisfy these conditions, report
+   `FINALIZATION_RECONCILIATION_REQUIRED`, not completion, and preserve all
+   observed SHAs and identifiers.
+6. **Set the lifecycle state truthfully.** Set `VERIFIER_COMPLETED` only after
+   validator success, artifact success, finalizer success, and all three
+   authoritative private-state checks above are independently verified.
+   If the run or any required job remains queued/in progress, or the bounded
+   observation window expires before reconciliation, record
+   `VALIDATION_PENDING` with the last observed run/job conclusions and resume
+   observation of that same run on the next authorized invocation before
+   considering a new nonce. If validator or finalizer reaches a terminal
+   failure, report the exact failed stage and diagnostics; do not label it
+   pending or completed. A repairable validator defect follows the bounded
+   complete-checkpoint repair procedure and requires a fresh authorized nonce.
+
+The worker's post-nonce authority is strictly read-only observation plus the
+specific bounded repair of its own candidate-and-QA checkpoint when the
+validator proves a worker-owned defect. It must not dispatch, cancel, rerun,
+edit Actions state, create or upload artifacts, write finalizer state, complete
+jobs, clear locks, advance the inbox, promote candidates, deploy sites, or
+perform the content-post handoff. A successful worker checkpoint and a
+successful nonce push are each intermediate states; neither is delivery
+completion.
+
+
 The Actions image validator is strictly a **worker-ledger and committed-HTML reference validator**. It must not issue HTTP requests to image URLs, download or decode remote image bytes, inspect image pixels, measure remote dimensions, or require remote image load/render success. Those observations may remain `UNVERIFIED` and are not Actions publication gates.
 
 For each candidate, the validator requires exactly six ledger image entries; unique, non-empty stable `image_id` values; unique valid canonical image URLs; a corresponding committed HTML `<img>` for every ledger entry with matching `data-image-id` and canonicalized `src`; and a matching ledger entry for every committed HTML `<img>`. An `<img>` without `data-image-id`, an unledgered HTML image, an orphaned ledger entry, or an ID/URL mismatch is a hard failure. Exactly one rendered ledger image must be marked as the hero. Across Forty and Story, hero identities and URLs must differ, and each candidate must have at least three exclusive photographs including its hero.
