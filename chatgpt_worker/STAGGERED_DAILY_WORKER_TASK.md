@@ -54,6 +54,7 @@ The Library fallback is strictly read/write limited to its own bootstrap journal
    - `skills/website-poc-generator/references/worker-lock-protocol.md`
    - `skills/website-poc-generator/references/recovery-procedures.md`
    - `skills/website-poc-generator/references/source-research.md`
+   - `skills/website-poc-generator/references/worker-execution-log.schema.json`
 
    **Use the authenticated GitHub REST API explicitly for public branch/tree
    integrity; file retrieval or commit search alone is not sufficient.** Use
@@ -74,7 +75,7 @@ The Library fallback is strictly read/write limited to its own bootstrap journal
      from the commit metadata, and `truncated: false`. A partial tree is not
      complete. The tree response SHA must not be compared with the commit SHA.
    - Build an index from each tree entry's exact `path` and `sha`. Confirm
-     all nine required paths below exist as blobs, then compare every fetched
+     all ten required paths below exist as blobs, then compare every fetched
      file's blob SHA with its corresponding tree entry.
    - Fetch every file pinned to that same commit SHA, never the moving branch.
      Prefer the authenticated repository file-fetch operation. If it fails
