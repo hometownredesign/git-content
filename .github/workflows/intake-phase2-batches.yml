@@ -1,0 +1,54 @@
+name: Intake Phase 2 batches and advance inbox
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Hand off completed generation jobs to content-post"]
+    types: [completed]
+    branches: [chatgpt-worker]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: content-post-batch-intake
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out public workflow repository
+        uses: actions/checkout@v5
+        with:
+          ref: chatgpt-worker
+          path: git-content
+          persist-credentials: false
+
+      - name: Check out private Phase 2 queue
+        uses: actions/checkout@v5
+        with:
+          repository: hometownredesign/content-post
+          ref: main
+          path: content-post
+          token: ${{ secrets.CONTENT_POST_DISPATCH_TOKEN }}
+          fetch-depth: 0
+
+      - name: Configure Phase 2 commit identity
+        working-directory: content-post
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Discover complete batches, update ledger, and advance inbox
+        working-directory: content-post
+        run: |
+          set -euo pipefail
+          python scripts/content_post_batch_dispatcher.py \
+            --content-post-dir . \
+            --mode auto \
+            --timezone America/New_York
