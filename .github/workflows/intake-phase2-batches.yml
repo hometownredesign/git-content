@@ -7,7 +7,6 @@ on:
   workflow_run:
     workflows: ["Hand off completed generation jobs to content-post"]
     types: [completed]
-    branches: [chatgpt-worker]
 
 permissions:
   contents: read
