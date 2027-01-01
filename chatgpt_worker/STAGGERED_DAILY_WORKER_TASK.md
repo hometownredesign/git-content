@@ -24,6 +24,22 @@ duplicate their retry or hard-stop rules.
 
 ## Every run
 
+## Bootstrap journal fallback in the persistent ChatGPT Library
+
+The normal Phase 1 lifecycle log remains authoritative and must still be committed/read back in `hometownredesign/git-content-private:chatgpt-worker` before any assignment or lock inspection. The persistent ChatGPT Library is a **bootstrap-only fallback**, not a replacement lifecycle log and not a production repository.
+
+Before the first GitHub documentation request, determine whether this worker runtime exposes the native ChatGPT Files/Library operations needed to create a UTF-8 file, upload it to the Library, and read it back. Verify Library authentication/availability with a bounded read-only capability check. Do not infer availability from the fact that ChatGPT itself is running. If supported, create a unique per-invocation folder and an initial bootstrap journal event before attempting GitHub communication; this is a standby record that makes a subsequent GitHub startup failure durably recordable. Use a path of the form `/Hometown Redesign/Worker Bootstrap Journal/phase1/<YYYY-MM-DD-UTC>/<invocation_id>/`. Generate a UUID for `invocation_id` before the first GitHub request when the runtime permits; otherwise record it as `null` and use a collision-resistant timestamp plus runtime-generated unique file name.
+
+Use immutable, uniquely named JSON event files (for example, `0001-bootstrap-started.json`, `0002-public-doc-fetch-failed.json`) rather than concurrent in-place appends. Create each file through the supported native runtime file mechanism, upload it using the ChatGPT Files Library operation, then list/read it back and compare exact UTF-8 content. Do not overwrite an existing event. The Library is account-level persistent storage, not an isolated worker filesystem; unique per-invocation folders and immutable event names prevent workers from overwriting each other's records.
+
+Each bootstrap event must contain: `schema_version`, `invocation_id` (nullable), `worker_id` (nullable until generated), UTC timestamp, sequence number, startup stage, operation, repository, documentation path (nullable), API route, actual sanitized failure response/exception (or explicit `NOT_ATTEMPTED`), last successfully verified repository/commit/tree/path/blob SHA, `normal_lifecycle_log_initialized`, and concise disposition. Preserve actual HTTP status/body summary or connector error code/message; distinguish no response, timeout, permission denial, missing path in a verified tree, and integrity mismatch. Never include tokens, authorization headers, secrets, Base64, full private payloads, or unnecessary customer data.
+
+If a GitHub bootstrap operation fails, write and verify a distinct failure event in the Library before trying another GitHub route whenever Library remains available. If a later GitHub route succeeds and the normal private lifecycle log is initialized, include the Library folder/event references in that log and write a final Library linkage event pointing to the exact private lifecycle-log path, commit SHA, and blob SHA. Do not delete the Library evidence after synchronization. The Library copy is supplemental bootstrap evidence; the private GitHub lifecycle log becomes authoritative once initialized.
+
+The Library fallback is strictly read/write limited to its own bootstrap journal. It MUST NOT inspect or mutate assignments, claims, locks, candidates, inboxes, or production repository state. It grants no authority to bypass either documentation gate, GitHub authentication, API preflight, initial lifecycle-log commit/readback, or post-log documentation pinning. If the Library capability check, upload, or exact readback fails, record the failure in the available execution diagnostic channel; do not claim durable bootstrap logging. If both GitHub and Library logging are unavailable, stop before all production-state operations and report the precise unavailable routes. Never use Dropbox, another repository, an unverified local path, or an unauthenticated public route as an improvised substitute.
+
+
+
 1. **Refresh and verify the complete public instruction set first.** Before
    reading the private assignment, lock, or any production state—and before
    creating a run directory, researching, generating, or writing—resolve the
