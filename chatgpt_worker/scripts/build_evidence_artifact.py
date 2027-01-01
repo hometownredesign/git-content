@@ -539,6 +539,7 @@ def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: 
         else:
             # Unknown hosts are never presumed business-owned. Keep the
             # explicit source_type unknown and require a rights basis.
+            image_warnings.append("rights_source_unclassified")
         if source_type != "business_source":
             for field in ("source_page", "creator"):
                 if not isinstance(item.get(field), str) or not item[field].strip():
