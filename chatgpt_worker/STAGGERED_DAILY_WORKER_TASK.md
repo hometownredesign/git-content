@@ -182,16 +182,19 @@ duplicate their retry or hard-stop rules.
       `git-content-private:chatgpt-worker` branch/tree/path/blob checks above and
       read all four required private documentation files. Do not inspect live
       queue state during this step.
-   3. **Generate the invocation worker ID.** Only after both documentation
-      gates pass, generate one fresh UUID `worker_id` for this invocation.
-      Capture the UTC start time and actual worker display name (or `null` if
-      unavailable). Do not derive the ID from the assignment or lock.
+   3. **Generate invocation and worker IDs.** Only after both documentation
+      gates pass, generate distinct fresh UUIDs `invocation_id` and `worker_id`.
+      Use `invocation_id` as the per-run log identity and `worker_id` as the
+      lock-owner identity. Capture the UTC start time and actual worker display
+      name (or `null` if unavailable). Do not derive either ID from assignment
+      or lock state.
    4. **Commit and read back the initial invocation log.** Create
       `private_automation/queue/generation/worker-logs/<YYYY-MM-DD-UTC>/<invocation_id>.json`
-      with `current_status: "STARTED"`,
-      `current_stage: "documentation_verified"`, and the
-      `INVOCATION_STARTED` event. Include the verified public/private head SHAs
-      and documentation-gate evidence. Commit only this log path to the
+      with `invocation_id`, `worker_id`, `repository`, `branch`, the complete
+      pinned public/private documentation path-to-blob-SHA sets,
+      `current_status: "STARTED"`, `current_stage: "documentation_verified"`,
+      and the `INVOCATION_STARTED` event. Include the verified public/private
+      head SHAs and documentation-gate evidence. Commit only this log path to the
       existing private branch using the documented tree-preserving,
       non-forced compare-and-swap procedure. Read it back and verify its exact
       content and blob SHA. Do not read the assignment or lock until this
