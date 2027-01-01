@@ -15,7 +15,7 @@ logic, or interruption-recovery steps.
 
 ## Candidate-set transition
 
-Every job contains exactly two candidates: Forty (slot 1) and Story (slot 3). Landed is retired and unsupported. Generate, recover, QA, publish, and validate only Forty and Story; reject stale assignments that request Landed or any third candidate. At the downstream content-post boundary, assignments may use compact keys 1/2 or transitional keys 1/3 for Forty and Story; immutable legacy 1/2/3 batches remain supported by Phase 2 only. The exact assignment keys and template_id values govern downstream numbering. This compatibility does not permit Phase 1 to generate Landed.
+Every job contains exactly two candidates: Candidate 1 is Forty (slot 1) and Candidate 2 is Story (slot 2). Generate, recover, QA, publish, and validate only these two candidates. The downstream content-post assignment must use exactly keys `1` and `2` with matching `template_id` values `forty` and `story`; reject every other candidate key set, number, or template.
 
 ## Document authority
 
