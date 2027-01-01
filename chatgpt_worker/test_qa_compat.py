@@ -424,7 +424,7 @@ class QACompatibilityTests(unittest.TestCase):
             with self.assertRaisesRegex(EvidenceError, "runtime_profile"):
                 _validate_runtime_profile({"runtime_profile": profile})
         with self.assertRaisesRegex(EvidenceError, "template/filename"):
-            _validate_candidate_assignment({"template": "Landed",
+            _validate_candidate_assignment({"template": "Unsupported",
                 "filename": "candidate-forty.html"}, "forty")
 
 
