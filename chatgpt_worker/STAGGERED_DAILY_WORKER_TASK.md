@@ -34,6 +34,7 @@ duplicate their retry or hard-stop rules.
    - `chatgpt_worker/GENERATION_WORKER_CONTRACT.md`
    - `skills/website-poc-generator/SKILL.md` (canonical installed skill)
    - `skills/website-poc-generator/references/evidence-contracts.md`
+   - `skills/website-poc-generator/references/native-qa.schema.json`
    - `skills/website-poc-generator/references/chatgpt-runtime-capability-matrix.md`
    - `skills/website-poc-generator/references/worker-lock-protocol.md`
    - `skills/website-poc-generator/references/recovery-procedures.md`
@@ -58,7 +59,7 @@ duplicate their retry or hard-stop rules.
      from the commit metadata, and `truncated: false`. A partial tree is not
      complete. The tree response SHA must not be compared with the commit SHA.
    - Build an index from each tree entry's exact `path` and `sha`. Confirm
-     all eight required paths below exist as blobs, then compare every fetched
+     all nine required paths below exist as blobs, then compare every fetched
      file's blob SHA with its corresponding tree entry.
    - Fetch every file pinned to that same commit SHA, never the moving branch.
      Prefer the authenticated repository file-fetch operation. If it fails
