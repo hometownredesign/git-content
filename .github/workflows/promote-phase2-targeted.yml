@@ -1,0 +1,103 @@
+name: Promote a ready Phase 2 batch (public runner)
+
+on:
+  workflow_dispatch:
+    inputs:
+      site_slug:
+        description: Exact Phase 2 site slug to promote
+        required: true
+        type: string
+  push:
+    branches: [chatgpt-worker]
+    paths:
+      - "automation/phase2-promotion-target.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase2-targeted-promotion
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out public workflow repository
+        uses: actions/checkout@v5
+        with:
+          ref: chatgpt-worker
+          path: git-content
+          persist-credentials: false
+
+      - name: Check out private Phase 2 repository
+        uses: actions/checkout@v5
+        with:
+          repository: hometownredesign/content-post
+          ref: main
+          path: content-post
+          token: ${{ secrets.CONTENT_POST_DISPATCH_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Configure Phase 2 commit identity
+        working-directory: content-post
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Resolve exact promotion target
+        id: target
+        working-directory: git-content
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SITE_SLUG: ${{ inputs.site_slug }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            site_slug="$INPUT_SITE_SLUG"
+          else
+            site_slug="$(python -c 'import json; print(json.load(open("automation/phase2-promotion-target.json", encoding="utf-8"))["site_slug"])')"
+          fi
+          if ! [[ "$site_slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "Invalid site slug: $site_slug"
+            exit 1
+          fi
+          echo "site_slug=$site_slug" >> "$GITHUB_OUTPUT"
+          echo "Targeted Phase 2 promotion: $site_slug"
+
+      - name: Promote exact ready batch and verify Cloudflare publishing
+        working-directory: content-post
+        env:
+          GH_TOKEN: ${{ secrets.CONTENT_POST_DISPATCH_TOKEN }}
+          SITE_SLUG: ${{ steps.target.outputs.site_slug }}
+        run: |
+          set -euo pipefail
+          python scripts/promote_ready_batches.py --site-slug "$SITE_SLUG"
+
+      - name: Check out fresh Phase 2 state for ledger synchronization
+        uses: actions/checkout@v5
+        with:
+          repository: hometownredesign/content-post
+          ref: main
+          path: content-post-ledger
+          token: ${{ secrets.CONTENT_POST_DISPATCH_TOKEN }}
+          fetch-depth: 0
+
+      - name: Configure ledger commit identity
+        working-directory: content-post-ledger
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Synchronize promotion bookkeeping and inbox state
+        working-directory: content-post-ledger
+        run: |
+          set -euo pipefail
+          python scripts/content_post_batch_dispatcher.py --content-post-dir . --mode auto --timezone America/New_York
