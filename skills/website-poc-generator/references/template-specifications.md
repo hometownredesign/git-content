@@ -12,7 +12,7 @@ Use the complete HTML5 UP packages bundled with this skill and the workflow's sc
 
 **Candidate-to-template assignment and selection**
 
-Create exactly two candidates: slot 1 = Forty and slot 3 = Story. Reject any upstream design plan that requests Landed or another unsupported template. Record each selected slot, template name/slug, official reference URL, demo URL, signature ID, and palette in the design/evidence report.
+Create exactly two candidates: Candidate 1 / slot 1 = Forty and Candidate 2 / slot 2 = Story. Reject any upstream design plan that requests another candidate or unsupported template. Record each selected slot, template name/slug, official reference URL, demo URL, signature ID, and palette in the design/evidence report.
 
 **Exact source-backed layout signatures**
 
@@ -25,7 +25,7 @@ Use these signatures as minimum structural and rendered-layout requirements. Pre
    - Source CSS selectors used by the scaffold: `.tiles`, `.tiles article`, `.tiles article header`, `.tiles article .image`.
 
 
-3. **Story — slot 3; signature ID `story-fullbleed-divided-panels-gallery`.**
+3. **Story — slot 2; signature ID `story-fullbleed-divided-panels-gallery`.**
    - Source marker tags: `id="wrapper" class="divided"`, a `banner style1 orient-left content-align-left image-position-right fullscreen`, a `spotlight style1 orient-right`, a `gallery style2 medium`, and an `items style1 medium` component.
    - Source sequence: `<div id="wrapper" class="divided">` → full-screen `.banner.style1` → alternating `.spotlight.style1.orient-right` / `.spotlight.style1.orient-left` panels → centered `.gallery.style2.medium` and/or `.items.style1.medium` module → contact.
    - Preserve the divided editorial rhythm: at least two broad alternating visual/copy spotlight panels, then a separate gallery or compact items band and contact. Keep `.banner`, `.spotlight`, `.orient-left/.orient-right`, `.gallery` or `.items`, and `.divided`. **Story's hero is always a full-bleed photographic hero**, using its own unique, relevant hero image from that candidate's six-image set. The hero must fill the viewport edge-to-edge and top-to-bottom on desktop and mobile; render the image as an absolutely positioned or equivalent full-coverage media layer with `object-fit: cover` (or equivalent), deliberate focal positioning, and a readable contrast treatment. Layer the headline, supporting copy, and primary CTA over the image. Override the source scaffold's `image-position-right` split-banner behavior; do not place a separate text panel beside the image, put the image below a text-only hero, or substitute an image-free CSS/color hero. If the initially selected image cannot support a safe crop, choose another suitable image under the existing image policy rather than abandoning the photographic hero. Keep the editorial spotlights, gallery/items, and contact sequence below the hero.
@@ -35,7 +35,7 @@ Use these signatures as minimum structural and rendered-layout requirements. Pre
 
 Apply the palette assigned to the candidate slot, not a palette chosen ad hoc for the business. Define these nine CSS custom properties in `:root` and use them throughout the page:
 
-| Token | Forty · slot 1 — light/green | Story · slot 3 — light/charcoal |
+| Token | Forty · slot 1 — light/green | Story · slot 2 — light/charcoal |
 |---|---|---|
 | `--ink` | `#202b29` | `#242628` |
 | `--ink-soft` | `#52615c` | `#5d6062` |
