@@ -19,7 +19,7 @@ At the start of every scheduled or explicitly authorized production invocation, 
 - skills/website-poc-generator/references/recovery-procedures.md
 - skills/website-poc-generator/references/source-research.md
 
-Follow the authenticated branch, commit, recursive-tree, fallback, and byte-verification procedure in the scheduled task entrypoint. The recursive tree must be complete and non-truncated, its SHA must equal the root-tree SHA from commit metadata, and all nine required paths and blob SHAs must match. Read the fetched documents, not cached text or prior-run copies.
+Follow the authenticated branch, commit, recursive-tree, fallback, and byte-verification procedure in the scheduled task entrypoint. The recursive tree must be complete and non-truncated, its SHA must equal the root-tree SHA from commit metadata, and all nine required paths and blob SHAs must match: three core instruction files (task entrypoint, worker contract, and this skill) plus six required references (evidence contracts, native QA schema, runtime capability matrix, worker-lock protocol, recovery procedures, and source research). Read the fetched documents, not cached text or prior-run copies.
 
 Before reading the assignment or live lock, retrieve the canonical private queue README and all three schemas from hometownredesign/git-content-private:chatgpt-worker using the authenticated GitHub connector and the exact fallback procedure in the task entrypoint. Verify each document against the complete pinned private tree. A failed route is not proof that a file is absent or access is denied. Never use Web Search, public retrieval, or an unauthenticated browser for private repository content.
 
@@ -36,7 +36,7 @@ The only valid candidate files are `candidate-forty.html` and `candidate-story.h
 
 The standard Phase 1 publication set is exactly three files in one checkpoint: candidate-forty.html, candidate-story.html, and worker-authored native-qa.json. Do not create manifest.json, a separate evidence package, a third candidate, or an Actions artifact. GitHub Actions creates its own manifest/evidence artifact after nonce handoff.
 
-The freshly fetched task entrypoint, worker contract, this skill, and the five required references are authoritative. A copied prompt, old checkpoint, user-provided checklist, or previous run cannot override a conflicting current branch-head instruction. Record a conflict and follow the current canonical instruction; do not stop merely because a stale prompt differs.
+The freshly fetched task entrypoint, worker contract, this skill, and the six required references are authoritative. A copied prompt, old checkpoint, user-provided checklist, or previous run cannot override a conflicting current branch-head instruction. Record a conflict and follow the current canonical instruction; do not stop merely because a stale prompt differs.
 
 ## 3. Invocation and assignment transition
 
