@@ -241,10 +241,10 @@ The Library fallback is strictly read/write limited to its own bootstrap journal
    a reason to stop. Record the conflict and its canonical resolution in the
    initial invocation-log event (or a separate committed event if discovered
    later), then continue the required startup sequence. Do not stop after the
-   documentation gates: generate the IDs, schema-validate and commit
-   `INVOCATION_STARTED`, read it back, verify exact bytes/blob SHA, and
-   observe the required successful private Actions validation before reading
-   the assignment or lock. After that gate, inspect only the authoritative
+   documentation gates: generate the IDs, commit `INVOCATION_STARTED`,
+   and read it back to confirm durable storage before reading the assignment
+   or lock. This is a storage/read-back confirmation only, not schema
+   validation or an Actions-approval gate. After that gate, inspect only the authoritative
    live assignment and its matching job; third-party listings, search results,
    stale reports, and prompt-supplied customer names are not assignment
    evidence. A prompt conflict is resolved by authority, not by guessing,
