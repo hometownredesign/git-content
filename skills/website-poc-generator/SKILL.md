@@ -204,19 +204,68 @@ After publication, read back all three committed files and verify exact candidat
 
 ## 8. Actions verification and completion
 
-After the authorized nonce, actively observe only the exact GitHub Actions run associated with the job, lock, checkpoint commit, and nonce. Use read-only status, annotations, and logs. Do not dispatch, cancel, rerun, edit workflow state, create artifacts, or write queue/finalizer state.
+Candidate publication and nonce delivery are intermediate states, not job
+completion. The evidence contract is the sole detailed authority for the
+post-nonce lifecycle, exact run correlation, bounded observation, validator
+repair, finalizer verification, and authoritative inbox/job reconciliation.
+Follow its **Post-nonce validator, finalizer, and inbox verification** procedure
+in order; do not stop after sending the nonce.
 
-If validation fails, follow the actual diagnostic and bounded repair rules in evidence-contracts.md. Repair only the proven defect, republish the complete three-file checkpoint, read it back, revalidate ownership, and send a fresh authorized nonce. Do not weaken validator criteria or republish unchanged files merely to retrigger discovery.
+The required sequence is:
+
+1. Read back the public signal and confirm the authorized nonce and checkpoint
+   identity were committed. If the result was ambiguous, inspect the signal
+   before considering another nonce.
+2. Identify only the Actions run matching that signal, job ID, lock ID, nonce,
+   and private checkpoint commit. Observe its validator jobs, artifact upload,
+   and separate finalizer using read-only status, annotations, summaries, and
+   logs. Never dispatch, cancel, rerun, or mutate workflow state.
+3. After finalizer success, read the latest authoritative private branch state
+   and verify the original job is completed with its evidence artifact
+   recorded, the inbox no longer points to that job, and the live lock no
+   longer matches its job/lock identity. The inbox may already contain the
+   next assignment; do not require it to be empty.
+4. Use `VERIFIER_COMPLETED` only when every validator, artifact, finalizer, and
+   private-state check passes. Otherwise report the exact failure or
+   `VALIDATION_PENDING` with identifiers and observed states. A terminal
+   finalizer success that disagrees with private queue state is
+   `FINALIZATION_RECONCILIATION_REQUIRED`, never success.
+
+If validation fails, follow the actual diagnostic and bounded repair rules in
+evidence-contracts.md. Repair only the proven worker-owned defect, republish
+the complete three-file checkpoint, read it back, revalidate ownership, and
+send a fresh authorized nonce. Do not weaken validator criteria or republish
+unchanged files merely to retrigger discovery.
 
 ### Validator failure reports (GitHub Actions-owned)
 
-The `verify-worker-evidence.yml` workflow owns structured reporting for failures in its `discover_evidence`, `verify-upload`, and `finalize` jobs. Each job has a failure-only reporter that attempts to write an append-only JSON event with `event_type: "validator_failure"` under `private_automation/queue/generation/failure-events/<job_id>/` in the private `chatgpt-worker` branch. The event identifies the stage, job and lock where available, Actions run, private checkout commit, and a bounded diagnostic tail. The reporter also appends the failure details and diagnostic tail to the public Actions run's step summary.
+The `verify-worker-evidence.yml` workflow owns structured reporting for
+failures in its `discover_evidence`, `verify-upload`, and `finalize` jobs.
+Each job has a failure-only reporter that attempts to write an append-only
+JSON event with `event_type: "validator_failure"` under
+`private_automation/queue/generation/failure-events/<job_id>/` in the private
+`chatgpt-worker` branch. The event identifies the stage, job and lock where
+available, Actions run, private checkout commit, and a bounded diagnostic
+tail. The reporter also appends the failure details and diagnostic tail to
+the public Actions run's step summary.
 
-When an Actions job fails, inspect the exact run's summary and correlate any available private failure event using its stage, job_id, lock_id, run_id, run_url, and private_commit. The log tail is limited to the last 120 lines and 6,000 characters; it may be empty when failure occurs before a tee-captured validator command or when no log file exists. Never infer that a private event was pushed merely because the reporter ran: if the non-forced push is rejected, the reporter emits a warning and the Actions summary remains the diagnostic fallback.
+When an Actions job fails, inspect the exact run's summary and correlate any
+available private failure event using its stage, job_id, lock_id, run_id,
+run_url, and private_commit. The log tail is limited to the last 120 lines and
+6,000 characters; it may be empty when failure occurs before a tee-captured
+validator command or when no log file exists. Never infer that a private event
+was pushed merely because the reporter ran: if the non-forced push is
+rejected, the reporter emits a warning and the Actions summary remains the
+diagnostic fallback.
 
-These events are diagnostic records, not proof of successful validation, finalization, job completion, or inbox advancement. The worker must not create, replay, copy, or independently push `validator_failure` events; GitHub Actions owns that event type and reporting path. Use the actual diagnostics to identify a proven defect, then follow the existing bounded repair, complete-checkpoint republication, read-back, ownership revalidation, and fresh-nonce procedure above. Do not weaken validation requirements or bypass the Actions validator/finalizer boundary.
-
-The Actions validator owns independent certification, manifest/evidence-artifact creation, and handoff to the separate finalizer. The finalizer owns authoritative job completion and inbox advancement. Nonce delivery or candidate publication is not completion. VERIFIER_COMPLETED is the only completed lifecycle state. If the exact run/finalizer remains pending after the prescribed observation, report VALIDATION_PENDING with its identifiers and observed state.
+These events are diagnostic records, not proof of successful validation,
+finalization, job completion, or inbox advancement. The worker must not
+create, replay, copy, or independently push `validator_failure` events;
+GitHub Actions owns that event type and reporting path. Use the actual
+diagnostics to identify a proven defect, then follow the existing bounded
+repair, complete-checkpoint republication, read-back, ownership revalidation,
+and fresh-nonce procedure above. Do not weaken validation requirements or
+bypass the Actions validator/finalizer boundary.
 
 ## 9. Terminal reporting and telemetry
 
