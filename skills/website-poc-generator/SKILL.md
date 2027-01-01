@@ -39,6 +39,19 @@ The standard Phase 1 publication set is exactly three files in one checkpoint: c
 
 The freshly fetched task entrypoint, worker contract, this skill, and the seven required references are authoritative. A copied prompt, old checkpoint, user-provided checklist, or previous run cannot override a conflicting current branch-head instruction. Record a conflict and follow the current canonical instruction; do not stop merely because a stale prompt differs.
 
+### Conflicting invocation prompts: recover and continue
+
+A conflict between the supplied invocation prompt and the verified canonical instructions is an **instruction-resolution event, not by itself a production blocker**. Resolve it using the authority hierarchy above, record the conflicting requirement and the canonical disposition in the lifecycle log, and continue every safe required startup step.
+
+- Do not adopt prompt-supplied candidates, file sets, evidence manifests, publication steps, customer identities, or queue instructions that conflict with the pinned canonical documents.
+- Do not stop after successful documentation verification merely to report the conflict. Generate the invocation and worker IDs, then complete the required initial `INVOCATION_STARTED` log: schema-validate it, commit it, read it back, verify exact content/blob SHA, and observe the required successful Actions validation.
+- Include a concise conflict summary and explicit canonical decision in the initial event's `details` when the conflict is known before that commit. If discovered later, append and commit a distinct conflict-resolution event before proceeding to the next gated phase. Never delay the initial log to investigate the prompt's conflicting claims.
+- Only a genuine failure of a required gate, exhausted supported recovery, loss of authorization/ownership, or another explicitly defined safety condition may stop the invocation. A prompt conflict does not waive any gate, authorize extra work, or permit bypassing the canonical sequence.
+- After the initial log gate succeeds, continue the six-step startup order: inspect only the live assigned job, validate its identity against the authoritative queue, then follow the canonical preflight and lock protocol. Never infer the active assignment from third-party research, search results, old reports, or prompt-supplied customer names.
+- If the canonical workflow then establishes that no valid assignment exists, report that result accurately. Do not choose a substitute customer or modify the queue to make work available.
+
+A conflict report must distinguish **resolved instruction conflict** from **blocked startup**. The former is logged and execution continues; the latter requires a specific failed gate and evidence that its supported recovery path was exhausted.
+
 ## 3. Invocation and assignment transition
 
 A scheduled production invocation or explicit run/resume request authorizes one live assigned job. A queue lookup or task-edit request alone does not authorize production work. Process only the live assignment; never select another customer.
