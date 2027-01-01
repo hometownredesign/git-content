@@ -187,7 +187,7 @@ duplicate their retry or hard-stop rules.
       Capture the UTC start time and actual worker display name (or `null` if
       unavailable). Do not derive the ID from the assignment or lock.
    4. **Commit and read back the initial invocation log.** Create
-      `private_automation/queue/generation/worker-logs/<YYYY-MM-DD-UTC>/<worker_id>.json`
+      `private_automation/queue/generation/worker-logs/<YYYY-MM-DD-UTC>/<invocation_id>.json`
       with `current_status: "STARTED"`,
       `current_stage: "documentation_verified"`, and the
       `INVOCATION_STARTED` event. Include the verified public/private head SHAs
