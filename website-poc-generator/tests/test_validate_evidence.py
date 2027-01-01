@@ -44,7 +44,7 @@ def png_bytes(width: int, height: int) -> bytes:
     )
 
 
-def make_package(root: Path, slots: tuple[int, ...] = (1, 3)) -> None:
+def make_package(root: Path, slots: tuple[int, ...] = (1, 2)) -> None:
     evidence = root / "evidence"
     evidence.mkdir(parents=True)
     base = {"schema_version": "1.0", "run_id": "fixture-run", "created_at": NOW}
@@ -54,7 +54,7 @@ def make_package(root: Path, slots: tuple[int, ...] = (1, 3)) -> None:
     attempts = []
     assignments = []
 
-    slot_map = {1: ("forty", "Forty"), 3: ("story", "Story")}
+    slot_map = {1: ("forty", "Forty"), 2: ("story", "Story")}
     for slot in slots:
         slug, template = slot_map[slot]
         candidate_id = f"{slug}-attempt-1"
@@ -281,10 +281,10 @@ class ValidateEvidenceTests(unittest.TestCase):
         audit.validate()
         return audit
 
-    def test_complete_two_slot_package_passes_without_landed(self) -> None:
+    def test_complete_two_slot_package_uses_sequential_numbering(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            make_package(root, slots=(1, 3))
+            make_package(root)
             self.assertEqual([], self.run_audit(root).errors)
 
     def test_complete_fixed_candidate_set_passes(self) -> None:
@@ -331,7 +331,7 @@ class ValidateEvidenceTests(unittest.TestCase):
             ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
             ledger["passing_slots"] = ledger["passing_slots"][:1]
             ledger["passing_count"] = 1
-            ledger["quality_incomplete_slots"] = [3]
+            ledger["quality_incomplete_slots"] = [2]
             ledger["terminal_status"] = "PARTIAL"
             ledger["continuation"] = {
                 "eligible": False,
@@ -476,13 +476,23 @@ class ValidateEvidenceTests(unittest.TestCase):
             audit.validate_contact_form_alignment(Path("static-qa.json"), qa, Path("candidate-inputs.json"), inputs, html_path)
             self.assertTrue(any("OMITTED_UNIDENTIFIABLE" in error for error in audit.errors), audit.errors)
 
+    def test_slot_three_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_package(root)
+            inputs_path = root / "evidence" / "story-attempt-1" / "candidate-inputs.json"
+            inputs = json.loads(inputs_path.read_text(encoding="utf-8"))
+            inputs["slot"] = 3
+            write_json(inputs_path, inputs)
+            self.assertTrue(any("skill slot must be 1 or 2" in e for e in self.run_audit(root).errors))
+
     def test_slot_template_mapping_is_enforced(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             make_package(root)
             inputs_path = root / "evidence" / "forty-attempt-1" / "candidate-inputs.json"
             inputs = json.loads(inputs_path.read_text(encoding="utf-8"))
-            inputs["template"] = "Landed"
+            inputs["template"] = "Story"
             write_json(inputs_path, inputs)
             self.assertTrue(any("slot 1 must use Forty" in e for e in self.run_audit(root).errors))
 
