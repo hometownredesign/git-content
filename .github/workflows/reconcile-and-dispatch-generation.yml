@@ -63,3 +63,4 @@ jobs:
 
 # 24-site stable intake batch 9247e1c2
 # Queue refresh trigger: Anderson Orchard retained existing design; skip blocked job and dispatch the next eligible customer (2027-01-01).
+# Queue refresh trigger: Sambols Tree Farm retained for targeted mobile-menu correction; skip Phase 1 regeneration (2027-01-01).
