@@ -14,6 +14,7 @@ nav-less topbars do **not** satisfy mobile usability QA.
   - `aria-expanded="false"` by default (updated to `"true"` when open)
   - `aria-controls="<nav-id>"` pointing to the `<nav>` element's `id`
   - descriptive `aria-label` (e.g. `"Toggle navigation menu"`)
+  - **Icon-only visible control:** the button must display the three-line hamburger glyph and no visible words (no “Menu,” “Explore,” or other text). Preserve the accessible name with `aria-label`; update it to “Open navigation” / “Close navigation” as the state changes.
   - minimum tap target height of `44px`
   - visible focus outline (`:focus-visible`)
 - **Primary `<nav>` links:** Every anchor link must point to a real section
