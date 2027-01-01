@@ -5,7 +5,7 @@ This document defines the complete QA scope for this skill. Run only the exact-b
 ## Required quality-dimension review
 
 In addition to the executable checks below, assess all three quality
-dimensions for each candidate. They are independent quality assessments, not
+dimensions for each of the two candidates. They are independent quality assessments, not
 delivery gates. A failed, blocked, or unverified dimension must be reported
 honestly and results in `native_qa_status: PARTIAL` when delivery safety
 passes. Record a `quality_dimensions` object for each candidate in
