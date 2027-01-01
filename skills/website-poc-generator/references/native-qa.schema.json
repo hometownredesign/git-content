@@ -164,7 +164,21 @@
             }
           }
         }
-      ]
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "template_id"
+            ]
+          },
+          {
+            "required": [
+              "template_name"
+            ]
+          }
+        ]
+      }
     },
     "forty": {
       "allOf": [
