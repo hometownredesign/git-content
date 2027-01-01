@@ -1,0 +1,438 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hometownredesign/git-content/blob/chatgpt-worker/skills/website-poc-generator/references/worker-execution-log.schema.json",
+  "title": "Phase 1 worker execution log",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "invocation_id",
+    "worker_id",
+    "worker_display_name",
+    "repository",
+    "branch",
+    "pinned_documentation_revisions",
+    "started_at_utc",
+    "updated_at_utc",
+    "current_status",
+    "current_stage",
+    "job_id",
+    "customer_key",
+    "customer_name",
+    "lock_id",
+    "events"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "invocation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "worker_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "worker_display_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "repository": {
+      "const": "hometownredesign/git-content-private"
+    },
+    "branch": {
+      "const": "chatgpt-worker"
+    },
+    "pinned_documentation_revisions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "public",
+        "private"
+      ],
+      "properties": {
+        "public": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "commit",
+            "documents"
+          ],
+          "properties": {
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "documents": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "blob_sha"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "blob_sha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "private": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "commit",
+            "documents"
+          ],
+          "properties": {
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "documents": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "blob_sha"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "blob_sha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "started_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "updated_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "current_status": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+    "current_stage": {
+      "type": "string",
+      "minLength": 1
+    },
+    "job_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "customer_key": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "customer_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lock_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "occurred_at_utc",
+          "event_type",
+          "stage",
+          "outcome",
+          "details",
+          "operation",
+          "attempt_number",
+          "repository",
+          "branch",
+          "pinned_documentation_revisions",
+          "api_route",
+          "api_response",
+          "commit_shas",
+          "blob_shas",
+          "recovery",
+          "last_verified_state"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "event_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stage": {
+            "type": "string",
+            "minLength": 1
+          },
+          "outcome": {
+            "enum": [
+              "SUCCESS",
+              "FAILED",
+              "BLOCKED",
+              "OBSERVED",
+              "UNKNOWN",
+              "NOT_ATTEMPTED"
+            ]
+          },
+          "details": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attempt_number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pinned_documentation_revisions": {
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "api_route": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "api_response": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "class",
+              "status_code",
+              "request_id",
+              "message"
+            ],
+            "properties": {
+              "class": {
+                "enum": [
+                  "SUCCESS",
+                  "HTTP_ERROR",
+                  "CONNECTOR_ERROR",
+                  "TIMEOUT",
+                  "RATE_LIMITED",
+                  "AMBIGUOUS",
+                  "NOT_ATTEMPTED",
+                  "NOT_APPLICABLE"
+                ]
+              },
+              "status_code": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 100,
+                "maximum": 599
+              },
+              "request_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "commit_shas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "repository",
+                "sha",
+                "path"
+              ],
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "blob_shas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "repository",
+                "sha",
+                "path"
+              ],
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "recovery": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "classification",
+                  "action",
+                  "retry_permitted",
+                  "result"
+                ],
+                "properties": {
+                  "classification": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "action": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "retry_permitted": {
+                    "type": "boolean"
+                  },
+                  "result": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "last_verified_state": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operation_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "repository": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "repository"
+              ]
+            },
+            "then": {
+              "properties": {
+                "branch": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
