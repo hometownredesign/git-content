@@ -416,8 +416,8 @@ def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: 
     except (TypeError, ValueError) as error:
         raise EvidenceError(f"{slot} IMAGE-ASSET-LEDGER is not valid JSON") from error
     entries = ledger.get("images") if isinstance(ledger, dict) else None
-    if not isinstance(entries, list) or len(entries) < 6:
-        raise EvidenceError(f"{slot} image ledger must contain at least six photographs")
+    if not isinstance(entries, list) or len(entries) != 6:
+        raise EvidenceError(f"{slot} image ledger must contain exactly six photographs")
     ids = [str(item.get("image_id", "")).strip() for item in entries if isinstance(item, dict)]
     if len(ids) != len(entries) or any(not value for value in ids) or len(set(ids)) != len(ids):
         raise EvidenceError(f"{slot} image ledger must have one unique, non-empty stable image_id per photograph")
@@ -430,12 +430,24 @@ def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: 
     heroes = []
     for tag in image_tags:
         image_id = _tag_attribute(tag, "data-image-id")
+        if not image_id:
+            raise EvidenceError(f"{slot} contains an <img> without data-image-id; every HTML image reference must map to the ledger")
+        if image_id not in ids:
+            raise EvidenceError(f"{slot} HTML image {image_id!r} has no matching image-ledger entry")
         src = _canonical_photo_url(_tag_attribute(tag, "src"))
         role = _tag_attribute(tag, "data-image-role").lower()
-        if image_id:
-            elements.setdefault(image_id, []).append({"src": src, "role": role})
+        elements.setdefault(image_id, []).append({"src": src, "role": role})
         if role == "hero":
             heroes.append(image_id)
+
+    ledger_urls = {
+        str(item["image_id"]).strip(): _canonical_photo_url(str(item["url"]))
+        for item in entries if isinstance(item, dict)
+    }
+    for image_id, rendered_refs in elements.items():
+        expected_url = ledger_urls[image_id]
+        if any(not ref["src"] or ref["src"] != expected_url for ref in rendered_refs):
+            raise EvidenceError(f"{slot} HTML image {image_id!r} src does not match its image-ledger URL")
 
     normalized_entries: list[dict[str, object]] = []
     warnings: list[dict[str, str]] = []
@@ -454,6 +466,9 @@ def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: 
         if not isinstance(item.get("alt"), str) or (not item["alt"].strip() and item.get("decorative") is not True):
             raise EvidenceError(f"{slot} image {image_id} is missing required alt")
         image_warnings: list[str] = []
+        rights_basis = item.get("rights_basis")
+        if not isinstance(rights_basis, str) or not rights_basis.strip():
+            raise EvidenceError(f"{slot} image {image_id} is missing required rights_basis")
         declared_source_type = item.get("source_type")
         inferred = _infer_image_source_type(item, website_url)
         source_type_status = "reported"
@@ -486,29 +501,38 @@ def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: 
             # license paperwork or third-party rights declaration.
             pass
         elif source_type in {"pexels", "unsplash"}:
-            # Stock images embedded on the business source page are permitted,
-            # but must credit the provider and creator.
-            if not isinstance(item.get("creator"), str) or not item["creator"].strip():
-                raise EvidenceError(f"{slot} third-party image {image_id} is missing creator credit")
-            if not isinstance(item.get("attribution_text"), str) or not item["attribution_text"].strip():
-                raise EvidenceError(f"{slot} third-party image {image_id} requires attribution_text")
-            provider = "Pexels" if source_type == "pexels" else "Unsplash"
-            attribution = item["attribution_text"].lower()
-            if provider.lower() not in attribution or item["creator"].strip().lower() not in attribution:
-                raise EvidenceError(
-                    f"{slot} third-party image {image_id} attribution_text must credit "
-                    f"both {item['creator']} and {provider}"
-                )
+            # The public photo page and provider-level rights basis are ledger
+            # provenance. Individual terms/license-page review is not required.
+            if not isinstance(item.get("photo_page"), str) or not item["photo_page"].strip():
+                raise EvidenceError(f"{slot} stock image {image_id} is missing required photo_page provenance")
+            creator = item.get("creator")
+            attribution_required = item.get("attribution_required")
+            if not isinstance(creator, str) or not creator.strip():
+                raise EvidenceError(f"{slot} stock image {image_id} is missing creator or explicit not-credited status")
+            if not isinstance(attribution_required, bool):
+                raise EvidenceError(f"{slot} stock image {image_id} must declare boolean attribution_required")
+            if attribution_required:
+                attribution_text = item.get("attribution_text")
+                if not creator.strip() or creator.strip().lower() == "not credited on source page":
+                    raise EvidenceError(f"{slot} stock image {image_id} requires attribution but has no identified creator")
+                if not isinstance(attribution_text, str) or not attribution_text.strip():
+                    raise EvidenceError(f"{slot} stock image {image_id} requires attribution_text")
+                provider = "Pexels" if source_type == "pexels" else "Unsplash"
+                attribution = attribution_text.lower()
+                if provider.lower() not in attribution or creator.strip().lower() not in attribution:
+                    raise EvidenceError(
+                        f"{slot} stock image {image_id} attribution_text must credit "
+                        f"both {creator} and {provider}"
+                    )
         elif source_type == "fixed_category_pool":
-            for field in ("rights_basis", "photo_page", "terms_url", "license_summary"):
-                if not isinstance(item.get(field), str) or not item[field].strip():
-                    raise EvidenceError(f"{slot} fixed-category image {image_id} is missing reviewed {field}")
+            if not isinstance(item.get("pool_label"), str) or not item["pool_label"].strip():
+                raise EvidenceError(f"{slot} fixed-category image {image_id} is missing required pool_label")
+            # Pool assets intentionally may have no individual photo page or
+            # terms-page review; the exact asset URL and provider-level basis
+            # remain in the ledger.
         else:
-            # Unknown hosts are never presumed business-owned. Require an
-            # explicit rights basis until the source can be classified.
-            if not isinstance(item.get("rights_basis"), str) or not item["rights_basis"].strip():
-                raise EvidenceError(f"{slot} image {image_id} has unknown source and is missing rights_basis")
-            image_warnings.append("rights_source_unclassified")
+            # Unknown hosts are never presumed business-owned. Keep the
+            # explicit source_type unknown and require a rights basis.
         if source_type != "business_source":
             for field in ("source_page", "creator"):
                 if not isinstance(item.get(field), str) or not item[field].strip():
