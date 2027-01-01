@@ -190,6 +190,7 @@ class QACompatibilityTests(unittest.TestCase):
         base = schema["$defs"]["candidateBase"]
         self.assertIn("template", base["required"])
         self.assertNotIn("template_id", base["required"])
+        self.assertEqual(base["not"]["anyOf"], [{"required": ["template_id"]}, {"required": ["template_name"]}])
         for slot, template, filename in (
             ("forty", "Forty", "candidate-forty.html"),
             ("story", "Story", "candidate-story.html"),
