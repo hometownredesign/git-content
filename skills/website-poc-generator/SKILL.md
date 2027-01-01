@@ -73,7 +73,7 @@ A `LOCK_DENIED` event must record the attempted worker identity, job/customer id
 The log is a durable **last-reported state**, not a heartbeat or proof that a process is still alive. A stale `updated_at_utc` means no later progress was durably recorded; it does not establish whether the worker is running, crashed, or disconnected. Never fabricate heartbeat events. Git history preserves earlier committed versions of the same per-invocation log.
 
 Follow the exact six-step startup order in
-[the scheduled worker task entrypoint](../../../../chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md).
+[the scheduled worker task entrypoint](../../chatgpt_worker/STAGGERED_DAILY_WORKER_TASK.md).
 That entrypoint is the sole authority for the ordering of public instruction
 verification, private queue documentation verification, worker-ID generation,
 initial `INVOCATION_STARTED` log commit/read-back, assignment discovery,
