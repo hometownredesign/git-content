@@ -36,47 +36,50 @@ pointers or high-level sequence elsewhere.
 
 ## Required execution sequence
 
-1. Refresh the current instructions and private queue documentation.
-2. Create, commit, and read back the initial per-invocation worker log in the private repository before reading the assignment or lock.
-3. Read and validate the live assigned job. Do not choose a different job.
-4. Complete the current-invocation read-only runtime and GitHub tool/schema
-   preflight before acquiring or replacing a production lock. Do not perform
-   synthetic GitHub writes; the first actual candidate blob is the write test.
-5. Acquire or resume ownership only as defined by the single-lock protocol.
-6. Before generating, inspect the complete current lock-scoped remote results tree
+1. Follow the exact six-step startup order in
+   [the scheduled worker task entrypoint](STAGGERED_DAILY_WORKER_TASK.md).
+   That entrypoint is the sole authority for public instruction verification,
+   private queue documentation verification, worker-ID generation, initial
+   invocation-log commit/read-back, assignment discovery, read-only preflight,
+   and lock handling. Do not reorder or redefine those stages here. The
+   assignment and live lock must not be inspected until both documentation
+   integrity gates pass and the initial `INVOCATION_STARTED` log has been
+   committed and read back successfully. The log commit advances the private
+   branch, so assignment/lock reads must use the subsequent latest head.
+2. Before generating, inspect the complete current lock-scoped remote results tree
    and recover/verify any existing candidate blobs using the evidence contract.
    Missing local files are not proof of missing remote candidates. Generate only
    slots proven absent from both verified local storage and the complete remote
    tree; preserve every existing candidate blob identity.
-7. Generate only genuinely missing Forty or Story slots, using the
+3. Generate only genuinely missing Forty or Story slots, using the
    generator skill, then QA all final candidate bytes (including recovered
    candidates).
-8. Run available native QA against the exact final candidate bytes and make
+4. Run available native QA against the exact final candidate bytes and make
    only safe, bounded delivery-safety or obvious low-risk repairs. Preserve all quality findings against the exact
    final candidate bytes; unresolved non-safety findings produce PARTIAL, not
    a delivery stop.
-9. Generate and validate native-qa.json locally from the final candidate bytes,
+5. Generate and validate native-qa.json locally from the final candidate bytes,
    then publish all assigned candidate HTML files and native-qa.json together in
    one tree/commit using the evidence contract. Read back and verify every
    published file before authorizing the public nonce.
-10. Attempt best-effort deletion of temporary Files Library staging folders/files
+6. Attempt best-effort deletion of temporary Files Library staging folders/files
    created for this production transfer. Record any 401/403, timeout, deletion
    error, or unconfirmed result in the local checkpoint as PENDING or FAILED.
    Cleanup failure MUST NOT block final ownership revalidation or nonce delivery.
    Do not loop retries, create replacement staging folders, or delete unrelated
    Library content or local candidate outputs.
-11. Revalidate the live assignment and lock, then send the authorized nonce
+7. Revalidate the live assignment and lock, then send the authorized nonce
    once by updating the opaque `signal.json` on the existing public
    `worker-evidence-ready` branch. That signal contains no customer data; its
    push is the configured GitHub Actions workflow trigger. Do not call an
    Actions workflow-dispatch API or otherwise operate the workflow.
-12. GitHub Actions independently validates the candidate-and-QA commit and worker QA
+8. GitHub Actions independently validates the candidate-and-QA commit and worker QA
    report, creates the manifest/evidence package in its own workspace, and
    uploads that package as a seven-day Actions artifact. A distinct finalizer
    Actions job downloads that artifact, revalidates the live assignment and
    lock, and completes the fenced job. The verifier owns job completion,
    matching lock/inbox cleanup, and dispatch of the next assignment.
-13. After nonce publication, observe the exact matching GitHub Actions
+9. After nonce publication, observe the exact matching GitHub Actions
     run using bounded read-only calls. Match it to the job ID, lock ID, nonce,
     and checkpoint commit; inspect run/job status, annotations, and validator
     logs only. If the validator identifies a repairable checkpoint defect,
