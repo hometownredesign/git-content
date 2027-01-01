@@ -8,6 +8,7 @@ on:
       - "chatgpt_worker/scripts/build_evidence_artifact.py"
       - "chatgpt_worker/test_qa_compat.py"
       - "chatgpt_worker/test_website_host_equivalence.py"
+      - "website-poc-generator/evidence.schema.json"
       - "chatgpt_worker/test_image_contract.py"
       - "chatgpt_worker/test_queue_reconcile.py"
       - "chatgpt_worker/queue.py"
@@ -17,6 +18,7 @@ on:
       - "website-poc-generator/validate_candidates.py"
       - "website-poc-generator/tests/test_validate_candidates.py"
       - "website-poc-generator/validate_evidence.py"
+      - "website-poc-generator/evidence.schema.json"
       - "website-poc-generator/tests/test_validate_evidence.py"
       - ".github/workflows/qa-compat-regression.yml"
   pull_request:
