@@ -428,7 +428,7 @@ class CandidateImageContractTests(unittest.TestCase):
             tags.append(f'<img data-image-id="{image_id}"{role} src="{url}" alt="Stock photograph">')
         ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
         source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
-        with self.assertRaisesRegex(EvidenceError, "without creator"):
+        with self.assertRaisesRegex(EvidenceError, "no identified creator"):
             _repair_candidate_image_attribution(source, "forty")
 
 
