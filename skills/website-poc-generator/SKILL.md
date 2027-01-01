@@ -196,7 +196,7 @@ The only allowed runtime_profile values are chatgpt_native and browser_github_li
 
 ## 7. Atomic publication, read-back, and nonce
 
-The `references/native-qa.schema.json` file is the machine-readable, normative schema for `native-qa.json`; evidence-contracts.md explains its production use and validation. template-attribution strings, improvement-log reconciliation, Base64 transport, blob verification, atomic tree/commit, non-forced ref update, exact-byte read-back, bounded publication recovery, and nonce authorization.
+The `references/native-qa.schema.json` file is the machine-readable, normative schema for `native-qa.json`. The evidence-contracts.md reference governs template-attribution strings, improvement-log reconciliation, Base64 transport, blob verification, atomic tree/commit, non-forced ref update, exact-byte read-back, bounded publication recovery, and nonce authorization.
 
 Publish candidate-forty.html, candidate-story.html, and native-qa.json together in one commit to the assigned lock-scoped results path in the private git-content-private:chatgpt-worker repository. Never split the set, publish a report later, write to the private temp branch, or create a separate manifest/evidence package.
 
