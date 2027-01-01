@@ -33,7 +33,7 @@ Shared, read at the same pinned commit as the ChatGPT skill, and binding here:
 - `skills/website-poc-generator/references/qa-requirements.md`
 - `skills/website-poc-generator/references/image-policy.md`
 - `skills/website-poc-generator/references/fallback-image-pools.json`
-- `website-poc-generator/assets/html5up/` (the Forty, Landed, and Story template
+- `website-poc-generator/assets/html5up/` (the Forty and Story template
   sources, with their `SOURCE.md` and `LICENSE.txt` files)
 - `chatgpt_worker/GENERATION_WORKER_CONTRACT.md` (ordering and boundaries)
 
@@ -135,7 +135,7 @@ this runtime:
 
 ## 6. Hard rules inherited from the shared contract
 
-- Forty (slot 1) and Story (slot 3) only. Never Landed or a third candidate.
+- Candidate 1 is Forty and Candidate 2 is Story only. Never create or accept any other candidate number.
 - Never send the nonce before every committed file is read back and verified and
   the live assignment and lock are rechecked.
 - Never extend, clear, or reclaim a lock outside `worker-lock-protocol.md`.
