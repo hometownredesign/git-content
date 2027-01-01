@@ -1,9 +1,8 @@
 # HTML5 UP reference bundle
 
-This folder contains the complete Forty, Landed, and Story template downloads used as offline scaffold references by the website-poc-generator skill.
+This folder contains the complete Forty and Story template downloads used as offline scaffold references by the website-poc-generator skill.
 
 - Forty: https://html5up.net/forty and https://html5up.net/forty/download
-- Landed: https://html5up.net/landed and https://html5up.net/landed/download
 - Story: https://html5up.net/story and https://html5up.net/story/download
 - License: Creative Commons Attribution 3.0 Unported, included separately in each template's `LICENSE.txt`.
 - Workflow source snapshot: `chatgpt_automation/templates/html5up/` at commit `5ce8c97aef4741e3615262720cb4a9eacd0476d9`.
