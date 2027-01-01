@@ -16,7 +16,7 @@ roles apply. Do **not** invent ad hoc palettes for the business, and do **not**
 leave template scaffold backgrounds (such as Forty's original navy `#242943`)
 as page-level surfaces.
 
-| Token | Forty · slot 1 — `light/green` | Story · slot 3 — `light/charcoal` |
+| Token | Forty · slot 1 — `light/green` | Story · slot 2 — `light/charcoal` |
 | --- | --- | --- |
 | `--ink` | `#202b29` | `#242628` |
 | `--ink-soft` | `#52615c` | `#5d6062` |
