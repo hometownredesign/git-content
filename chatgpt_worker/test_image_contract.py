@@ -156,12 +156,13 @@ class CandidateImageContractTests(unittest.TestCase):
     def test_html_image_without_ledger_entry_is_rejected(self):
         original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
         entries = original["entries"]
-        tags = [
-            f'<img data-image-id="{entry["image_id"]}"'
-            f'{" data-image-role=\\"hero\\"" if entry["image_id"] == "a1" else ""}'
-            f' src="{entry["url"]}" alt="Relevant photograph">'
-            for entry in entries
-        ]
+        tags = []
+        for entry in entries:
+            role = ' data-image-role="hero"' if entry["image_id"] == "a1" else ""
+            tags.append(
+                f'<img data-image-id="{entry["image_id"]}"{role} '
+                f'src="{entry["url"]}" alt="Relevant photograph">'
+            )
         tags.append('<img data-image-id="untracked" src="https://cdn.example.test/untracked.jpg" alt="Untracked">')
         ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
         source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
@@ -171,12 +172,13 @@ class CandidateImageContractTests(unittest.TestCase):
     def test_html_image_without_stable_id_is_rejected(self):
         original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
         entries = original["entries"]
-        tags = [
-            f'<img data-image-id="{entry["image_id"]}"'
-            f'{" data-image-role=\\"hero\\"" if entry["image_id"] == "a1" else ""}'
-            f' src="{entry["url"]}" alt="Relevant photograph">'
-            for entry in entries
-        ]
+        tags = []
+        for entry in entries:
+            role = ' data-image-role="hero"' if entry["image_id"] == "a1" else ""
+            tags.append(
+                f'<img data-image-id="{entry["image_id"]}"{role} '
+                f'src="{entry["url"]}" alt="Relevant photograph">'
+            )
         tags.append('<img src="https://cdn.example.test/untracked.jpg" alt="Untracked">')
         ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
         source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
