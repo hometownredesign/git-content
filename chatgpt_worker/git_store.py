@@ -359,7 +359,7 @@ class GitJobStore:
                               and job.get("result") is None
                               and (_customer_key(job) not in processed_customers
                                    or _is_explicit_retry(job, completed_by_id))]
-                candidates.sort(key=lambda job: (job.get("created_at_utc", ""), job.get("job_id", "")))
+                candidates.sort(key=lambda job: (job.get("dispatch_priority", 0), job.get("created_at_utc", ""), job.get("job_id", "")))
                 if not candidates:
                     return {"status": "empty", "queued": sum(job.get("status") == "queued" for job in jobs)}
 
