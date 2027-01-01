@@ -364,10 +364,17 @@ def _repair_candidate_image_attribution(html_source: str, slot: str) -> tuple[st
             source_type = _infer_image_source_type(item)
         if source_type not in {"pexels", "unsplash"}:
             continue
-        creator = item.get("creator")
-        if not isinstance(creator, str) or not creator.strip():
+        attribution_required = item.get("attribution_required")
+        if not isinstance(attribution_required, bool):
             raise EvidenceError(
-                f"{slot} third-party image {item.get('image_id', '')} cannot be credited without creator"
+                f"{slot} third-party image {item.get('image_id', '')} must declare boolean attribution_required"
+            )
+        if not attribution_required:
+            continue
+        creator = item.get("creator")
+        if not isinstance(creator, str) or not creator.strip() or creator.strip().lower() == "not credited on source page":
+            raise EvidenceError(
+                f"{slot} third-party image {item.get('image_id', '')} requires attribution but has no identified creator"
             )
         provider = "Pexels" if source_type == "pexels" else "Unsplash"
         expected = f"Photo by {creator.strip()} on {provider}"
@@ -381,7 +388,6 @@ def _repair_candidate_image_attribution(html_source: str, slot: str) -> tuple[st
                 )
             item["attribution_text"] = existing.strip()
         else:
-            item["attribution_required"] = True
             item["attribution_text"] = expected
             changes.append({
                 "image_id": str(item.get("image_id", "")),
@@ -477,7 +483,7 @@ def _inspect_candidate_image_contract(html_source: str, slot: str, website_url: 
             if inferred and declared_source_type in {"business_source", "pexels", "unsplash"}:
                 # A known stock asset host cannot be mislabeled first-party.
                 # Conversely, a stock declaration on a business-hosted/proxied
-                # asset is retained and still requires creator/provider credit.
+                # asset is retained and follows the ledger's attribution_required flag.
                 if inferred in {"pexels", "unsplash"} and inferred != declared_source_type:
                     raise EvidenceError(
                         f"{slot} image {image_id} source_type {declared_source_type!r} "
