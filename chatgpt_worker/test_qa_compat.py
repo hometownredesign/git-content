@@ -181,6 +181,24 @@ class QACompatibilityTests(unittest.TestCase):
             with self.assertRaisesRegex(EvidenceError, "template/filename"):
                 _validate_candidate_assignment(candidate, candidate["slot_id"])
 
+    def test_native_qa_schema_requires_exact_forty_story_template_strings(self):
+        schema_path = Path("skills/website-poc-generator/references/native-qa.schema.json")
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(schema["properties"]["schema_version"], {"const": 1})
+        candidates = schema["properties"]["candidate_results"]
+        self.assertEqual((candidates["minItems"], candidates["maxItems"]), (2, 2))
+        base = schema["$defs"]["candidateBase"]
+        self.assertIn("template", base["required"])
+        self.assertNotIn("template_id", base["required"])
+        for slot, template, filename in (
+            ("forty", "Forty", "candidate-forty.html"),
+            ("story", "Story", "candidate-story.html"),
+        ):
+            props = schema["$defs"][slot]["allOf"][1]["properties"]
+            self.assertEqual(props["slot_id"]["const"], slot)
+            self.assertEqual(props["template"]["const"], template)
+            self.assertEqual(props["filename"]["const"], filename)
+
     def test_missing_top_level_safety_attestation_fails_closed(self):
         report = _report()
         report["delivery_safety"]["checks"] = [
