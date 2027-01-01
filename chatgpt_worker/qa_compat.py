@@ -226,8 +226,10 @@ def normalize_current_report(qa: dict[str, object]) -> None:
         if isinstance(template, dict) and isinstance(template.get("name"), str) and template["name"].strip():
             record["template"] = template["name"]
         elif not isinstance(template, str) or not template.strip():
-            # Current native-QA reports publish the semantic template as
-            # template_name; older reports may use a nested template object.
+            # Compatibility only: legacy reports may use template_name or
+            # a nested template object. Current reports must publish the exact
+            # plain-string template field; template_id is assignment metadata,
+            # not a native-QA alias, and is intentionally not normalized here.
             template_name = record.get("template_name")
             if isinstance(template_name, str) and template_name.strip():
                 record["template"] = template_name.strip()
