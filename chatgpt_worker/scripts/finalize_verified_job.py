@@ -90,8 +90,8 @@ def main() -> int:
             raise QueueConflict("QA report does not authorize verified candidate delivery.")
         qa_candidates = {item.get("slot_id"): item for item in qa.get("candidate_results", [])
                          if isinstance(item, dict)}
-        if frozenset(qa_candidates) not in {frozenset({"forty", "story"}), frozenset(FINAL_FILES)}:
-            raise QueueConflict("QA report must describe Forty and Story, with Landed optional.")
+        if frozenset(qa_candidates) != frozenset(FINAL_FILES):
+            raise QueueConflict("QA report must describe exactly Candidate 1 (Forty) and Candidate 2 (Story).")
 
         result_slug = job.get("result_slug")
         if not isinstance(result_slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", result_slug):
