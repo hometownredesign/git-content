@@ -662,5 +662,28 @@ class ValidateEvidenceTests(unittest.TestCase):
             self.assertEqual([], errors, f"Action-shaped {name} record rejected: {errors}")
 
 
+class CandidateSlotSchemaTests(unittest.TestCase):
+    def test_schema_enforces_only_candidate_slots_one_and_two(self) -> None:
+        schema_path = Path(__file__).resolve().parents[1] / "evidence.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        defs = schema["$defs"]
+        slot_enums = (
+            defs["generation_context"]["properties"]["template_assignments"]["items"]["properties"]["slot"]["enum"],
+            defs["candidate_inputs"]["properties"]["slot"]["enum"],
+            defs["candidate_ledger"]["properties"]["passing_slots"]["items"]["properties"]["slot"]["enum"],
+            defs["candidate_ledger"]["properties"]["missing_slots"]["items"]["enum"],
+            defs["candidate_ledger"]["properties"]["attempts"]["items"]["properties"]["slot"]["enum"],
+            defs["candidate_ledger"]["properties"]["delivered_slots"]["items"]["properties"]["slot"]["enum"],
+            defs["candidate_ledger"]["properties"]["quality_incomplete_slots"]["items"]["enum"],
+        )
+        for enum in slot_enums:
+            self.assertEqual(enum, [1, 2])
+        ledger = defs["candidate_ledger"]["properties"]
+        self.assertEqual(ledger["passing_count"]["maximum"], 2)
+        self.assertEqual(ledger["passing_slots"]["maxItems"], 2)
+        self.assertEqual(ledger["delivered_count"]["maximum"], 2)
+        self.assertEqual(ledger["delivered_slots"]["maxItems"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
