@@ -39,44 +39,44 @@ pointers or high-level sequence elsewhere.
 1. Refresh the current instructions and private queue documentation.
 2. Create, commit, and read back the initial per-invocation worker log in the private repository before reading the assignment or lock.
 3. Read and validate the live assigned job. Do not choose a different job.
-3. Complete the current-invocation read-only runtime and GitHub tool/schema
+4. Complete the current-invocation read-only runtime and GitHub tool/schema
    preflight before acquiring or replacing a production lock. Do not perform
    synthetic GitHub writes; the first actual candidate blob is the write test.
-4. Acquire or resume ownership only as defined by the single-lock protocol.
-5. Before generating, inspect the complete current lock-scoped remote results tree
+5. Acquire or resume ownership only as defined by the single-lock protocol.
+6. Before generating, inspect the complete current lock-scoped remote results tree
    and recover/verify any existing candidate blobs using the evidence contract.
    Missing local files are not proof of missing remote candidates. Generate only
    slots proven absent from both verified local storage and the complete remote
    tree; preserve every existing candidate blob identity.
-6. Generate only genuinely missing Forty or Story slots, using the
+7. Generate only genuinely missing Forty or Story slots, using the
    generator skill, then QA all final candidate bytes (including recovered
    candidates).
-7. Run available native QA against the exact final candidate bytes and make
+8. Run available native QA against the exact final candidate bytes and make
    only safe, bounded delivery-safety or obvious low-risk repairs. Preserve all quality findings against the exact
    final candidate bytes; unresolved non-safety findings produce PARTIAL, not
    a delivery stop.
-8. Generate and validate native-qa.json locally from the final candidate bytes,
+9. Generate and validate native-qa.json locally from the final candidate bytes,
    then publish all assigned candidate HTML files and native-qa.json together in
    one tree/commit using the evidence contract. Read back and verify every
    published file before authorizing the public nonce.
-9. Attempt best-effort deletion of temporary Files Library staging folders/files
+10. Attempt best-effort deletion of temporary Files Library staging folders/files
    created for this production transfer. Record any 401/403, timeout, deletion
    error, or unconfirmed result in the local checkpoint as PENDING or FAILED.
    Cleanup failure MUST NOT block final ownership revalidation or nonce delivery.
    Do not loop retries, create replacement staging folders, or delete unrelated
    Library content or local candidate outputs.
-10. Revalidate the live assignment and lock, then send the authorized nonce
+11. Revalidate the live assignment and lock, then send the authorized nonce
    once by updating the opaque `signal.json` on the existing public
    `worker-evidence-ready` branch. That signal contains no customer data; its
    push is the configured GitHub Actions workflow trigger. Do not call an
    Actions workflow-dispatch API or otherwise operate the workflow.
-11. GitHub Actions independently validates the candidate-and-QA commit and worker QA
+12. GitHub Actions independently validates the candidate-and-QA commit and worker QA
    report, creates the manifest/evidence package in its own workspace, and
    uploads that package as a seven-day Actions artifact. A distinct finalizer
    Actions job downloads that artifact, revalidates the live assignment and
    lock, and completes the fenced job. The verifier owns job completion,
    matching lock/inbox cleanup, and dispatch of the next assignment.
-12. After nonce publication, observe the exact matching GitHub Actions
+13. After nonce publication, observe the exact matching GitHub Actions
     run using bounded read-only calls. Match it to the job ID, lock ID, nonce,
     and checkpoint commit; inspect run/job status, annotations, and validator
     logs only. If the validator identifies a repairable checkpoint defect,
