@@ -99,7 +99,7 @@ A blocker or exception ends only the current invocation. It must never suppress,
 
 ## 4. Recovery-first execution policy
 
-Default action: recover and continue. A failed operation is not automatically a terminal result.
+Default action: recover and continue. A failed operation is not automatically a terminal result. For every failure, apply the explicit classification and retry/fallback/lock-disposition matrix in [recovery-procedures.md](references/recovery-procedures.md) before deciding that a phase cannot continue. That matrix is normative and covers missing capabilities, authentication/permissions, API timeouts and ambiguous writes, concurrent modification, invalid assignments, candidate generation, evidence/QA, checkpoint publication, nonce/validator/finalizer, and unexpected failures. Do not invent an ad hoc recovery path or treat an ordinary tool error as a terminal blocker.
 
 For every failure or unavailable capability:
 
