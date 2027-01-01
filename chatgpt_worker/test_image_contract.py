@@ -77,7 +77,7 @@ class CandidateImageContractTests(unittest.TestCase):
                 "story": candidate("story", ["a1", "a2", "a3", "s1", "s2", "b1"], "b1"),
             })
 
-    def test_missing_terms_evidence_is_rejected(self):
+    def test_missing_terms_url_does_not_fail_when_photo_page_and_attribution_present(self):
         item = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
         entries = item["entries"]
         entries[1]["terms_url"] = ""
@@ -138,16 +138,50 @@ class CandidateImageContractTests(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, "conflicts with provider-owned URL evidence"):
             inspect_entries(entries, "a1")
 
-    def test_stock_image_does_not_require_separate_rights_basis(self):
+    def test_stock_image_requires_provider_level_rights_basis(self):
         original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
         entries = [dict(item) for item in original["entries"]]
         entries[0].pop("rights_basis", None)
-        inspected = inspect_entries(entries, "a1")
-        self.assertEqual(inspected["entries"][0]["source_type"], "pexels")
+        with self.assertRaisesRegex(EvidenceError, "missing required rights_basis"):
+            inspect_entries(entries, "a1")
 
     def test_fewer_than_six_images_is_rejected(self):
-        with self.assertRaisesRegex(EvidenceError, "at least six"):
+        with self.assertRaisesRegex(EvidenceError, "exactly six"):
             candidate("forty", ["a1", "a2", "a3", "a4", "a5"], "a1")
+
+    def test_more_than_six_images_is_rejected(self):
+        with self.assertRaisesRegex(EvidenceError, "exactly six"):
+            candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6", "a7"], "a1")
+
+    def test_html_image_without_ledger_entry_is_rejected(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = original["entries"]
+        tags = [
+            f'<img data-image-id="{entry["image_id"]}"'
+            f'{" data-image-role=\\"hero\\"" if entry["image_id"] == "a1" else ""}'
+            f' src="{entry["url"]}" alt="Relevant photograph">'
+            for entry in entries
+        ]
+        tags.append('<img data-image-id="untracked" src="https://cdn.example.test/untracked.jpg" alt="Untracked">')
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
+        with self.assertRaisesRegex(EvidenceError, "no matching image-ledger entry"):
+            _inspect_candidate_image_contract(source, "forty")
+
+    def test_html_image_without_stable_id_is_rejected(self):
+        original = candidate("forty", ["a1", "a2", "a3", "a4", "a5", "a6"], "a1")
+        entries = original["entries"]
+        tags = [
+            f'<img data-image-id="{entry["image_id"]}"'
+            f'{" data-image-role=\\"hero\\"" if entry["image_id"] == "a1" else ""}'
+            f' src="{entry["url"]}" alt="Relevant photograph">'
+            for entry in entries
+        ]
+        tags.append('<img src="https://cdn.example.test/untracked.jpg" alt="Untracked">')
+        ledger = json.dumps({"version": 1, "images": entries}, separators=(",", ":"))
+        source = f'<!doctype html><!-- IMAGE-ASSET-LEDGER: {ledger} --><html><body>{"".join(tags)}</body></html>'
+        with self.assertRaisesRegex(EvidenceError, "without data-image-id"):
+            _inspect_candidate_image_contract(source, "forty")
 
 
     def test_missing_ledger_alt_is_repaired_from_existing_rendered_alt(self):
@@ -234,6 +268,7 @@ class CandidateImageContractTests(unittest.TestCase):
                 "section": "hero" if index == 0 else "gallery",
                 "source_type": "business_source",
                 "source_page": "https://www.example.test/",
+                "rights_basis": "Source-site image used for the same business redesign under project policy",
                 "alt": "Business-owned photograph",
             })
         inspected = inspect_entries(entries, "owned0", "https://example.test/")
