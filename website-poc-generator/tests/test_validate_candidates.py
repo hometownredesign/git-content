@@ -145,7 +145,7 @@ class CandidateImageSetTests(unittest.TestCase):
         )
         return path
 
-    def test_two_candidates_pass_with_three_exclusive_images_and_unique_heroes(self):
+    def test_forty_and_story_pair_pass_with_three_exclusive_images_and_unique_heroes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             first = self.make_candidate(root, "candidate-forty.html", ["a1", "a2", "a3", "s1", "s2", "s3"], "a1")
