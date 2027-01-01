@@ -43,6 +43,37 @@ The freshly fetched task entrypoint, worker contract, this skill, and the five r
 
 A scheduled production invocation or explicit run/resume request authorizes one live assigned job. A queue lookup or task-edit request alone does not authorize production work. Process only the live assignment; never select another customer.
 
+### Durable worker invocation log
+
+Every scheduled or explicitly authorized production invocation MUST create and commit a per-invocation lifecycle log to the private repository before reading the live assignment or lock. This is required even when the worker expects to stand down because another worker may own the assignment. The log is the durable record that the worker actually started.
+
+- Repository/branch: `hometownredesign/git-content-private:chatgpt-worker`.
+- Path: `private_automation/queue/generation/worker-logs/<YYYY-MM-DD-UTC>/<worker_id>.json`.
+- Generate one fresh UUID `worker_id` at invocation start. If the invocation later acquires, resumes, or reclaims a lock, use this same `worker_id` in the lock. Generate a separate `lock_id` only when the lock protocol requires one.
+- Record the actual worker display name (for example, HR Four) and UTC start time. If the runtime does not expose a trustworthy display name, use `null`; never infer or invent one.
+- Create and commit the initial log with `current_status: "STARTED"`, `current_stage: "documentation_verified"`, and an initial `INVOCATION_STARTED` event before reading `assignment.json` or `in-progress.json`.
+
+The JSON record must contain `schema_version`, `worker_id`, `worker_display_name`, `started_at_utc`, `updated_at_utc`, `current_status`, `current_stage`, nullable `job_id`, `customer_key`, `customer_name`, and `lock_id`, plus an ordered `events` array. Each event contains a unique `event_id`, timezone-aware `occurred_at_utc`, `event_type`, `stage`, `outcome`, and concise `details`. Add relevant commit/run identifiers and lock-owner metadata when known. Keep the top-level status/stage and `updated_at_utc` synchronized with the newest event.
+
+Append an event and commit the updated complete JSON log after each meaningful lifecycle transition, including at minimum:
+- instruction/private-document verification and assignment discovery;
+- preflight completion or failure;
+- lock attempt and exactly one of `LOCK_ACQUIRED`, `LOCK_RESUMED`, `LOCK_RECLAIMED`, or `LOCK_DENIED`;
+- source research completion, candidate generation start/completion, and native QA completion;
+- candidate-and-QA checkpoint commit and exact-byte read-back verification;
+- nonce handoff, validator observation, finalizer wait, and verifier completion;
+- every failure, recovery attempt/result, blocked condition, stand-down, or terminal outcome.
+
+Do not log every low-level tool call. Log phase transitions and material actions/results promptly, including before and after production-mutating stages. The log must be useful as a concise progress record, not a dump of source content or tool payloads. Never include credentials, tokens, Base64 payloads, or unnecessary customer-sensitive content.
+
+Each update must change only this invocation's log path in the private branch, preserve every unrelated repository path, use the existing authenticated Git Data/tree-preserving commit and non-forced compare-and-swap ref-update discipline, and verify the committed file by reading it back and checking its blob SHA and exact content. On a branch-head race, reread the latest head and this log, append the event exactly once, rebuild from the latest tree, and retry only through the documented bounded conflict recovery. Never force-push, rewrite another invocation's log, or treat a log commit as lock acquisition or ownership.
+
+If the initial `INVOCATION_STARTED` log cannot be committed and read back after the documented supported retries, do not inspect/acquire the production lock or perform production writes; leave assignment and lock untouched and report the logging failure. If a later log update fails, preserve the local checkpoint, retry using the documented route, and do not begin the next production-mutating phase until its preceding progress update is durably committed. Do not delete or release a lock to recover logging.
+
+A `LOCK_DENIED` event must record the attempted worker identity, job/customer identifiers, current lock ID, lock owner's worker ID/display name when available, lock expiry, observed private branch commit, and the exact stand-down reason. Then commit a terminal `STOOD_DOWN_LOCK_HELD` status. Do not alter the active lock or assignment. A denial is a successful stand-down, not a worker failure.
+
+The log is a durable **last-reported state**, not a heartbeat or proof that a process is still alive. A stale `updated_at_utc` means no later progress was durably recorded; it does not establish whether the worker is running, crashed, or disconnected. Never fabricate heartbeat events. Git history preserves earlier committed versions of the same per-invocation log.
+
 Immediately after the documentation gates pass:
 
 1. Read private_automation/queue/generation/current-todo/assignment.json from the verified private branch head.
