@@ -80,17 +80,20 @@ pointers or high-level sequence elsewhere.
    Actions job downloads that artifact, revalidates the live assignment and
    lock, and completes the fenced job. The verifier owns job completion,
    matching lock/inbox cleanup, and dispatch of the next assignment.
-9. After nonce publication, observe the exact matching GitHub Actions
-    run using bounded read-only calls. Match it to the job ID, lock ID, nonce,
-    and checkpoint commit; inspect run/job status, annotations, and validator
-    logs only. If the validator identifies a repairable checkpoint defect,
-    follow the bounded self-repair and fresh-nonce procedure in the evidence
-    contract. Do not dispatch, cancel, rerun, or otherwise mutate Actions;
-    do not create/upload artifacts or write queue, assignment, lock, or
-    finalizer state. Wait for the separate finalizer and use the authoritative
-    private job record to distinguish `NONCE_SENT`, `AWAITING_VERIFIER`,
-    and `VERIFIER_COMPLETED`. Report success only after the verifier confirms
-    completion.
+9. After nonce publication, follow the evidence contract's complete
+    **Post-nonce validator, finalizer, and inbox verification** procedure.
+    Read back the public signal, correlate only the exact Actions run matching
+    the nonce, job ID, lock ID, and private checkpoint commit, and observe the
+    validator, artifact upload, and separate finalizer with bounded read-only
+    calls. After finalizer success, read the latest complete private tree and
+    verify the original job record is completed with its evidence artifact
+    recorded, the inbox no longer points to that job, and the live lock no
+    longer matches the original job/lock pair. The inbox may already contain
+    the next assignment. Do not dispatch, cancel, rerun, mutate Actions, create
+    or upload artifacts, or write queue, assignment, lock, or finalizer state.
+    If the observation window expires, resume observation of the same run on
+    the next authorized invocation before considering a new nonce. Report
+    `VERIFIER_COMPLETED` only after every check succeeds.
 
 The sequence is ordered. Do not skip a gate or infer success from a local file,
 a prepared payload, or an attempted API call.
@@ -196,6 +199,12 @@ storage, or capability condition and the exact last successful phase.
 
 The worker does not manually complete jobs or bypass the verifier. Its
 furthest lifecycle state must be recorded explicitly as
-CANDIDATES_AND_QA_PUBLISHED, NONCE_SENT, AWAITING_VERIFIER, or
-VERIFIER_COMPLETED. Only the last is a completed job. A nonce update is a
-successful handoff to the verifier, not proof that the verifier has finished.
+CANDIDATES_AND_QA_PUBLISHED, NONCE_SENT, AWAITING_VERIFIER,
+FINALIZATION_RECONCILIATION_REQUIRED, or VERIFIER_COMPLETED. Only
+VERIFIER_COMPLETED is a completed job. It requires successful validator
+execution and evidence-artifact upload, successful separate finalizer
+execution, and read-only confirmation from the latest authoritative private
+state that the original job is completed with its artifact recorded, the
+inbox no longer points to that job, and the live lock no longer matches the
+original job/lock pair. The inbox may already contain a different next job.
+A nonce update or validator success alone is not proof of completion.
